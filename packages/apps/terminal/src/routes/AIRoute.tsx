@@ -38,7 +38,7 @@ import AISuggestionsPanel from "@/routes/ai/AISuggestionsPanel";
 import SentimentPanel from "@/routes/ai/SentimentPanel";
 import RegimePanel from "@/routes/ai/RegimePanel";
 import AgentPanel from "@/routes/ai/AgentPanel";
-import { buildHeaders, FtApiError, getBase } from "@/services/ftApi.helpers";
+import { buildHeaders, getBase, isCoreErrorReply } from "@/services/ftApi.helpers";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -533,7 +533,7 @@ function SentimentSection() {
           <div className="flex items-center gap-2 text-loss text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
-              {mutation.error instanceof FtApiError
+              {isCoreErrorReply(mutation.error)
                 ? "Sentiment analysis failed. Check the LLM in workspace.json, then retry."
                 : "Core not reachable. Start Core, then retry."}
             </span>

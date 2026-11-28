@@ -176,7 +176,7 @@ vi.mock("@/services/ftApi", () => ({
 import AIRoute, { signalEventToCard } from "../AIRoute";
 import { analyzeSentiment, getAgentStatus, getRecentSignals, queryKnowledge, startAgent } from "@/services/ftApi";
 import type { SignalEvent } from "@/services/ftApi";
-import { FtApiError } from "@/services/ftApi.helpers";
+import { post as postJson } from "@/services/ftApi.helpers";
 import { useSkillLevel } from "@/hooks/useSkillLevel";
 import { useModeStore } from "@/stores/modeStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -567,39 +567,49 @@ describe("AIRoute", () => {
     expect(document.body).not.toHaveTextContent(/coming soon|next release|in the meantime/i);
   });
 
-  it.each([
-    ["a network error", new TypeError("Failed to fetch")],
-    ["a rejection without a message", "offline"],
-  ])("says Core is not reachable for %s, never the raw error", async (_label, failure) => {
+  const CORE_DOWN = "Core not reachable. Start Core, then retry.";
+  const LLM_FAILED = "Sentiment analysis failed. Check the LLM in workspace.json, then retry.";
+
+  async function failSentimentWith(reply: Response | Error): Promise<void> {
     vi.mocked(useSkillLevel).mockReturnValue("advanced");
-    vi.mocked(analyzeSentiment).mockRejectedValue(failure);
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply),
+    );
+    vi.mocked(analyzeSentiment).mockImplementation(() => postJson("sentiment/analyse", { text: "NIFTY" }));
     const user = userEvent.setup();
     renderAI();
 
     await user.click(screen.getByLabelText("Sentiment"));
     await user.type(screen.getByLabelText("Symbol for sentiment analysis"), "NIFTY{Enter}");
+  }
 
-    expect(await screen.findByText("Core not reachable. Start Core, then retry.")).toBeInTheDocument();
-    expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
+  it.each([
+    ["a failed fetch", () => new TypeError("Failed to fetch")],
+    ["a proxy 502 with an HTML body", () => new Response("<h1>Bad Gateway</h1>", { status: 502 })],
+    ["a proxy 503 with a JSON body that is not Core's", () =>
+      new Response(JSON.stringify({ error: "service unavailable" }), { status: 503 })],
+    ["a proxy 504 with an empty body", () => new Response(null, { status: 504 })],
+    ["a dev-server 500 for a refused connection", () =>
+      new Response("Error: connect ECONNREFUSED 127.0.0.1:5100", { status: 500 })],
+  ])("says Core is not reachable for %s, never the raw error", async (_label, reply) => {
+    await failSentimentWith(reply());
+
+    expect(await screen.findByText(CORE_DOWN)).toBeInTheDocument();
     expect(screen.queryByText(/Sentiment analysis failed/)).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
+    expect(document.body).not.toHaveTextContent(/ECONNREFUSED|Bad Gateway|Failed to fetch|AI backend|FT Python server/i);
   });
 
-  it("points at the LLM in workspace.json when Core answers the analysis with an HTTP error", async () => {
-    vi.mocked(useSkillLevel).mockReturnValue("advanced");
-    vi.mocked(analyzeSentiment).mockRejectedValue(new FtApiError("upstream failed", 502));
-    const user = userEvent.setup();
-    renderAI();
+  it("points at the LLM in workspace.json when Core itself answers with a 500 error", async () => {
+    await failSentimentWith(
+      new Response(JSON.stringify({ status: "error", message: "LLM provider rejected the key" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
 
-    await user.click(screen.getByLabelText("Sentiment"));
-    await user.type(screen.getByLabelText("Symbol for sentiment analysis"), "NIFTY{Enter}");
-
-    expect(
-      await screen.findByText("Sentiment analysis failed. Check the LLM in workspace.json, then retry."),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/upstream failed/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Core not reachable/)).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
+    expect(await screen.findByText(LLM_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(CORE_DOWN)).not.toBeInTheDocument();
+    expect(screen.queryByText(/LLM provider rejected the key/)).not.toBeInTheDocument();
   });
 
   it("names Core when the LLM status request fails", async () => {
