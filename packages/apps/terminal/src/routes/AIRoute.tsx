@@ -535,7 +535,7 @@ function SentimentSection() {
             <span>
               {mutation.error instanceof FtApiError
                 ? "Sentiment analysis failed. Check the LLM in workspace.json, then retry."
-                : "Core not reachable on port 5100. Start Core, then retry."}
+                : "Core not reachable. Start Core, then retry."}
             </span>
           </div>
         </Card>
@@ -749,7 +749,7 @@ function AISettingsSection() {
         {isError && (
           <div className="flex items-center gap-2 text-loss text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            Core not reachable on port 5100. Start Core, then retry.
+            Core not reachable. Start Core, then retry.
           </div>
         )}
 

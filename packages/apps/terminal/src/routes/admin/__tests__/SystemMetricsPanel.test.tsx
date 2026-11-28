@@ -99,7 +99,7 @@ describe("SystemMetricsPanel", () => {
 
     render(<SystemMetricsPanel />);
     expect(screen.getByText(/failed to load system metrics/i)).toBeInTheDocument();
-    expect(screen.getByText("Core not reachable on port 5100. Start Core, then retry.")).toBeInTheDocument();
+    expect(screen.getByText("Core not reachable. Start Core, then retry.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/FlintTrade backend/i);
   });
 

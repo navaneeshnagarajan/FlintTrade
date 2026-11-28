@@ -570,7 +570,7 @@ describe("AIRoute", () => {
   it.each([
     ["a network error", new TypeError("Failed to fetch")],
     ["a rejection without a message", "offline"],
-  ])("says Core is not reachable on port 5100 for %s, never the raw error", async (_label, failure) => {
+  ])("says Core is not reachable for %s, never the raw error", async (_label, failure) => {
     vi.mocked(useSkillLevel).mockReturnValue("advanced");
     vi.mocked(analyzeSentiment).mockRejectedValue(failure);
     const user = userEvent.setup();
@@ -579,7 +579,7 @@ describe("AIRoute", () => {
     await user.click(screen.getByLabelText("Sentiment"));
     await user.type(screen.getByLabelText("Symbol for sentiment analysis"), "NIFTY{Enter}");
 
-    expect(await screen.findByText("Core not reachable on port 5100. Start Core, then retry.")).toBeInTheDocument();
+    expect(await screen.findByText("Core not reachable. Start Core, then retry.")).toBeInTheDocument();
     expect(screen.queryByText(/Failed to fetch/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Sentiment analysis failed/)).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
@@ -602,7 +602,7 @@ describe("AIRoute", () => {
     expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
   });
 
-  it("names Core and port 5100 when the LLM status request fails", async () => {
+  it("names Core when the LLM status request fails", async () => {
     vi.mocked(useSkillLevel).mockReturnValue("advanced");
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -612,7 +612,7 @@ describe("AIRoute", () => {
 
     await user.click(screen.getByLabelText("Settings"));
 
-    expect(await screen.findByText("Core not reachable on port 5100. Start Core, then retry.")).toBeInTheDocument();
+    expect(await screen.findByText("Core not reachable. Start Core, then retry.")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
     fetchSpy.mockRestore();
   });

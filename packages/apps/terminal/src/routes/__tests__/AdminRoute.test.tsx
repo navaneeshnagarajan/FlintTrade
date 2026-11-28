@@ -89,7 +89,7 @@ describe("AdminRoute", () => {
   });
 
   it.each(["packages", "endpoints", "absorption", "logs"])(
-    "names Core and port 5100 on the %s tab when the service cannot be reached",
+    "names Core on the %s tab when the service cannot be reached",
     async (tab) => {
       const user = userEvent.setup();
       render(<AdminRoute />, { wrapper: Wrapper });
@@ -97,7 +97,7 @@ describe("AdminRoute", () => {
       await user.click(screen.getByRole("tab", { name: new RegExp(tab, "i") }));
 
       expect(
-        await screen.findByText("Core not reachable on port 5100. Start Core, then retry."),
+        await screen.findByText("Core not reachable. Start Core, then retry."),
       ).toBeInTheDocument();
       expect(document.body).not.toHaveTextContent(/FlintTrade backend/i);
     },
