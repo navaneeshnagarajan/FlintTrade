@@ -139,7 +139,7 @@ vi.mock("@/lib/orderSubmitGuard", async (importOriginal) => {
 // ---------------------------------------------------------------------------
 
 import ScalperWidget from "../ScalperWidget";
-import { submitOrderOnce } from "@/lib/orderSubmitGuard";
+import { submitOrderOnce, UNKNOWN_SUBMIT_SETTLE_MS } from "@/lib/orderSubmitGuard";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1059,31 +1059,44 @@ describe("ScalperWidget", () => {
     mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
       selector({ mode: "practice" }),
     );
-    const answerReads: Array<(rows: unknown[]) => void> = [];
-    mockGetOrderbook.mockImplementation(() => new Promise((resolve) => { answerReads.push(resolve); }));
-    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
-    const view = render(<ScalperWidget {...defaultProps} />);
+    const readStarts: number[] = [];
+    let answerFirstRead: (rows: unknown[]) => void = () => undefined;
+    let lostAt = 0;
+    mockGetOrderbook.mockImplementation(() => {
+      readStarts.push(Date.now());
+      if (readStarts.length > 1) return new Promise((resolve) => { setTimeout(() => resolve([]), 100); });
+      return new Promise((resolve) => { answerFirstRead = resolve; });
+    });
+    mockPlaceOrder.mockImplementation(async () => {
+      lostAt = Date.now();
+      throw new TypeError("Failed to fetch");
+    });
+    render(<ScalperWidget {...defaultProps} />);
     await armOneClick();
 
     fireEvent.click(screen.getByText("Buy CE"));
     await waitFor(() => expectCeLocked());
-    await waitFor(() => expect(answerReads.length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(readStarts.length).toBeGreaterThanOrEqual(1));
     // An empty read that started immediately after the loss does not unlock.
-    await act(async () => answerReads[0]([]));
+    await act(async () => answerFirstRead([]));
     expectCeLocked();
 
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5_000)); });
-    act(() => { void view.client.invalidateQueries(); });
-    await waitFor(() => expect(answerReads.length).toBeGreaterThanOrEqual(2));
-    await act(async () => answerReads[1]([]));
-    await waitFor(() => {
-      expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
-    });
+    let unlockedAt = 0;
+    await waitFor(
+      () => {
+        expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
+        unlockedAt = Date.now();
+      },
+      { timeout: 15_000 },
+    );
+    // Only a read that started after the settle delay may have cleared the lock.
+    expect(unlockedAt - lostAt).toBeGreaterThanOrEqual(UNKNOWN_SUBMIT_SETTLE_MS);
+    expect(readStarts.some((startedAt) => startedAt - lostAt >= UNKNOWN_SUBMIT_SETTLE_MS)).toBe(true);
     // The reserved slot remains; the persistent line beside the buttons is gone with the lock.
     expect(screen.getByTestId("scalper-ce-status-slot")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
     expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
-  }, 20_000);
+  }, 30_000);
 
   it("does not lock after a definite refusal", async () => {
     mockPlaceOrder.mockRejectedValue(Object.assign(new Error("Quantity exceeds the freeze limit"), { status: 400, body: { message: "Quantity exceeds the freeze limit" } }));
