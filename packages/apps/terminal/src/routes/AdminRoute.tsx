@@ -252,7 +252,7 @@ FlintTrade Dependency Graph
 terminal (React)
   +-- api.ts ------> Native broker reads
   +-- websocket.ts -> Native REST polling
-  +-- ft-api -------> core/app.py (port 5100)
+  +-- ft-api -------> Core (default port 5100)
 
 core
   +-- BrokerRouter → native broker adapter

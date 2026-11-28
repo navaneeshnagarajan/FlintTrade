@@ -102,4 +102,15 @@ describe("AdminRoute", () => {
       expect(document.body).not.toHaveTextContent(/FlintTrade backend/i);
     },
   );
+
+  it("labels the Core service and its default port in the dependency graph", async () => {
+    const user = userEvent.setup();
+    render(<AdminRoute />, { wrapper: Wrapper });
+
+    await user.click(screen.getByRole("tab", { name: /dependencies/i }));
+
+    const graph = await screen.findByText(/FlintTrade Dependency Graph/);
+    expect(graph.textContent).toContain("  +-- ft-api -------> Core (default port 5100)");
+    expect(graph.textContent).not.toContain("core/app.py");
+  });
 });

@@ -29,7 +29,6 @@ const FLINTTRADE_BACKEND_BASELINE: Record<string, number> = {
   "lib/setupAccountApi.ts": 13,
   "routes/SetupAccountRoute.tsx": 2,
   "routes/SetupBackendGate.tsx": 3,
-  "routes/invest/tabs/StocksTab.tsx": 1,
   "routes/invest/tabs/TaxTab.tsx": 1,
   "services/advisorChat.ts": 1,
   "tools/Settings/ConnectionStatusPanel.tsx": 1,
