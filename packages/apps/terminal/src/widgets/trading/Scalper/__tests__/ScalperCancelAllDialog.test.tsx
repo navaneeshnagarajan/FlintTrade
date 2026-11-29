@@ -31,6 +31,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
 import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
+import { sendCancelAllOnce } from "@/lib/cancelAllInFlight";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -317,6 +318,111 @@ describe("Scalper Cancel All dialog in flight", () => {
     expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
 
     await act(async () => settle.resolve({ order_outcome: "cancelled" }));
-    await waitFor(() => expect(confirm(reopened).disabled).toBe(false));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("Scalper Cancel All dialog following a request started elsewhere", () => {
+  let settle!: { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
+  let elsewhere: Promise<unknown> | null;
+
+  function startElsewhere(): void {
+    elsewhere = sendCancelAllOnce(() => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+    elsewhere?.catch(() => undefined);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearPendingOrderOutcomes();
+    mockGetOrderbook.mockResolvedValue([]);
+    mockTicks.current = {};
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) => selector({ mode: "live" }));
+    mockCancelAllOrders.mockResolvedValue({ order_outcome: "cancelled" });
+    mockGetExpiry.mockResolvedValue(["2026-04-10", "2026-04-17"]);
+    mockGetQuotes.mockResolvedValue({ ltp: 24000 });
+    mockGetSymbol.mockResolvedValue({
+      symbol: "NIFTY10APR2624000CE",
+      name: "NIFTY",
+      exchange: "NFO",
+      instrumenttype: "OPTIDX",
+      lotsize: 75,
+      tick_size: 0.05,
+    });
+    mockGetLotSize.mockResolvedValue({ symbol: "NIFTY", exchange: "NFO", lot_size: 75, is_sample_data: true });
+    mockGetMultiQuotes.mockResolvedValue([]);
+  });
+
+  it("switches an open dialog to the waiting state, then closes it on success", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    const dialog = openDialog();
+    expect(confirm(dialog).disabled).toBe(false);
+
+    act(() => startElsewhere());
+
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
+    expect(message(dialog)).toHaveTextContent(WAITING);
+
+    await act(async () => settle.resolve({ order_outcome: "cancelled" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open with the error and enables Confirm again", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    const dialog = openDialog();
+    act(() => startElsewhere());
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
+
+    await act(async () => settle.reject(httpError(422, { message: "Not cancelled. Broker session expired." })));
+
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(false));
+    expect(message(dialog)).toHaveTextContent("Not cancelled. Broker session expired.");
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog open with the no-reply line after a timeout and enables Confirm again", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    const dialog = openDialog();
+    act(() => startElsewhere());
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
+
+    await act(async () => settle.reject(new Error("Request timed out")));
+
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(false));
+    expect(message(dialog)).toHaveTextContent(NO_REPLY);
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
+  });
+
+  it("sends no second POST when Confirm is clicked while the other request is in flight", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    const dialog = openDialog();
+    act(() => startElsewhere());
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
+
+    fireEvent.click(confirm(dialog));
+    fireEvent.click(cancelAllButton());
+
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
+    await act(async () => settle.resolve({ order_outcome: "cancelled" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("opens in the waiting state, not on an enabled Confirm, when F7 is pressed during the other request", async () => {
+    act(() => startElsewhere());
+    const { container } = render(<ScalperWidget {...defaultProps} />);
+    act(() => (container.firstElementChild as HTMLElement).focus());
+    act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", bubbles: true, cancelable: true }));
+    });
+
+    const opened = screen.getByRole("alertdialog");
+    expect(confirm(opened).disabled).toBe(true);
+    expect(message(opened)).toHaveTextContent(WAITING);
+
+    await act(async () => settle.reject(new Error("Request timed out")));
+    await waitFor(() => expect(confirm(opened).disabled).toBe(false));
+    expect(message(opened)).toHaveTextContent(NO_REPLY);
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
   });
 });

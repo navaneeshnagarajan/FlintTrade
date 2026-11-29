@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { cancelAllOrders, exitAllPositions } from "@/services/api";
 import { isCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
+import { isCloseAllInFlight, sendCloseAllOnce } from "@/lib/closeAllInFlight";
 import { emitNotification } from "@/components/NotificationCentre/useNotificationFeed";
 import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
 import { CANCELLATION_REQUESTED } from "@/lib/operatorIncident";
@@ -29,9 +30,6 @@ interface GlobalKeyHandlers {
  * expects them to fire.
  */
 const handledTradingKeyEvents = new WeakSet<KeyboardEvent>();
-
-/** One exit-all request at a time: a second X press while it is in flight sends nothing. */
-let exitAllInFlight = false;
 
 function reportTradingActionFailure(title: string, err: unknown): void {
   const body = err instanceof Error ? err.message : "Unknown error — check the broker connection.";
@@ -140,23 +138,15 @@ export default function useGlobalKeys({
       if ((e.key === "x" || e.key === "X") && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (handledTradingKeyEvents.has(e)) return;
         handledTradingKeyEvents.add(e);
-        if (exitAllInFlight) return;
+        if (isCloseAllInFlight()) return;
         if (window.confirm("Close ALL open positions? This cannot be undone.")) {
-          try {
-            exitAllInFlight = true;
-            void exitAllPositions().then(() =>
-              emitNotification({
-                category: "order",
-                title: "Exit all positions requested",
-                body: "Close request sent for all open positions.",
-              }),
-            ).catch(reportExitAllError).finally(() => {
-              exitAllInFlight = false;
-            });
-          } catch (err) {
-            exitAllInFlight = false;
-            reportExitAllError(err);
-          }
+          void sendCloseAllOnce(() => exitAllPositions())?.then(() =>
+            emitNotification({
+              category: "order",
+              title: "Exit all positions requested",
+              body: "Close request sent for all open positions.",
+            }),
+          ).catch(reportExitAllError);
         }
         return;
       }

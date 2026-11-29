@@ -394,6 +394,63 @@ test.describe("Scalper F6 and F7", () => {
     expect(counter.posts).toBe(0);
   });
 
+  test("an open Cancel All dialog follows a cancel-all started by C, with one POST", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { counter, release, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    const dialogs: string[] = [];
+    page.on("dialog", async (dialog) => { dialogs.push(dialog.message()); await dialog.accept(); });
+    await focusScalper(cancelAll);
+    await page.keyboard.press("F7");
+    const dialog = page.getByRole("alertdialog");
+    const confirm = dialog.getByRole("button", { name: "Cancel All Orders", exact: true });
+    await expect(confirm).toBeEnabled();
+
+    await pressC(page);
+
+    await expect.poll(() => counter.posts).toBe(1);
+    expect(dialogs).toHaveLength(1);
+    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByText("Cancel all sent. Waiting for reply.")).toBeVisible();
+
+    release();
+    await expect(dialog).toHaveCount(0, { timeout: 15_000 });
+    expect(counter.posts).toBe(1);
+  });
+
+  test("F6, Confirm, then a second F6 shows the waiting state with one exit-all POST", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    let exitAllPosts = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/ft-api/api/v1/positions/exit-all", async (route) => {
+      exitAllPosts += 1;
+      await gate;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "success" }) });
+    });
+    await focusScalper(cancelAll);
+
+    await page.keyboard.press("F6");
+    const dialog = page.getByRole("alertdialog");
+    const confirm = dialog.getByRole("button", { name: "Close All Positions", exact: true });
+    await confirm.click();
+    await expect.poll(() => exitAllPosts).toBe(1);
+    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByText("Close all sent. Waiting for reply.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await focusScalper(cancelAll);
+    await page.keyboard.press("F6");
+    await expect(dialog.getByText("Close all sent. Waiting for reply.")).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    expect(exitAllPosts).toBe(1);
+
+    release();
+    await expect(dialog).toHaveCount(0, { timeout: 15_000 });
+    expect(exitAllPosts).toBe(1);
+  });
+
   test("F6 and F7 do nothing while focus is in a field", async ({ page, syntheticApi }) => {
     test.setTimeout(60_000);
     const { counter, cancelAll } = await mountGatedCancelAll(page, syntheticApi);

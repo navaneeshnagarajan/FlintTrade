@@ -351,7 +351,7 @@ describe("Scalper F6 and F7", () => {
     expect(screen.getAllByText(CANCEL_ALL_TITLE)).toHaveLength(1);
 
     await act(async () => { release({}); await pending; });
-    await waitFor(() => expect(confirmButton("Cancel All Orders").disabled).toBe(false));
+    await waitFor(() => expect(screen.queryByText(CANCEL_ALL_TITLE)).not.toBeInTheDocument());
   });
 
   it("sends exactly one cancel-all for F7, Confirm, then a click on the button", async () => {
