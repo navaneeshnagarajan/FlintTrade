@@ -39,7 +39,7 @@ export function LayaAdmissionNotice({
   }
   return (
     <div data-testid="laya-denied" role="alert">
-      <p className="text-xs text-text-secondary">
+      <p className="text-xs text-loss">
         {notice.reason}
         {notice.limitsLine ? <span data-testid="laya-limits">{` ${notice.limitsLine}`}</span> : null}
       </p>

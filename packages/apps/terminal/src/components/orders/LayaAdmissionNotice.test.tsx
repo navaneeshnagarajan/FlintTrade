@@ -31,7 +31,8 @@ describe("LayaAdmissionNotice", () => {
     );
     const alert = screen.getByRole("alert");
     expect(alert.querySelectorAll("p")).toHaveLength(1);
-    expect(alert.querySelector("p")).toHaveClass("text-xs");
+    expect(alert.querySelector("p")).toHaveClass("text-xs", "text-loss");
+    expect(alert.querySelector("p")).not.toHaveClass("text-text-secondary");
     expect(alert.textContent).toBe("Quantity is above the limit. Max quantity 5.");
     expect(alert).not.toHaveTextContent("Denied by decision model");
     expect(alert.querySelector(".font-semibold")).toBeNull();

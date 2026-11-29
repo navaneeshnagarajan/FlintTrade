@@ -86,7 +86,8 @@ const DENIAL_CASES: Array<[string, Record<string, unknown>, string]> = [
 function expectOneLineDenial(denied: HTMLElement, text: string) {
   expect(denied.textContent).toBe(text);
   expect(denied.querySelectorAll("p")).toHaveLength(1);
-  expect(denied.querySelector("p")).toHaveClass("text-xs");
+  expect(denied.querySelector("p")).toHaveClass("text-xs", "text-loss");
+  expect(denied.querySelector("p")).not.toHaveClass("text-text-secondary");
   expect(denied.querySelector(".font-semibold")).toBeNull();
   expect(denied.querySelector("[aria-label]")).toBeNull();
   expect(denied).toHaveAttribute("role", "alert");
