@@ -732,7 +732,7 @@ for (const viewport of VIEWPORTS) {
       const beforeBuy = await collectBoxes((await buyButtons.all()).slice(0, 6));
       const beforeSell = await collectBoxes((await sellButtons.all()).slice(0, 6));
       await recordLostSubmit(page, { key: "NSE:NIFTY", symbol: "NIFTY", exchange: "NSE", action: "BUY", quantity: 25 });
-      const line = page.getByTestId("ladder-status-unknown").getByText(UNKNOWN);
+      const line = page.getByTestId("ladder-status-unknown").getByRole("button", { name: "Open Orders" });
       let advanced = 0;
       await expect.poll(async () => {
         if (advanced < 2_000) {
@@ -746,7 +746,7 @@ for (const viewport of VIEWPORTS) {
       expectUnmoved(beforeSell, await collectBoxes((await sellButtons.all()).slice(0, 6)), `ladder sell ${viewport.width}`);
     });
 
-    test("Ladder price rows never move when the locked price changes, and the line sits outside the list", async ({ page, syntheticApi }) => {
+    test("Ladder price rows never move when the locked price changes, and the status replaces the header labels", async ({ page, syntheticApi }) => {
       test.setTimeout(60_000);
       registerLadderReads(syntheticApi);
       await mountWidget(page, "orderladder", false, { params: { symbol: "NIFTY", exchange: "NSE", tick: 0.05 } });
@@ -755,10 +755,12 @@ for (const viewport of VIEWPORTS) {
       const ladder = page.getByLabel("Price ladder");
       await expect(ladder.getByLabel("Price level", { exact: false }).first()).toBeVisible({ timeout: 15_000 });
       const rows = ladder.getByLabel("Price level", { exact: false });
-      const slot = page.getByTestId("ladder-status-unknown");
-      await expect(ladder.getByTestId("ladder-status-unknown")).toHaveCount(0);
+      const header = page.getByText("Bid", { exact: true }).locator("xpath=..");
+      const status = page.getByTestId("ladder-status-unknown");
+      await expect(status).toHaveCount(0);
+      await expect(page.getByText("Ask", { exact: true })).toBeVisible();
       const idleRows = await collectBoxes(await rows.all());
-      const idleSlot = await collectBoxes([slot]);
+      const idleHeader = await collectBoxes([header]);
       const tick = async (locator: Locator) => {
         let advanced = 0;
         await expect.poll(async () => {
@@ -770,16 +772,74 @@ for (const viewport of VIEWPORTS) {
         }, { timeout: 15_000, intervals: [50] }).toBe(true);
       };
       await recordLostSubmit(page, { key: "NSE:NIFTY@24000.1", symbol: "NIFTY", exchange: "NSE", action: "BUY", quantity: 25 });
-      await tick(slot.getByText(UNKNOWN));
-      await expect(ladder.getByTestId("ladder-status-unknown")).toHaveCount(0);
+      await tick(status.getByRole("button", { name: "Open Orders" }));
+      await expect(page.getByText("Bid", { exact: true })).toHaveCount(0);
+      await expect(page.getByText("Ask", { exact: true })).toHaveCount(0);
+      await expect(status.getByRole("status")).toHaveAttribute("title", UNKNOWN);
+      await expect(status.getByRole("status")).toHaveAttribute("aria-live", "polite");
+      await expect(status.getByText(UNKNOWN, { exact: true })).toHaveClass(/sr-only/);
       await expect(ladder.getByText(UNKNOWN)).toHaveCount(0);
       expectUnmoved(idleRows, await collectBoxes(await rows.all()), `ladder rows, first locked price ${viewport.width}`);
-      expectUnmoved(idleSlot, await collectBoxes([slot]), `ladder slot ${viewport.width}`);
-      await expectLineFits(slot, `ladder ${viewport.width}`);
+      expectUnmoved(idleHeader, await collectBoxes([status]), `ladder header row ${viewport.width}`);
+      const fit = await status.evaluate((node) => {
+        const line = node.querySelector("p")!;
+        const open = Array.from(node.querySelectorAll("button")).find((el) => el.textContent?.trim() === "Open Orders")!;
+        const rect = node.getBoundingClientRect();
+        const openRect = open.getBoundingClientRect();
+        return {
+          height: rect.height,
+          fontSize: getComputedStyle(line).fontSize,
+          clipped: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1,
+          oneLine: openRect.height <= 18,
+          inside: openRect.left >= rect.left - 0.5 && openRect.right <= rect.right + 0.5 && openRect.top >= rect.top - 0.5 && openRect.bottom <= rect.bottom + 0.5,
+          text: getComputedStyle(line).textTransform,
+        };
+      });
+      expect(fit.height, `ladder header height ${viewport.width}`).toBe(20);
+      expect(fit.fontSize).toBe("12px");
+      expect(fit.clipped, `ladder status clipped ${viewport.width}`).toBe(false);
+      expect(fit.oneLine).toBe(true);
+      expect(fit.inside).toBe(true);
+      expect(fit.text).toBe("none");
       await recordLostSubmit(page, { key: "NSE:NIFTY@23999.9", symbol: "NIFTY", exchange: "NSE", action: "SELL", quantity: 25 });
       await page.clock.runFor(200);
       expectUnmoved(idleRows, await collectBoxes(await rows.all()), `ladder rows, second locked price ${viewport.width}`);
-      expectUnmoved(idleSlot, await collectBoxes([slot]), `ladder slot after second lock ${viewport.width}`);
+      expectUnmoved(idleHeader, await collectBoxes([status]), `ladder header row after second lock ${viewport.width}`);
+    });
+
+    test("Ladder status stays on one unclipped 12px row at 180px", async ({ page, syntheticApi }) => {
+      test.setTimeout(60_000);
+      registerLadderReads(syntheticApi);
+      await mountWidget(page, "orderladder", false, { params: { symbol: "NIFTY", exchange: "NSE", tick: 0.05 } });
+      await seedInstrumentTick(page, "NSE", "NIFTY", 24_000);
+      await page.clock.runFor(100);
+      const ladder = page.getByLabel("Price ladder");
+      await expect(ladder.getByLabel("Price level", { exact: false }).first()).toBeVisible({ timeout: 15_000 });
+      const header = page.getByText("Bid", { exact: true }).locator("xpath=..");
+      await header.evaluate((node) => {
+        const root = node.parentElement!;
+        root.style.width = "180px";
+        root.style.maxWidth = "180px";
+        root.style.flex = "0 0 180px";
+      });
+      const status = page.getByTestId("ladder-status-unknown");
+      await recordLostSubmit(page, { key: "NSE:NIFTY", symbol: "NIFTY", exchange: "NSE", action: "BUY", quantity: 25 });
+      let advanced = 0;
+      await expect.poll(async () => {
+        if (advanced < 2_000) {
+          await page.clock.runFor(25);
+          advanced += 25;
+        }
+        return status.isVisible();
+      }, { timeout: 15_000, intervals: [50] }).toBe(true);
+      const fit = await status.evaluate((node) => ({
+        width: node.getBoundingClientRect().width,
+        clipped: node.scrollWidth > node.clientWidth + 1,
+        fontSize: getComputedStyle(node.querySelector("p")!).fontSize,
+      }));
+      expect(fit.width).toBeLessThanOrEqual(180);
+      expect(fit.clipped).toBe(false);
+      expect(fit.fontSize).toBe("12px");
     });
 
     test("a locked Positions row keeps its height, with Open Orders on the row and the sentence in its tooltip", async ({ page, syntheticApi }) => {
