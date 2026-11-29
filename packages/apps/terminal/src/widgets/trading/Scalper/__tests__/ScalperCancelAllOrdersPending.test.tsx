@@ -572,6 +572,74 @@ describe("Orders after a cancel-all", () => {
           expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
         });
 
+        describe("a read that began before the send", () => {
+          const ORDER_2 = { ...ORDER, orderid: "ORDER-2" };
+          const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 15));
+
+          async function sendWithReadInFlight(path: Path) {
+            const state = { phase: "mount" as "mount" | "inflight" | "send" | "later", landInFlight: undefined as ((orders: unknown[]) => void) | undefined };
+            mockGetOrderbook.mockImplementation(() => {
+              if (state.phase === "inflight") return new Promise((resolve) => { state.landInFlight = resolve; });
+              return Promise.resolve([ORDER, ORDER_2]);
+            });
+            const view = renderSurface(true);
+            await screen.findByLabelText("Cancel order ORDER-2");
+            state.phase = "inflight";
+            refreshOrders();
+            await waitFor(() => expect(state.landInFlight).toBeDefined());
+            await pause();
+
+            state.phase = "send";
+            await startCancelAll(path, view.container);
+            await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+            await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+            await waitFor(() => expect(screen.getByText("2 cancellations requested")).toBeInTheDocument());
+            return { state, view };
+          }
+
+          it.each(["F7", "Cancel All button"] as Path[])("does not clear a mark by landing after the %s without an order that was open at send", async (path) => {
+            const { state } = await sendWithReadInFlight(path);
+
+            await act(async () => state.landInFlight?.([ORDER]));
+            await pause();
+
+            expect(screen.getByText("2 cancellations requested")).toBeInTheDocument();
+            expect(rowCancel()).toBeDisabled();
+
+            state.phase = "later";
+            await pause();
+            refreshOrders();
+            const order2 = await screen.findByLabelText("Cancel order ORDER-2");
+            expect(order2).toBeDisabled();
+            expect(order2).toHaveAttribute("title", CANCELLATION_REQUESTED);
+            expect(screen.getByText("2 cancellations requested")).toBeInTheDocument();
+          });
+
+          it("still settles on a read that began after the send", async () => {
+            const { state } = await sendWithReadInFlight("F7");
+            await act(async () => state.landInFlight?.([ORDER]));
+            await pause();
+            mockGetOrderbook.mockResolvedValue([{ ...ORDER, order_status: "cancelled" }]);
+
+            refreshOrders();
+
+            await waitFor(() => expect(screen.queryByText("2 cancellations requested")).not.toBeInTheDocument());
+            expect(screen.queryByText(/cancellations? requested/)).not.toBeInTheDocument();
+          });
+
+          it("still clears a gone order on a read that began after the send", async () => {
+            const { state } = await sendWithReadInFlight("F7");
+            await act(async () => state.landInFlight?.([ORDER, ORDER_2]));
+            await pause();
+            mockGetOrderbook.mockResolvedValue([ORDER]);
+
+            refreshOrders();
+
+            await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+            expect(rowCancel()).toBeDisabled();
+          });
+        });
+
         it.each(["C key", "F7"] as Path[])("falls back to the open orders cached at send when its own read fails, after the %s", async (path) => {
           const state = readsByPhase("mount", () => Promise.reject(new Error("Orders unavailable")));
           const view = renderSurface(true);

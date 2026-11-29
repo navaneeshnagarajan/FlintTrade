@@ -275,9 +275,15 @@ describe("cancel-all orders noted at send", () => {
     await flush();
 
     expect(pendingCancelStore.read(STORE_SCOPE)).toEqual([
-      { orderId: "1", receivedAt: expect.any(Number), listUpdatedAt: expect.any(Number) },
+      {
+        orderId: "1",
+        receivedAt: expect.any(Number),
+        listUpdatedAt: expect.any(Number),
+        sentAt: expect.any(Number),
+      },
     ]);
     expect(pendingCancelStore.read(STORE_SCOPE)[0].listUpdatedAt).toBeGreaterThanOrEqual(before);
+    expect(pendingCancelStore.read(STORE_SCOPE)[0].sentAt).toBeGreaterThanOrEqual(before);
   });
 
   it("records the cached read's time when it falls back to the cache", async () => {

@@ -26,13 +26,15 @@ interface Options<Row> {
   /** Rows from the latest successful, complete order read. Null while unavailable. */
   rows: readonly Row[] | null;
   dataUpdatedAt: number;
+  /** When the read behind `rows` began. */
+  dataStartedAt: number;
   orderId: (row: Row) => string | null;
   settle: (row: Row) => PendingCancelSettlement;
   onConfirmed: (orderId: string) => void;
 }
 
 export function usePendingOrderCancels<Row>({
-  scope, rows, dataUpdatedAt, orderId, settle, onConfirmed,
+  scope, rows, dataUpdatedAt, dataStartedAt, orderId, settle, onConfirmed,
 }: Options<Row>) {
   const [state, setState] = useState(() => ({ scope, pending: store.read(scope) }));
   const [confirmed, setConfirmed] = useState<{ scope: string; ids: string[] }>({ scope, ids: [] });
@@ -99,6 +101,7 @@ export function usePendingOrderCancels<Row>({
     let changed = false;
     const next = state.pending.filter((record) => {
       if (!(dataUpdatedAt > record.receivedAt) || !(dataUpdatedAt > record.listUpdatedAt)) return true;
+      if (record.sentAt !== undefined && !(dataStartedAt > record.sentAt)) return true;
       const row = rows.find((candidate) => orderId(candidate) === record.orderId);
       // A newer complete list without the order does not say it was cancelled.
       if (!row) {
@@ -127,7 +130,7 @@ export function usePendingOrderCancels<Row>({
         ids: [...current.ids.filter((id) => !settledLeft.includes(id)), ...settledLeft],
       }));
     }
-  }, [rows, dataUpdatedAt, scope, state, orderId, settle, onConfirmed, update]);
+  }, [rows, dataUpdatedAt, dataStartedAt, scope, state, orderId, settle, onConfirmed, update]);
 
   return {
     pending: state.scope === scope ? state.pending : [],

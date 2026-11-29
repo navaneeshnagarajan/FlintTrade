@@ -41,6 +41,7 @@ interface OrderRead {
 export interface CancelAllNote {
   scope: string;
   scopeKey: string;
+  sentAt: number;
   /** Open ids in the cache when the request was sent, with that read's time. */
   cached: OrderRead | null;
   /** The send-time read. Resolves to null when it fails or times out. */
@@ -81,6 +82,7 @@ export function noteOpenOrders(): CancelAllNote | null {
   return {
     scope: pendingOrderScope(identity),
     scopeKey: identity.scopeKey,
+    sentAt: Date.now(),
     cached: cachedOrders
       ? { orderIds: openOrderIds(cachedOrders), readAt: orderCache.getQueryState(key)?.dataUpdatedAt ?? 0 }
       : null,
@@ -96,6 +98,6 @@ export function markPendingCancels(note: CancelAllNote | null): void {
   if (!note) return;
   void Promise.resolve(note.read).then((read) => {
     const used = read ?? note.cached;
-    if (used) addPendingCancels(note.scope, used.orderIds, Date.now(), used.readAt);
+    if (used) addPendingCancels(note.scope, used.orderIds, Date.now(), used.readAt, note.sentAt);
   });
 }

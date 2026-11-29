@@ -13,6 +13,8 @@ const pendingCancelSchema = z.object({
   orderId: z.string().min(1),
   receivedAt: z.number().finite(),
   listUpdatedAt: z.number().finite(),
+  /** Set by a cancel-all: only a read that began after this time may settle the record. */
+  sentAt: z.number().finite().optional(),
 });
 
 export type PendingOrderCancel = z.infer<typeof pendingCancelSchema>;
@@ -34,9 +36,15 @@ export function addPendingCancels(
   orderIds: readonly string[],
   receivedAt: number,
   listUpdatedAt: number,
+  sentAt?: number,
 ): void {
   if (orderIds.length === 0) return;
-  const added = orderIds.map((orderId) => ({ orderId, receivedAt, listUpdatedAt }));
+  const added = orderIds.map((orderId) => ({
+    orderId,
+    receivedAt,
+    listUpdatedAt,
+    ...(sentAt === undefined ? {} : { sentAt }),
+  }));
   const kept = pendingCancelStore.read(scope).filter((record) => !orderIds.includes(record.orderId));
   pendingCancelStore.write(scope, [...kept, ...added]);
   addedListeners.forEach((listener) => listener(scope, added));

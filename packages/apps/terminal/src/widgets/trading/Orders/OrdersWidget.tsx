@@ -40,6 +40,7 @@ import {
   runWithMatchingAccountAuthority,
 } from "@/lib/accountQueryState";
 import { cancelOrder, modifyOrder } from "@/services/api";
+import { orderReadStartedAt } from "@/lib/orderReadStarts";
 import { isOpenOrderStatus, orderRecordId } from "@/lib/orderRecord";
 import { CANCELLATION_REQUESTED, ORDER_CANCELLED, ORDER_NO_LONGER_IN_ORDERS, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { presentCancelResult } from "@/lib/orderOutcome";
@@ -484,6 +485,7 @@ function OrdersWidget(_props: WidgetProps) {
     scope: pendingScope,
     rows: listComplete ? rows : null,
     dataUpdatedAt: ordersDataUpdatedAt,
+    dataStartedAt: orderReadStartedAt(currentIdentity.scopeKey, ordersDataUpdatedAt),
     orderId: rowOrderId,
     settle: pendingCancelSettlement,
     onConfirmed: onCancelConfirmed,
