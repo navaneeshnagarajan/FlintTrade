@@ -17,7 +17,7 @@ describe("modeAuth session reissue", () => {
       token: "session-tok",
       reauthToken: null,
       username: "user",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: "2099-01-01T00:00:00+00:00",
     });
   });
 
@@ -29,13 +29,13 @@ describe("modeAuth session reissue", () => {
           token: "pin-tok",
           mode: "practice",
           live_mode_unlocked: false,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: "2099-01-01T00:00:00+00:00",
         },
       }),
     );
     await expect(unlockWithPin("123456")).resolves.toEqual({
       token: "pin-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: "2099-01-01T00:00:00+00:00",
     });
   });
 
@@ -47,13 +47,13 @@ describe("modeAuth session reissue", () => {
           token: "live-tok",
           mode: "live",
           live_mode_unlocked: true,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: "2099-01-01T00:00:00+00:00",
         },
       }),
     );
     await expect(confirmLiveMode("123456")).resolves.toEqual({
       token: "live-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: "2099-01-01T00:00:00+00:00",
     });
   });
 
@@ -65,13 +65,13 @@ describe("modeAuth session reissue", () => {
           token: "practice-tok",
           mode: "practice",
           live_mode_unlocked: false,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: "2099-01-01T00:00:00+00:00",
         },
       }),
     );
     await expect(downgradeMode("practice", "session-tok")).resolves.toEqual({
       token: "practice-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: "2099-01-01T00:00:00+00:00",
     });
   });
 });
