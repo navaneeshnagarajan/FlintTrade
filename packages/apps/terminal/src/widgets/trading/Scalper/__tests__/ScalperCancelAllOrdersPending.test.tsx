@@ -398,6 +398,24 @@ describe("Orders after a cancel-all", () => {
       expect(rowCancel()).toBeDisabled();
     });
 
+    it.each(["C key", "F7"] as Path[])("does not mark an order that opened after the %s was sent, when Orders opens late", async (path) => {
+      const view = renderSurface(false);
+      seedOrders(view.client, [ORDER]);
+      await startCancelAll(path, view.container);
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      mockGetOrderbook.mockResolvedValue([ORDER, { ...ORDER, orderid: "ORDER-3" }]);
+      await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+
+      view.showOrdersNow(true);
+      act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+
+      const opened = await screen.findByLabelText("Cancel order ORDER-3");
+      expect(opened).toBeEnabled();
+      expect(rowCancel()).toBeDisabled();
+      expect(screen.getByText("1 cancellation requested")).toBeInTheDocument();
+      expect(view.container.ownerDocument.querySelector('[data-pending-cancel="ORDER-3"]')).toBeNull();
+    });
+
     it("does not mark an Orders widget on a different account", async () => {
       const view = await cancelAllWithoutOrders("C key");
       setAccountRuntime({
