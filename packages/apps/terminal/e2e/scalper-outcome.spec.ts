@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   expect,
   mountWidget,
@@ -302,5 +302,112 @@ test.describe("Scalper Cancel all", () => {
     release();
     await expect(cancelAll).toBeEnabled({ timeout: 15_000 });
     expect(counter.posts).toBe(1);
+  });
+});
+
+async function focusScalper(cancelAll: Locator): Promise<void> {
+  await cancelAll.evaluate((node) => {
+    const root = node.closest<HTMLElement>('[tabindex="0"]');
+    if (!root) throw new Error("Scalper root not found");
+    root.focus();
+  });
+}
+
+test.describe("Scalper F6 and F7", () => {
+  test("F7 opens the dialog, Confirm sends once, and the button and a second F7 send nothing more", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { counter, release, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    const dialogs: string[] = [];
+    page.on("dialog", async (dialog) => { dialogs.push(dialog.message()); await dialog.accept(); });
+    await focusScalper(cancelAll);
+
+    await page.keyboard.press("F7");
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText("Cancel all pending orders?")).toBeVisible();
+    expect(counter.posts).toBe(0);
+    await dialog.getByRole("button", { name: "Cancel All Orders", exact: true }).click();
+    await expect(cancelAll).toBeDisabled();
+    await expect.poll(() => counter.posts).toBe(1);
+
+    await focusScalper(cancelAll);
+    await page.keyboard.press("F7");
+    await expect(dialog.getByText("Cancel all sent. Waiting for reply.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Cancel All Orders", exact: true })).toBeDisabled();
+    expect(counter.posts).toBe(1);
+    expect(dialogs).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    release();
+    await tickUntil(page, page.getByText("Order cancelled", { exact: true }));
+    await expect(cancelAll).toBeEnabled();
+    expect(counter.posts).toBe(1);
+  });
+
+  test("F6 opens the Close All dialog and sends nothing", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { counter, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    let exitAllPosts = 0;
+    await page.route("**/ft-api/api/v1/positions/exit-all", async (route) => {
+      exitAllPosts += 1;
+      await route.abort();
+    });
+    await focusScalper(cancelAll);
+
+    await page.keyboard.press("F6");
+
+    await expect(page.getByRole("alertdialog").getByText("Close all open positions?")).toBeVisible();
+    await page.clock.runFor(250);
+    expect(exitAllPosts).toBe(0);
+    expect(counter.posts).toBe(0);
+  });
+
+  test("F6 and F7 do nothing while focus is in a field", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { counter, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    await focusScalper(cancelAll);
+    const field = page.locator('[tabindex="0"] input').first();
+    await field.focus();
+
+    await page.keyboard.press("F6");
+    await page.keyboard.press("F7");
+
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(counter.posts).toBe(0);
+  });
+
+  for (const width of [220, 360, 640]) {
+    test(`the key hints never change a button's width at a ${width}px Scalper`, async ({ page, syntheticApi }) => {
+      test.setTimeout(60_000);
+      const { cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+      const closeAll = page.getByRole("button", { name: /^Close All/ }).first();
+      await cancelAll.evaluate((node, widthPx) => {
+        const root = node.closest<HTMLElement>('[tabindex="0"]');
+        if (!root) throw new Error("Scalper root not found");
+        root.style.width = `${widthPx}px`;
+        root.style.maxWidth = `${widthPx}px`;
+        root.style.flex = `0 0 ${widthPx}px`;
+      }, width);
+
+      const widths = async () => [closeAll, cancelAll].map((button) => button.evaluate((node) => Math.round(node.getBoundingClientRect().width)));
+      const heights = async () => [closeAll, cancelAll].map((button) => button.evaluate((node) => Math.round(node.getBoundingClientRect().height)));
+      const withHints = { widths: await Promise.all(await widths()), heights: await Promise.all(await heights()) };
+      await page.addStyleTag({ content: '[data-testid="scalper-key-hint"] { display: none !important; }' });
+      const withoutHints = { widths: await Promise.all(await widths()), heights: await Promise.all(await heights()) };
+
+      expect(withHints.widths).toEqual(withoutHints.widths);
+      expect(withHints.heights.every((height) => height > 0)).toBe(true);
+    });
+  }
+
+  test("a hint is visible only on a button wide enough to hold it", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+    const hint = cancelAll.getByTestId("scalper-key-hint");
+    const buttonWidth = await cancelAll.evaluate((node) => node.getBoundingClientRect().width);
+
+    if (buttonWidth >= 96) await expect(hint).toBeVisible();
+    else await expect(hint).toBeHidden();
+    const size = await hint.evaluate((node) => getComputedStyle(node).fontSize);
+    expect(size).toBe("12px");
   });
 });

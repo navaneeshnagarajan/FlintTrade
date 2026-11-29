@@ -13,6 +13,8 @@ export const EXPLORE_SCALPER_ORDER_HELPER =
 export const UNAVAILABLE_SCALPER_ORDER_HELPER =
   "Orders are blocked because the session mode couldn't be confirmed. Sign in again or reload.";
 
+export const NO_BROKER_MANAGE_ORDERS = "Connect a broker to manage live orders";
+
 export const EXPLORE_ONE_CLICK_TITLE = "One-click is unavailable for Example";
 
 export const UNAVAILABLE_ONE_CLICK_TITLE =

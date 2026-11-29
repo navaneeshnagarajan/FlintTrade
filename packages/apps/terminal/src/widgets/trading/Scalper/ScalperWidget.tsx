@@ -27,6 +27,7 @@ import { scalperLotLabel, useInstrumentLotRows } from "@/lib/instrumentLots";
 import { checkOrderEntryMode, checkPriceForOrderType } from "@/lib/orderGuards";
 import { CANCELLATION_REQUESTED, EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
 import { useCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
+import { isEditableTarget } from "@/lib/editableTarget";
 import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
 import { instrumentOrderKey } from "@/lib/orderSubmitGuard";
 import {
@@ -47,7 +48,7 @@ import type { WidgetProps } from "@/types/widgets";
 import { ScalperControls } from "./ScalperControls";
 import { ScalperChartPanel } from "./ScalperChartPanel";
 import { CancelAllDialog, CloseAllDialog, OrderConfirmModal } from "./ScalperDialogs";
-import { scalperOneClickTitle, scalperOrderBlockCopy, scalperOrdersArmed } from "./exploreGate";
+import { NO_BROKER_MANAGE_ORDERS, scalperOneClickTitle, scalperOrderBlockCopy, scalperOrdersArmed } from "./exploreGate";
 import { buildOptionSymbol, roundToStrike } from "./helpers";
 import {
   DEFAULT_SYMBOL,
@@ -683,7 +684,7 @@ function ScalperWidget(props: WidgetProps) {
   const confirmCloseAll = useCallback(async () => {
     setCloseAllOpen(false);
     if (isExplore) {
-      showStatus("Connect a broker to manage live orders", "error");
+      showStatus(NO_BROKER_MANAGE_ORDERS, "error");
       return;
     }
     showStatus("Closing all…", "pending", 0);
@@ -699,7 +700,7 @@ function ScalperWidget(props: WidgetProps) {
   const confirmCancelAll = useCallback(async () => {
     setCancelAllOpen(false);
     if (isExplore) {
-      showStatus("Connect a broker to manage live orders", "error");
+      showStatus(NO_BROKER_MANAGE_ORDERS, "error");
       return;
     }
     const request = sendCancelAllOnce(() => cancelAllOrders());
@@ -747,6 +748,23 @@ function ScalperWidget(props: WidgetProps) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [focused, ceSymbol, peSymbol, optExch, handleOrder]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!focused || (e.key !== "F6" && e.key !== "F7")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isEditableTarget(e.target)) return;
+      e.preventDefault();
+      if (e.repeat || closeAllOpen || cancelAllOpen) return;
+      if (isExplore) {
+        showStatus(NO_BROKER_MANAGE_ORDERS, "error");
+        return;
+      }
+      if (e.key === "F6") setCloseAllOpen(true);
+      else setCancelAllOpen(true);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [focused, closeAllOpen, cancelAllOpen, isExplore, showStatus]);
 
   const previewTick = ceSymbol ? ticks[`${optExch}:${ceSymbol}`] : undefined;
   const previewRuleResults = useMemo(

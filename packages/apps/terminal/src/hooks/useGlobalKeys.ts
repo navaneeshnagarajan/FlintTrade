@@ -75,7 +75,7 @@ function reportCancelAllError(err: unknown): void {
  *   C            -- Cancel all orders (confirmation required)
  *   Esc          -- Close active tool/modal
  *   ?            -- Show keyboard shortcuts reference dialog
- *   F1-F8        -- Reserved for widget focus (future)
+ *   F6 / F7      -- Close All / Cancel All dialogs, handled by a focused Scalper
  */
 export default function useGlobalKeys({
   tradingHotkeysEnabled = true,

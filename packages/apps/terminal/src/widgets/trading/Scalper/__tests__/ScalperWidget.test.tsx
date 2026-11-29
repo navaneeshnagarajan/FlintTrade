@@ -272,7 +272,7 @@ describe("ScalperWidget", () => {
 
       await act(async () => release({}));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
       expect(cancelAllButton().parentElement).not.toHaveAttribute("tabindex");
       fireEvent.click(confirm);
       expect(mockCancelAllOrders).toHaveBeenCalledTimes(2);
@@ -359,13 +359,13 @@ describe("ScalperWidget", () => {
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
     });
 
-    it("labels Close All and Cancel All without a function key", () => {
+    it("labels Close All and Cancel All with their function keys", () => {
       render(<ScalperWidget {...defaultProps} />);
 
-      expect(screen.queryByText("F6")).not.toBeInTheDocument();
-      expect(screen.queryByText("F7")).not.toBeInTheDocument();
-      expect(screen.getByText("Close All").closest("button")).toHaveAttribute("title", "Close all positions");
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(screen.getByText("F6")).toBeInTheDocument();
+      expect(screen.getByText("F7")).toBeInTheDocument();
+      expect(screen.getByText("Close All").closest("button")).toHaveAttribute("title", "Close all positions (F6)");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
     });
 
     it("releases the guard after a failed request", async () => {
@@ -375,7 +375,7 @@ describe("ScalperWidget", () => {
       fireEvent.click(screen.getByText("Cancel All Orders"));
       await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
     });
   });
 

@@ -286,19 +286,21 @@ export function ScalperChartPanel({
         <div className="shrink-0 flex border-t border-border-default">
           <ActionButton
             onClick={onCloseAll}
-            title="Close all positions"
+            title="Close all positions (F6)"
             variant="warning"
             icon={<X size={14} />}
             label="Close All"
+            keyHint="F6"
           />
           <ActionButton
             onClick={onCancelAll}
             disabled={cancelAllBusy}
-            title="Cancel all orders"
+            title="Cancel all orders (F7)"
             reason={cancelAllBusy ? CANCEL_ALL_SENT_WAITING : null}
             variant="neutral"
             icon={<RefreshCw size={14} />}
             label="Cancel All"
+            keyHint="F7"
           />
         </div>
       </div>
