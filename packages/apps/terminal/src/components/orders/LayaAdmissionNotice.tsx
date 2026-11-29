@@ -38,16 +38,11 @@ export function LayaAdmissionNotice({
     );
   }
   return (
-    <div data-testid="laya-denied" role="alert" className="space-y-0.5">
-      <p className="text-xs font-semibold text-text-primary">{notice.headline}</p>
-      {notice.reason ? (
-        <p className="text-xs text-text-secondary" aria-label="Decision model check">
-          {notice.reason}
-        </p>
-      ) : null}
-      {notice.limitsLine ? (
-        <p className="text-xs text-text-muted" data-testid="laya-limits">{notice.limitsLine}</p>
-      ) : null}
+    <div data-testid="laya-denied" role="alert">
+      <p className="text-xs text-text-secondary">
+        {notice.reason}
+        {notice.limitsLine ? <span data-testid="laya-limits">{` ${notice.limitsLine}`}</span> : null}
+      </p>
     </div>
   );
 }

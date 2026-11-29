@@ -10,7 +10,6 @@ describe("LayaAdmissionNotice", () => {
       <LayaAdmissionNotice
         notice={{
           kind: "deny",
-          headline: "Denied by decision model",
           reason: "Not placed. Decision model is down. Start it from Status.",
           limitsLine: null,
           appliedQuantity: null,
@@ -20,8 +19,22 @@ describe("LayaAdmissionNotice", () => {
     const reason = "Not placed. Decision model is down. Start it from Status.";
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(reason);
-    expect(screen.queryByRole("status", { name: "Decision model check" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Decision model check")).toHaveTextContent(reason);
-    expect(alert).toContainElement(screen.getByLabelText("Decision model check"));
+    expect(alert.querySelector("p")).not.toHaveAttribute("aria-label");
+    expect(alert.querySelector("p")).toHaveTextContent(reason);
+  });
+
+  it("is one 12px line holding the reason and Max quantity, with no headline row", () => {
+    render(
+      <LayaAdmissionNotice
+        notice={{ kind: "deny", reason: "Quantity is above the limit.", limitsLine: "Max quantity 5.", appliedQuantity: null }}
+      />,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert.querySelectorAll("p")).toHaveLength(1);
+    expect(alert.querySelector("p")).toHaveClass("text-xs");
+    expect(alert.textContent).toBe("Quantity is above the limit. Max quantity 5.");
+    expect(alert).not.toHaveTextContent("Denied by decision model");
+    expect(alert.querySelector(".font-semibold")).toBeNull();
+    expect(alert.querySelector("[aria-label]")).toBeNull();
   });
 });

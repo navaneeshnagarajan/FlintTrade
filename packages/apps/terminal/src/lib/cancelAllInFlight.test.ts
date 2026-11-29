@@ -61,6 +61,7 @@ describe("cancel-all orders noted at send", () => {
 
   const stored = (scope = STORE_SCOPE) => pendingCancelStore.read(scope).map((record) => record.orderId);
   const success = () => Promise.resolve({ status: "success" });
+  const queryKey = queryKeys.orders.list(SCOPE);
 
   beforeEach(() => {
     mockGetOrderbook.mockReset();
@@ -180,6 +181,38 @@ describe("cancel-all orders noted at send", () => {
 
         expect(stored()).toEqual(["1"]);
         expect(signal?.aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("aborts only its own call on timeout and leaves an Orders read in flight alone", async () => {
+      vi.useFakeTimers();
+      try {
+        cache("A1", [open("1")]);
+        let landInFlight!: (orders: unknown[]) => void;
+        let inFlightSignal: AbortSignal | undefined;
+        const inFlight = client.fetchQuery({
+          queryKey: queryKeys.orders.list(SCOPE),
+          staleTime: 0,
+          queryFn: ({ signal }) => new Promise<unknown[]>((resolve) => { inFlightSignal = signal; landInFlight = resolve; }),
+        });
+        let sendSignal: AbortSignal | undefined;
+        mockGetOrderbook.mockImplementation((_context, readSignal: AbortSignal) => {
+          sendSignal = readSignal;
+          return new Promise(() => undefined);
+        });
+
+        await sendCancelAllOnce(success);
+        await vi.advanceTimersByTimeAsync(ORDER_READ_TIMEOUT_MS + 1);
+
+        expect(sendSignal?.aborted).toBe(true);
+        expect(inFlightSignal?.aborted).toBe(false);
+        expect(client.getQueryState(queryKey)?.fetchStatus).toBe("fetching");
+        landInFlight([open("1"), open("2")]);
+        await inFlight;
+        expect(client.getQueryData(queryKey)).toEqual([open("1"), open("2")]);
+        expect(stored()).toEqual(["1"]);
       } finally {
         vi.useRealTimers();
       }
