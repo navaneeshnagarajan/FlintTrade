@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
-import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
+import { clearPendingOrderOutcomes, pendingOrderScope } from "@/lib/pendingOrderStore";
+import { reconcileUnknownOrderSubmits, UNKNOWN_SUBMIT_SETTLE_MS } from "@/lib/orderSubmitGuard";
 import { createStore, Provider } from "jotai";
 import type { Order } from "@/types/api";
 
@@ -387,6 +388,53 @@ describe("OrderLadderWidget live cancel", () => {
     }
     await act(async () => {});
     expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the column labels while the status is known", () => {
+    renderLiveLadder();
+
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByTestId("ladder-status-unknown")).not.toBeInTheDocument();
+  });
+
+  it("replaces the column labels with a 12px compact status in the same header row, and keeps the sentence in the title and the live region", async () => {
+    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderLiveLadder();
+    const labelRow = screen.getByText("Bid").parentElement as HTMLElement;
+    const labelRowClass = labelRow.className;
+
+    await placeBuyAtTopLevel();
+    const row = await screen.findByTestId("ladder-status-unknown");
+
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.queryByText(label)).not.toBeInTheDocument();
+    expect(row.className).toContain("h-5");
+    expect(labelRowClass).toContain("h-5");
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("title", "Order status unknown. Check Orders before trying again.");
+    expect(status).toHaveClass("text-[12px]", "whitespace-nowrap");
+    expect(status).not.toHaveClass("truncate");
+    expect(screen.getByText("Status unknown ·")).toBeInTheDocument();
+    expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toHaveClass("sr-only");
+    expect(screen.getAllByTestId("ladder-status-unknown")).toHaveLength(1);
+  });
+
+  it("brings the column labels back, and the levels unlock, once a later order read settles the status", async () => {
+    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderLiveLadder();
+    await placeBuyAtTopLevel();
+    await screen.findByTestId("ladder-status-unknown");
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.queryByText(label)).not.toBeInTheDocument();
+
+    const later = Date.now() + UNKNOWN_SUBMIT_SETTLE_MS + 60_000;
+    act(() => reconcileUnknownOrderSubmits(pendingOrderScope(mockAccountIdentity), { startedAt: later, completedAt: later + 1_000 }));
+
+    await waitFor(() => expect(screen.queryByTestId("ladder-status-unknown")).not.toBeInTheDocument());
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getAllByText("Ord")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
+    const askButton = screen.getAllByRole("button").find((button) => button.getAttribute("title")?.startsWith("BUY"));
+    expect(askButton).toBeEnabled();
   });
 
   it("removes the pending row when placeOrder rejects", async () => {

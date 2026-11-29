@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { CANCEL_ALL_SENT_WAITING, CLOSE_ALL_SENT_WAITING } from "@/lib/operatorIncident";
 import type { OrderTypeValue, PendingOrder, ProductType } from "./types";
 
 // ─── Order confirmation modal ─────────────────────────────────────────────────
@@ -147,13 +148,35 @@ export function OrderConfirmModal({
 
 // ─── Close all positions dialog ───────────────────────────────────────────────
 
+// A line under the body held at one 20px row from the start, so a message
+// arriving, clearing or running long does not move the dialog. A long message
+// is cut with an ellipsis and read in full from the title.
+function DialogMessageLine({ testId, busy, waiting, notice }: { testId: string; busy: boolean; waiting: string; notice: string | null }) {
+  const text = busy ? waiting : notice;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      data-testid={testId}
+      title={text ?? undefined}
+      className={`h-5 w-0 min-w-full truncate text-xs ${busy ? "text-text-secondary" : "text-loss"}`}
+    >
+      {text}
+    </p>
+  );
+}
+
 export interface CloseAllDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** A close-all request is in flight. */
+  busy?: boolean;
+  /** Why the last request did not close the dialog. */
+  notice?: string | null;
 }
 
-export function CloseAllDialog({ open, onOpenChange, onConfirm }: CloseAllDialogProps) {
+export function CloseAllDialog({ open, onOpenChange, onConfirm, busy = false, notice = null }: CloseAllDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -163,11 +186,16 @@ export function CloseAllDialog({ open, onOpenChange, onConfirm }: CloseAllDialog
             This will close every open position in the selected execution account at
             market. This cannot be undone.
           </AlertDialogDescription>
+          <DialogMessageLine testId="close-all-dialog-message" busy={busy} waiting={CLOSE_ALL_SENT_WAITING} notice={notice} />
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={onConfirm}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+            disabled={busy}
             className="bg-loss hover:bg-loss/90 text-white"
           >
             Close All Positions
@@ -184,9 +212,13 @@ export interface CancelAllDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** A cancel-all request is in flight. */
+  busy?: boolean;
+  /** Why the last request did not close the dialog. */
+  notice?: string | null;
 }
 
-export function CancelAllDialog({ open, onOpenChange, onConfirm }: CancelAllDialogProps) {
+export function CancelAllDialog({ open, onOpenChange, onConfirm, busy = false, notice = null }: CancelAllDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -196,10 +228,17 @@ export function CancelAllDialog({ open, onOpenChange, onConfirm }: CancelAllDial
             All pending orders for the selected broker account will be cancelled, including orders placed outside
             FlintScalper.
           </AlertDialogDescription>
+          <DialogMessageLine testId="cancel-all-dialog-message" busy={busy} waiting={CANCEL_ALL_SENT_WAITING} notice={notice} />
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep Orders</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>
+          <AlertDialogAction
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+            disabled={busy}
+          >
             Cancel All Orders
           </AlertDialogAction>
         </AlertDialogFooter>

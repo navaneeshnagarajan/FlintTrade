@@ -506,6 +506,23 @@ def test_order_budget_windows_and_wait_message() -> None:
     assert budget.check_and_record("upstox", now=25.0, on=on) is None
 
 
+def test_order_budget_names_a_refused_modify_and_leaves_the_modification_cap_alone() -> None:
+    on = date(2026, 11, 22)
+    budget = OrderBudget()
+    for _ in range(10):
+        assert budget.check_and_record("dhan", now=0.0, on=on, modify_order_id="A") is None
+    modify = budget.check_and_record("dhan", now=0.5, on=on, modify_order_id="B")
+    assert modify is not None
+    assert modify.message == "Not modified. Limit is 10 orders per second. Retry in 1 second."
+    assert modify.source == "Dhan"
+
+    budget = OrderBudget()
+    for second in range(25):
+        assert budget.check_and_record("dhan", now=float(second), on=on, modify_order_id="A") is None
+    cap = budget.check_and_record("dhan", now=26.0, on=on, modify_order_id="A")
+    assert cap is not None and cap.message == "This order has been modified 25 times. Place a new order."
+
+
 def test_order_budget_counts_cancels_without_refusing_them() -> None:
     budget = OrderBudget()
     on = date(2026, 11, 22)

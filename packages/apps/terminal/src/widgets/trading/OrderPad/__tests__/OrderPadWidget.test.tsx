@@ -134,6 +134,24 @@ async function reviewAndConfirmPractice(buttonName: RegExp = /practice (buy|sell
 // Tests
 // ---------------------------------------------------------------------------
 
+const DENIAL_CASES: Array<[string, Record<string, unknown>, string]> = [
+  ["a bare reason", { reason: "Order is outside today's plan." }, "Order is outside today's plan."],
+  ["a reason that starts with Not placed.", { reason: "Not placed. Order is outside today's plan." }, "Not placed. Order is outside today's plan."],
+  ["no reason", {}, "Not placed. Decision model denied this order."],
+  ["a reason with Max quantity", { reason: "Quantity is above the limit.", limits: { max_quantity: 50 } }, "Quantity is above the limit. Max quantity 50."],
+];
+
+function expectOneLineDenial(denied: HTMLElement, text: string) {
+  expect(denied.textContent).toBe(text);
+  expect(denied.querySelectorAll("p")).toHaveLength(1);
+  expect(denied.querySelector("p")).toHaveClass("text-xs", "text-loss");
+  expect(denied.querySelector("p")).not.toHaveClass("text-text-secondary");
+  expect(denied.querySelector(".font-semibold")).toBeNull();
+  expect(denied.querySelector("[aria-label]")).toBeNull();
+  expect(denied).toHaveAttribute("role", "alert");
+  expect(denied).not.toHaveTextContent("Denied by decision model");
+}
+
 describe("stepQuantityOnLotGrid", () => {
   it("steps to the next lot and clamps to the lot and the placeable cap", () => {
     expect(stepQuantityOnLotGrid(100, "up", 65, 65, 1755)).toBe(130);
@@ -500,6 +518,18 @@ describe("OrderPadWidget", () => {
     );
   });
 
+  it.each(DENIAL_CASES)("shows %s on the pad as one line with no headline row", async (_name, body, text) => {
+    mockPlaceOrder.mockRejectedValue(new OrderApiError("", 403, { code: "decision_model_denied", ...body }));
+    render(<OrderPadWidget {...defaultProps} />);
+    await screen.findByText("Lot 1 · Max 1,800 per order");
+    fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
+    fireEvent.click(await screen.findByRole("button", {
+      name: /confirm (simulated practice|example) order/i,
+    }));
+
+    expectOneLineDenial(await screen.findByTestId("laya-denied"), text);
+  });
+
   it("closes the review and shows a Laya denial on the pad", async () => {
     mockPlaceOrder.mockRejectedValue(new OrderApiError("Example cannot place orders.", 403, {
       code: "decision_model_denied",
@@ -514,9 +544,7 @@ describe("OrderPadWidget", () => {
       name: /confirm (simulated practice|example) order/i,
     }));
     const denied = await screen.findByTestId("laya-denied");
-    expect(denied).toHaveTextContent("Denied by decision model");
-    expect(denied).toHaveTextContent("Example cannot place orders.");
-    expect(denied).toHaveTextContent("Max quantity 100.");
+    expectOneLineDenial(denied, "Example cannot place orders. Max quantity 100.");
     expect(denied.closest("[role='dialog']")).toBeNull();
     expect(screen.queryByRole("dialog", { name: /review practice order/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /practice buy/i })).toBeDisabled();
