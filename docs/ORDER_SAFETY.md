@@ -156,8 +156,8 @@ the reason is "Decision model not qualified for Live. Use Practice." An uncertai
 Practice and denies in Live. It is not a hard reject. The Practice server
 reason is "Decision model uncertain. Quantity held to the tighter limit."
 The Live server reason is "Decision model uncertain. Live stays closed." On a
-denial, Order Pad and Quick Trade show that server reason inside one
-alert (`role="alert"`), the only live region. The reason line is named "Decision model check" and is not its own status. The desk
+denial, Order Pad, Positions and Quick Trade show that server reason as one 12px line inside one
+alert (`role="alert"`), the only live region, then ` Max quantity N.` when the server sends a quantity limit. There is no headline. The desk
 does not auto-place. A clamp is only when the requested quantity is
 greater than the allowed one. Order Pad and Quick Trade show "Not placed. Decision model allows up to N." with Place N and Cancel. Place N sends that
 quantity. On Order Pad, "Review Practice order" then shows the placed
