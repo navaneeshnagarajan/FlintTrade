@@ -906,6 +906,7 @@ function ScalperWidget(props: WidgetProps) {
         open={cancelAllOpen}
         onOpenChange={setCancelAllOpen}
         onConfirm={() => void confirmCancelAll()}
+        busy={cancellingAll}
       />
     </div>
   );

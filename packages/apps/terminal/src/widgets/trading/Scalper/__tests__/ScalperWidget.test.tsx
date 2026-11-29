@@ -118,8 +118,8 @@ vi.mock("@/components/ui/select", () => ({
 // Mock AlertDialog similarly
 vi.mock("@/components/ui/alert-dialog", () => ({
   AlertDialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDialogAction: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
-    <button type="button" onClick={onClick}>{children}</button>
+  AlertDialogAction: ({ children, onClick, disabled }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean }) => (
+    <button type="button" onClick={onClick} disabled={disabled}>{children}</button>
   ),
   AlertDialogCancel: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
   AlertDialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -278,6 +278,24 @@ describe("ScalperWidget", () => {
       expect(mockCancelAllOrders).toHaveBeenCalledTimes(2);
       await act(async () => release({}));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+    });
+
+    it("disables Confirm and says the request was sent while a cancel-all is in flight", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      render(<ScalperWidget {...defaultProps} />);
+      const confirm = screen.getByText("Cancel All Orders").closest("button") as HTMLButtonElement;
+      expect(confirm.disabled).toBe(false);
+
+      fireEvent.click(confirm);
+      await waitFor(() => expect(confirm.disabled).toBe(true));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(true);
+      fireEvent.click(confirm);
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+
+      await act(async () => release({}));
+      await waitFor(() => expect(confirm.disabled).toBe(false));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(false);
     });
 
     function pressC(): void {

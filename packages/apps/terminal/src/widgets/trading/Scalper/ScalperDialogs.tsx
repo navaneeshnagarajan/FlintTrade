@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { CANCEL_ALL_SENT_WAITING } from "@/lib/operatorIncident";
 import type { OrderTypeValue, PendingOrder, ProductType } from "./types";
 
 // ─── Order confirmation modal ─────────────────────────────────────────────────
@@ -184,9 +185,11 @@ export interface CancelAllDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** A cancel-all request is already in flight. */
+  busy?: boolean;
 }
 
-export function CancelAllDialog({ open, onOpenChange, onConfirm }: CancelAllDialogProps) {
+export function CancelAllDialog({ open, onOpenChange, onConfirm, busy = false }: CancelAllDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -196,10 +199,11 @@ export function CancelAllDialog({ open, onOpenChange, onConfirm }: CancelAllDial
             All pending orders for the selected broker account will be cancelled, including orders placed outside
             FlintScalper.
           </AlertDialogDescription>
+          {busy ? <p role="status" className="text-xs text-text-secondary">{CANCEL_ALL_SENT_WAITING}</p> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep Orders</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>
+          <AlertDialogAction onClick={onConfirm} disabled={busy}>
             Cancel All Orders
           </AlertDialogAction>
         </AlertDialogFooter>
