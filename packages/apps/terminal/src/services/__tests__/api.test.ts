@@ -4094,35 +4094,33 @@ describe("Native FlintTrade API client (api.ts)", () => {
       const denied = (body: Record<string, unknown>) =>
         jsonResponse({ status: "error", code: "decision_model_denied", ...body }, 403);
 
-      it("shows a reason that already starts with Not placed. once, with no prefix", async () => {
+      it("shows a reason that already starts with Not placed. as Core sent it", async () => {
         failPlacesWith(() => denied({ reason: "Not placed. Order is outside today's plan." }), one);
         expect(presentSubmitError(await failure()).message).toBe("Not placed. Order is outside today's plan.");
       });
 
-      it("starts a reason that does not with Not placed.", async () => {
+      it("shows a bare reason as it is, with no prefix", async () => {
         failPlacesWith(() => denied({ reason: "Order is outside today's plan." }), one);
-        const message = presentSubmitError(await failure()).message;
-        expect(message).toBe("Not placed. Order is outside today's plan.");
-        expect(message).not.toContain("Denied by decision model");
+        expect(presentSubmitError(await failure()).message).toBe("Order is outside today's plan.");
       });
 
-      it("falls back to the Core message, then to the fixed sentence", async () => {
-        failPlacesWith(() => denied({ message: "Not placed. Plan check refused this order." }), one);
-        expect(presentSubmitError(await failure()).message).toBe("Not placed. Plan check refused this order.");
+      it("falls back to Core's message, then to the fixed sentence", async () => {
+        failPlacesWith(() => denied({ message: "Plan check refused this order." }), one);
+        expect(presentSubmitError(await failure()).message).toBe("Plan check refused this order.");
 
         failPlacesWith(() => denied({}), one);
         expect(presentSubmitError(await failure()).message).toBe("Not placed. Decision model denied this order.");
       });
 
       it("adds Max quantity when Core sends a limit", async () => {
+        failPlacesWith(() => denied({ reason: "Quantity is above the limit.", limits: { max_quantity: 5 } }), one);
+        expect(presentSubmitError(await failure()).message).toBe("Quantity is above the limit. Max quantity 5.");
+
         failPlacesWith(() => denied({ reason: "Not placed. Quantity is above the limit.", limits: { max_quantity: 5 } }), one);
         expect(presentSubmitError(await failure()).message).toBe("Not placed. Quantity is above the limit. Max quantity 5.");
 
-        failPlacesWith(() => denied({ reason: "Quantity is above the limit.", limits: { max_quantity: 5 } }), one);
-        expect(presentSubmitError(await failure()).message).toBe("Not placed. Quantity is above the limit. Max quantity 5.");
-
-        failPlacesWith(() => denied({ reason: "Not placed. Quantity is above the limit.", limits: { max_quantity: 0 } }), one);
-        expect(presentSubmitError(await failure()).message).toBe("Not placed. Quantity is above the limit.");
+        failPlacesWith(() => denied({ reason: "Quantity is above the limit.", limits: { max_quantity: 0 } }), one);
+        expect(presentSubmitError(await failure()).message).toBe("Quantity is above the limit.");
       });
     });
 

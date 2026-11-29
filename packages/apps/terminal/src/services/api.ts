@@ -2640,7 +2640,7 @@ function practiceSquareOffFailure(err: unknown): string | null {
       const limitsLine = typeof max === "number" && Number.isInteger(max) && max >= 1
         ? ` Max quantity ${max}.`
         : "";
-      return `${reason.startsWith("Not placed.") ? reason : `Not placed. ${reason}`}${limitsLine}`;
+      return `${reason}${limitsLine}`;
     }
     if (body.code === "decision_model_clamp" && typeof body.message === "string" && body.message) {
       return body.message;
