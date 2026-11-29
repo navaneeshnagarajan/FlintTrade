@@ -55,3 +55,29 @@ or the wait before the next order).
 | `stop-loss-limit-at-trigger` | Warns | all exchanges · all brokers · all instruments · SL | 2025-08-04 | A stop-loss limit equal to its trigger leaves no room to fill once the trigger is hit. FlintTrade places its own stop-loss legs past the trigger, as far as the exchange gap and price band allow, or by the default buffer where no exchange limit applies. | Limit equals the trigger and may not fill. Set it past the trigger. |
 | `exit-position-closed` | Blocks | all exchanges · all brokers · all instruments | 2025-08-04 | An exit ticket only reduces an open position. The position is read again just before sending, and when it is already flat the exit is not sent. | Position is closed. Order not sent. |
 | `exit-quantity-capped` | Warns | all exchanges · all brokers · all instruments | 2025-08-04 | An exit ticket never opens a new position. A quantity above the open position is reduced to the open quantity before sending. | Quantity reduced to {qty}, the open position. |
+
+## Order-rate refusals
+
+Place, modify and cancel share one count per exchange. The eleventh request in
+one second is refused with HTTP 429 `order_rule_blocked`, and the first words
+name the action:
+
+| Action | Message |
+|---|---|
+| Place | Not placed. Limit is 10 orders per second per exchange. Retry in 1 second. |
+| Modify | Not modified. Limit is 10 orders per second per exchange. Retry in 1 second. |
+| Cancel | Not cancelled. Limit is 10 orders per second per exchange. Retry in 1 second. |
+
+In Live on Dhan, a place or modify over the `dhan-order-rate-limits` budget is
+refused with HTTP 429 and the row's message. A cancel counts toward that budget
+but is never refused by it. A 26th change to one order is refused by
+`dhan-modifications-per-order`.
+
+## Checked by the broker
+
+These rules apply to Live orders but are enforced by the broker, not by
+FlintTrade. They are not in `order_rules.json`.
+
+| Rule | Level | Scope | Effective from | Description |
+|---|---|---|---|---|
+| Static IP for API orders | Broker rejects | all exchanges · all brokers · Live | 2026-04-01 | Brokers must not permit open APIs and allow access only through a unique client-specific API key and a static IP whitelisted by the broker (SEBI circular of 4 February 2025). The framework applies to all brokers from 1 April 2026 (SEBI circular SEBI/HO/MIRSD/MIRSD-PoD/P/CIR/2025/132 of 30 September 2025). Under the exchange implementation standards (NSE circular 471/2025, items A.2 and A.6), a client registers one primary static IP and an optional secondary one, and can change the mapped IP at most once a calendar week. A further change in the same week goes through the broker, in extraordinary cases only. Static IP access is for clients who build their own algos. Your broker may ask for a written undertaking. Orders from an IP the broker has not registered are rejected by the broker. See [Static IP Setup](setup/static-ip-setup.md). |

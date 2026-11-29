@@ -25,7 +25,7 @@ import { useChannelInstrument, useChannelMembership } from "@/services/fdc3/hook
 import { useModeStore } from "@/stores/modeStore";
 import { scalperLotLabel, useInstrumentLotRows } from "@/lib/instrumentLots";
 import { checkOrderEntryMode, checkPriceForOrderType } from "@/lib/orderGuards";
-import { CANCELLATION_REQUESTED, EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
+import { CANCEL_ALL_NO_REPLY, CANCELLATION_REQUESTED, EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
 import { useCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
 import { isEditableTarget } from "@/lib/editableTarget";
 import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
@@ -174,6 +174,7 @@ function ScalperWidget(props: WidgetProps) {
   const [pendingOrder, setPendingOrder] = useState<PendingOrder | null>(null);
   const [closeAllOpen, setCloseAllOpen] = useState(false);
   const [cancelAllOpen, setCancelAllOpen] = useState(false);
+  const [cancelAllNotice, setCancelAllNotice] = useState<string | null>(null);
   const cancellingAll = useCancelAllInFlight();
   const [focused, setFocused] = useState(false);
 
@@ -698,23 +699,32 @@ function ScalperWidget(props: WidgetProps) {
   }, [showStatus, isExplore]);
 
   const confirmCancelAll = useCallback(async () => {
-    setCancelAllOpen(false);
     if (isExplore) {
+      setCancelAllOpen(false);
       showStatus(NO_BROKER_MANAGE_ORDERS, "error");
       return;
     }
+    setCancelAllNotice(null);
     const request = sendCancelAllOnce(() => cancelAllOrders());
     if (!request) return;
     showStatus("Cancelling…", "pending", 0);
-    try {
-      const result = await request;
-      const presented = presentCancelResult(result);
+    const settle = (presented: { kind: string; message: string }) => {
       showStatus(presented.message, presented.kind === "cancelled" ? "success" : presented.kind === "rejected" ? "error" : "unknown");
+      if (presented.kind === "rejected") setCancelAllNotice(presented.message);
+      else if (presented.kind === "unknown") setCancelAllNotice(CANCEL_ALL_NO_REPLY);
+      else setCancelAllOpen(false);
+    };
+    try {
+      settle(presentCancelResult(await request));
     } catch (err) {
-      const presented = presentCancelResult(undefined, err);
-      showStatus(presented.message, presented.kind === "unknown" ? "unknown" : "error");
+      settle(presentCancelResult(undefined, err));
     }
   }, [showStatus, isExplore]);
+
+  const openCancelAll = useCallback(() => {
+    setCancelAllNotice(null);
+    setCancelAllOpen(true);
+  }, []);
 
   // Keyboard shortcuts — only when focused
   useEffect(() => {
@@ -760,11 +770,11 @@ function ScalperWidget(props: WidgetProps) {
         return;
       }
       if (e.key === "F6") setCloseAllOpen(true);
-      else setCancelAllOpen(true);
+      else openCancelAll();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [focused, closeAllOpen, cancelAllOpen, isExplore, showStatus]);
+  }, [focused, closeAllOpen, cancelAllOpen, isExplore, showStatus, openCancelAll]);
 
   const previewTick = ceSymbol ? ticks[`${optExch}:${ceSymbol}`] : undefined;
   const previewRuleResults = useMemo(
@@ -891,7 +901,7 @@ function ScalperWidget(props: WidgetProps) {
         ticks={ticks}
         onOrder={handleOrder}
         onCloseAll={() => setCloseAllOpen(true)}
-        onCancelAll={() => setCancelAllOpen(true)}
+        onCancelAll={openCancelAll}
         cancelAllBusy={cancellingAll}
         ordersArmed={ordersArmed}
         orderBlockCopy={orderBlockCopy}
@@ -925,6 +935,7 @@ function ScalperWidget(props: WidgetProps) {
         onOpenChange={setCancelAllOpen}
         onConfirm={() => void confirmCancelAll()}
         busy={cancellingAll}
+        notice={cancelAllNotice}
       />
     </div>
   );

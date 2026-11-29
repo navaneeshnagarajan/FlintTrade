@@ -247,16 +247,44 @@ test.describe("Scalper Cancel all", () => {
     const { counter, release, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
 
     await cancelAll.click();
-    const confirm = page.getByRole("alertdialog").getByRole("button", { name: "Cancel All Orders", exact: true });
+    const dialog = page.getByRole("alertdialog");
+    const confirm = dialog.getByRole("button", { name: "Cancel All Orders", exact: true });
     await confirm.dblclick();
     await expect(cancelAll).toBeDisabled();
     await expect.poll(() => counter.posts).toBe(1);
+    await expect(dialog).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByText("Cancel all sent. Waiting for reply.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Keep Orders", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     await expectReasonTooltip(page, cancelAll, "Cancel all sent. Waiting for reply.");
 
     release();
     await tickUntil(page, page.getByText("Order cancelled", { exact: true }));
     await expect(cancelAll).toBeEnabled();
     expect(counter.posts).toBe(1);
+  });
+
+  test("the dialog keeps its size while the request is in flight and after it closes", async ({ page, syntheticApi }) => {
+    test.setTimeout(60_000);
+    const { counter, release, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+
+    await cancelAll.click();
+    const dialog = page.getByRole("alertdialog");
+    const before = await dialog.boundingBox();
+    const message = dialog.getByTestId("cancel-all-dialog-message");
+    const lineBefore = await message.boundingBox();
+    await dialog.getByRole("button", { name: "Cancel All Orders", exact: true }).click();
+    await expect(message).toHaveText("Cancel all sent. Waiting for reply.");
+    await expect.poll(() => counter.posts).toBe(1);
+    const during = await dialog.boundingBox();
+    const lineDuring = await message.boundingBox();
+
+    expect(during).toEqual(before);
+    expect(lineDuring).toEqual(lineBefore);
+
+    release();
+    await expect(dialog).toHaveCount(0);
   });
 
   test("C opens no confirm and sends nothing while the button's request is pending", async ({ page, syntheticApi }) => {
@@ -269,6 +297,7 @@ test.describe("Scalper Cancel all", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Cancel All Orders", exact: true }).click();
     await expect(cancelAll).toBeDisabled();
     await expect.poll(() => counter.posts).toBe(1);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Keep Orders", exact: true }).click();
     await pressC(page);
     await page.clock.runFor(250);
 
