@@ -291,4 +291,32 @@ describe("Scalper Cancel All dialog in flight", () => {
     expect(message(dialog)).toBe(line);
     expect(line.className).toContain("min-h-5");
   });
+
+  it("opens the same in-flight state from F7", async () => {
+    const { container } = render(<ScalperWidget {...defaultProps} />);
+    act(() => (container.firstElementChild as HTMLElement).focus());
+    const press = () => act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", bubbles: true, cancelable: true }));
+    });
+
+    press();
+    const dialog = screen.getByRole("alertdialog");
+    expect(message(dialog)).toHaveTextContent("");
+    fireEvent.click(confirm(dialog));
+    await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
+    expect(message(dialog)).toHaveTextContent(WAITING);
+    expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep Orders" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    act(() => (container.firstElementChild as HTMLElement).focus());
+    press();
+    const reopened = screen.getByRole("alertdialog");
+    expect(confirm(reopened).disabled).toBe(true);
+    expect(message(reopened)).toHaveTextContent(WAITING);
+    expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+
+    await act(async () => settle.resolve({ order_outcome: "cancelled" }));
+    await waitFor(() => expect(confirm(reopened).disabled).toBe(false));
+  });
 });

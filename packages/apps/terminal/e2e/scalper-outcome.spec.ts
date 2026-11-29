@@ -336,14 +336,14 @@ test.describe("Scalper Cancel all", () => {
 
 async function focusScalper(cancelAll: Locator): Promise<void> {
   await cancelAll.evaluate((node) => {
-    const root = node.closest<HTMLElement>('[tabindex="0"]');
+    const root = node.closest<HTMLElement>('div[tabindex="0"]');
     if (!root) throw new Error("Scalper root not found");
     root.focus();
   });
 }
 
 test.describe("Scalper F6 and F7", () => {
-  test("F7 opens the dialog, Confirm sends once, and the button and a second F7 send nothing more", async ({ page, syntheticApi }) => {
+  test("F7 opens the dialog, Confirm sends once, and reopening it with F7 shows the in-flight state without another POST", async ({ page, syntheticApi }) => {
     test.setTimeout(60_000);
     const { counter, release, cancelAll } = await mountGatedCancelAll(page, syntheticApi);
     const dialogs: string[] = [];
@@ -358,6 +358,10 @@ test.describe("Scalper F6 and F7", () => {
     await expect(cancelAll).toBeDisabled();
     await expect.poll(() => counter.posts).toBe(1);
 
+    await expect(dialog.getByText("Cancel all sent. Waiting for reply.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Cancel All Orders", exact: true })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Keep Orders", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     await focusScalper(cancelAll);
     await page.keyboard.press("F7");
     await expect(dialog.getByText("Cancel all sent. Waiting for reply.")).toBeVisible();
@@ -410,7 +414,7 @@ test.describe("Scalper F6 and F7", () => {
       const { cancelAll } = await mountGatedCancelAll(page, syntheticApi);
       const closeAll = page.getByRole("button", { name: /^Close All/ }).first();
       await cancelAll.evaluate((node, widthPx) => {
-        const root = node.closest<HTMLElement>('[tabindex="0"]');
+        const root = node.closest<HTMLElement>('div[tabindex="0"]');
         if (!root) throw new Error("Scalper root not found");
         root.style.width = `${widthPx}px`;
         root.style.maxWidth = `${widthPx}px`;
