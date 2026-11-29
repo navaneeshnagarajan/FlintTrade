@@ -24,7 +24,7 @@ import { useVoiceAlert } from "@/hooks/useVoiceAlert";
 import { useChannelInstrument, useChannelMembership } from "@/services/fdc3/hooks";
 import { useModeStore } from "@/stores/modeStore";
 import { scalperLotLabel, useInstrumentLotRows } from "@/lib/instrumentLots";
-import { checkOrderEntryMode, checkPriceForOrderType } from "@/lib/orderGuards";
+import { checkOrderEntryMode, checkPriceForOrderType, EXAMPLE_ORDERS_REFUSAL } from "@/lib/orderGuards";
 import { CANCEL_ALL_NO_REPLY, CANCELLATION_REQUESTED, EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
 import { useCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
 import { isEditableTarget } from "@/lib/editableTarget";
@@ -48,7 +48,7 @@ import type { WidgetProps } from "@/types/widgets";
 import { ScalperControls } from "./ScalperControls";
 import { ScalperChartPanel } from "./ScalperChartPanel";
 import { CancelAllDialog, CloseAllDialog, OrderConfirmModal } from "./ScalperDialogs";
-import { NO_BROKER_MANAGE_ORDERS, scalperOneClickTitle, scalperOrderBlockCopy, scalperOrdersArmed } from "./exploreGate";
+import { scalperOneClickTitle, scalperOrderBlockCopy, scalperOrdersArmed } from "./exploreGate";
 import { buildOptionSymbol, roundToStrike } from "./helpers";
 import {
   DEFAULT_SYMBOL,
@@ -685,7 +685,7 @@ function ScalperWidget(props: WidgetProps) {
   const confirmCloseAll = useCallback(async () => {
     setCloseAllOpen(false);
     if (isExplore) {
-      showStatus(NO_BROKER_MANAGE_ORDERS, "error");
+      showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
       return;
     }
     showStatus("Closing all…", "pending", 0);
@@ -701,7 +701,7 @@ function ScalperWidget(props: WidgetProps) {
   const confirmCancelAll = useCallback(async () => {
     if (isExplore) {
       setCancelAllOpen(false);
-      showStatus(NO_BROKER_MANAGE_ORDERS, "error");
+      showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
       return;
     }
     setCancelAllNotice(null);
@@ -766,7 +766,7 @@ function ScalperWidget(props: WidgetProps) {
       e.preventDefault();
       if (e.repeat || closeAllOpen || cancelAllOpen) return;
       if (isExplore) {
-        showStatus(NO_BROKER_MANAGE_ORDERS, "error");
+        showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
         return;
       }
       if (e.key === "F6") setCloseAllOpen(true);

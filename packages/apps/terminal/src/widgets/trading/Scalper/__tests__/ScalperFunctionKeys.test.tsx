@@ -32,7 +32,7 @@ import "@testing-library/jest-dom";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
 import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
 import { sendCancelAllOnce } from "@/lib/cancelAllInFlight";
-import { NO_BROKER_MANAGE_ORDERS } from "../exploreGate";
+import { EXAMPLE_ORDERS_REFUSAL } from "@/lib/orderGuards";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -398,7 +398,7 @@ describe("Scalper F6 and F7", () => {
 
     const f6 = press("F6");
     expect(f6.defaultPrevented).toBe(true);
-    expect(screen.getByText(NO_BROKER_MANAGE_ORDERS)).toBeInTheDocument();
+    expect(screen.getByText(EXAMPLE_ORDERS_REFUSAL)).toBeInTheDocument();
     expect(screen.queryByText(CLOSE_ALL_TITLE)).not.toBeInTheDocument();
 
     const f7 = press("F7");
@@ -406,6 +406,22 @@ describe("Scalper F6 and F7", () => {
     expect(screen.queryByText(CANCEL_ALL_TITLE)).not.toBeInTheDocument();
     expect(mockExitAllPositions).not.toHaveBeenCalled();
     expect(mockCancelAllOrders).not.toHaveBeenCalled();
+  });
+
+  it("refuses Close All and Cancel All from the buttons in Example with the shared Orders line", async () => {
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) => selector({ mode: "explore" }));
+    render(<ScalperWidget {...defaultProps} />);
+
+    fireEvent.click(screen.getByText("Close All").closest("button") as HTMLButtonElement);
+    fireEvent.click(confirmButton("Close All Positions"));
+    expect(await screen.findByText(EXAMPLE_ORDERS_REFUSAL)).toBeInTheDocument();
+    expect(mockExitAllPositions).not.toHaveBeenCalled();
+
+    fireEvent.click(cancelAllButton());
+    fireEvent.click(confirmButton("Cancel All Orders"));
+    expect(screen.getByText(EXAMPLE_ORDERS_REFUSAL)).toBeInTheDocument();
+    expect(mockCancelAllOrders).not.toHaveBeenCalled();
+    expect(screen.queryByText("Connect a broker to manage live orders")).not.toBeInTheDocument();
   });
 
   it("shows the function keys as hints on the buttons", () => {
