@@ -185,11 +185,13 @@ export interface CancelAllDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
-  /** A cancel-all request is already in flight. */
+  /** A cancel-all request is in flight. */
   busy?: boolean;
+  /** Why the last request did not close the dialog. */
+  notice?: string | null;
 }
 
-export function CancelAllDialog({ open, onOpenChange, onConfirm, busy = false }: CancelAllDialogProps) {
+export function CancelAllDialog({ open, onOpenChange, onConfirm, busy = false, notice = null }: CancelAllDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -199,11 +201,24 @@ export function CancelAllDialog({ open, onOpenChange, onConfirm, busy = false }:
             All pending orders for the selected broker account will be cancelled, including orders placed outside
             FlintScalper.
           </AlertDialogDescription>
-          {busy ? <p role="status" className="text-xs text-text-secondary">{CANCEL_ALL_SENT_WAITING}</p> : null}
+          <p
+            role="status"
+            aria-live="polite"
+            data-testid="cancel-all-dialog-message"
+            className={`min-h-5 text-xs ${busy ? "text-text-secondary" : "text-loss"}`}
+          >
+            {busy ? CANCEL_ALL_SENT_WAITING : notice}
+          </p>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep Orders</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={busy}>
+          <AlertDialogAction
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+            disabled={busy}
+          >
             Cancel All Orders
           </AlertDialogAction>
         </AlertDialogFooter>
