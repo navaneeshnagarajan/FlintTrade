@@ -40,6 +40,7 @@ import {
   runWithMatchingAccountAuthority,
 } from "@/lib/accountQueryState";
 import { cancelOrder, modifyOrder } from "@/services/api";
+import { registerOnScreenOrders } from "@/lib/cancelAllPendingOrders";
 import { CANCELLATION_REQUESTED, ORDER_CANCELLED, ORDER_NO_LONGER_IN_ORDERS, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { presentCancelResult } from "@/lib/orderOutcome";
 import { pendingOrderScope } from "@/lib/pendingOrderStore";
@@ -505,6 +506,15 @@ function OrdersWidget(_props: WidgetProps) {
   );
   const ordersDataUpdatedAtRef = useRef(ordersDataUpdatedAt);
   ordersDataUpdatedAtRef.current = ordersDataUpdatedAt;
+  const pendingScopeRef = useRef(pendingScope);
+  pendingScopeRef.current = pendingScope;
+  const openOrderIdsRef = useRef<string[]>([]);
+  openOrderIdsRef.current = rows.flatMap((row) => (row.isOpen && row.orderId != null ? [row.orderId] : []));
+  useEffect(() => registerOnScreenOrders({
+    scope: () => pendingScopeRef.current,
+    openOrderIds: () => openOrderIdsRef.current,
+    markPendingCancel: (orderId) => requestPendingCancel(orderId, Date.now(), ordersDataUpdatedAtRef.current),
+  }), [requestPendingCancel]);
 
   const queryUi = resolveAccountQueryUi({
     accountReadsEnabled,

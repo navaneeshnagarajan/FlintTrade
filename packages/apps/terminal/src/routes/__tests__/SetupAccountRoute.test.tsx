@@ -88,9 +88,8 @@ import { AccountSetupError } from "@/lib/setupAccountApi";
 import { writePersistedAuthSession } from "@/lib/homeEntry";
 import { useAuthStore } from "@/stores/authStore";
 import { useModeStore } from "@/stores/modeStore";
+import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 
-/** Far enough ahead that no run date has expired it. */
-const SESSION_EXPIRES_AT = "2099-01-01T00:00:00+00:00";
 const PROGRESS_KEY = "flinttrade:setup-progress";
 
 /** Seed persisted progress on the Practice desk, after the vault is open. */
