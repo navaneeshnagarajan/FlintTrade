@@ -1039,7 +1039,7 @@ Orders shows one summary line above the rows, for example `2 cancellations reque
 
 A disabled **Buy** or **Sell** shows its reason as a tooltip on hover and on keyboard focus, for example `Order status unknown. Check Orders before trying again.` or `Order sent. Waiting for reply.` While a cancel-all request is pending, from `C` or the Scalper **Cancel All** button, a second one from either sends nothing, and the button stays disabled with `Cancel all sent. Waiting for reply.`
 
-In a focused Scalper, **F6** opens the Close All confirm and **F7** opens the Cancel All confirm. The keys only open the dialog and never send an order. They do nothing while a text, quantity or price field has focus, and a held or repeated key opens no second dialog. With example data they show `Connect a broker to manage live orders`, the same as the buttons.
+In a focused Scalper, **F6** opens the Close All confirm and **F7** opens the Cancel All confirm. The keys only open the dialog and never send an order. They do nothing while a text, quantity or price field has focus, and a held or repeated key opens no second dialog. With example data they show `Orders are not available for Example. Switch to Practice or Live to trade.`, the same as the buttons.
 
 The Cancel All dialog stays open while the request is pending, with Confirm disabled and `Cancel all sent. Waiting for reply.` under the body. It closes when the broker accepts or confirms the cancel. Orders then shows `Cancellation requested` until the cancel is confirmed. On a refusal it shows the refusal message, and with no reply it shows `No reply. Check Open Orders, then retry.` In both cases Confirm is enabled again. **F7** during a pending request opens the dialog in the waiting state.
 
