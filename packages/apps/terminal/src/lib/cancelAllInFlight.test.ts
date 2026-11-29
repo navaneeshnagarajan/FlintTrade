@@ -100,7 +100,7 @@ describe("cancel-all orders noted at send", () => {
       await flush();
 
       expect(stored()).toEqual(["1"]);
-      expect(client.getQueryData(queryKeys.orders.list(SCOPE))).toHaveLength(2);
+      expect(client.getQueryData(queryKeys.orders.list(SCOPE))).toBeUndefined();
     });
 
     it("marks an order that opened after the last cached read but before the send", async () => {
@@ -120,6 +120,36 @@ describe("cancel-all orders noted at send", () => {
       await client.fetchQuery({ queryKey: queryKeys.orders.list(SCOPE), queryFn: () => mockGetOrderbook(), staleTime: 0 });
 
       await request;
+      await flush();
+
+      expect(stored()).toEqual(["1"]);
+    });
+
+    it("starts its own read while an Orders read is in flight, and leaves that read and the cache alone", async () => {
+      let landInFlight!: (orders: unknown[]) => void;
+      const inFlight = client.fetchQuery({
+        queryKey: queryKeys.orders.list(SCOPE),
+        queryFn: () => new Promise<unknown[]>((resolve) => { landInFlight = resolve; }),
+      });
+      mockGetOrderbook.mockResolvedValue([open("1"), open("2")]);
+
+      await sendCancelAllOnce(success);
+      await flush();
+
+      expect(mockGetOrderbook).toHaveBeenCalledTimes(1);
+      expect(stored()).toEqual(["1", "2"]);
+      expect(client.getQueryState(queryKeys.orders.list(SCOPE))?.fetchStatus).toBe("fetching");
+      landInFlight([open("1")]);
+      await inFlight;
+      expect(client.getQueryData(queryKeys.orders.list(SCOPE))).toEqual([open("1")]);
+      expect(stored()).toEqual(["1", "2"]);
+    });
+
+    it("falls back to the ids cached at send when its own read fails during an Orders read", async () => {
+      cache("A1", [open("1")]);
+      void client.fetchQuery({ queryKey: queryKeys.orders.list(SCOPE), staleTime: 0, queryFn: () => new Promise(() => undefined) });
+
+      await sendCancelAllOnce(success);
       await flush();
 
       expect(stored()).toEqual(["1"]);
@@ -204,16 +234,27 @@ describe("cancel-all orders noted at send", () => {
     });
   });
 
-  it("records the list's read time, so only a newer read settles the mark", async () => {
+  it("records when the list was read, so only a newer read settles the mark", async () => {
     mockGetOrderbook.mockResolvedValue([open("1")]);
+    const before = Date.now();
 
     await sendCancelAllOnce(success);
     await flush();
 
-    const readAt = client.getQueryState(queryKeys.orders.list(SCOPE))?.dataUpdatedAt;
     expect(pendingCancelStore.read(STORE_SCOPE)).toEqual([
-      { orderId: "1", receivedAt: expect.any(Number), listUpdatedAt: readAt },
+      { orderId: "1", receivedAt: expect.any(Number), listUpdatedAt: expect.any(Number) },
     ]);
+    expect(pendingCancelStore.read(STORE_SCOPE)[0].listUpdatedAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it("records the cached read's time when it falls back to the cache", async () => {
+    cache("A1", [open("1")]);
+    const cachedAt = client.getQueryState(queryKeys.orders.list(SCOPE))?.dataUpdatedAt;
+
+    await sendCancelAllOnce(success);
+    await flush();
+
+    expect(pendingCancelStore.read(STORE_SCOPE)[0].listUpdatedAt).toBe(cachedAt);
   });
 
   it("marks them when the reply is lost", async () => {

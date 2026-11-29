@@ -33,70 +33,69 @@ export function registerOrderCache(client: QueryClient): () => void {
   };
 }
 
+interface OrderRead {
+  orderIds: readonly string[];
+  readAt: number;
+}
+
 export interface CancelAllNote {
   scope: string;
   scopeKey: string;
-  /** Open ids in the cache when the request was sent, if the account had a read. */
-  cachedIds: readonly string[] | null;
-  /** The read of the same query started when the request was sent. Null when it fails or times out. */
-  read: Promise<readonly string[] | null> | null;
+  /** Open ids in the cache when the request was sent, with that read's time. */
+  cached: OrderRead | null;
+  /** The send-time read. Resolves to null when it fails or times out. */
+  read: Promise<OrderRead | null> | null;
 }
 
-function readOrders(
-  client: QueryClient,
-  scopeKey: string,
-  context: Parameters<typeof getOrderbook>[0],
-): Promise<readonly string[] | null> {
+function readOrders(context: Parameters<typeof getOrderbook>[0]): Promise<OrderRead | null> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
       controller.abort();
-      void client.cancelQueries({ queryKey: queryKeys.orders.list(scopeKey), exact: true });
       resolve(null);
     }, ORDER_READ_TIMEOUT_MS);
   });
-  const read = client
-    .fetchQuery<Order[]>({
-      queryKey: queryKeys.orders.list(scopeKey),
-      queryFn: ({ signal }) => getOrderbook(context, AbortSignal.any([signal, controller.signal])),
-      staleTime: 0,
-      retry: false,
-    })
-    .then(openOrderIds, () => null);
+  const read = getOrderbook(context, controller.signal).then(
+    (orders) => ({ orderIds: openOrderIds(orders), readAt: Date.now() }),
+    () => null,
+  );
   return Promise.race([read, timedOut]).finally(() => clearTimeout(timer));
 }
 
 /**
  * Notes the account's open orders when the request is sent: the cached ids, if
- * any, and a read of the query that feeds Orders, started now. The read does
- * not hold up the request, and no read that starts later is used.
+ * any, and a new read of the order book started now. That read is its own
+ * request, never a join onto an Orders fetch already in flight, and it leaves
+ * the query cache alone. It does not hold up the request, and no read that
+ * starts later is used.
  */
 export function noteOpenOrders(): CancelAllNote | null {
   if (!orderCache) return null;
   const { mode } = useModeStore.getState();
   const { accounts, activeAccountId } = useBrokerStore.getState();
   const identity = resolveAccountAuthorityIdentity({ mode, accounts, activeAccountId });
-  const cached = orderCache.getQueryData<Order[]>(queryKeys.orders.list(identity.scopeKey));
+  const key = queryKeys.orders.list(identity.scopeKey);
+  const cachedOrders = orderCache.getQueryData<Order[]>(key);
   const enabled = accountIdentityReadsEnabled(identity, useConnectionStore.getState().status, accounts);
   return {
     scope: pendingOrderScope(identity),
     scopeKey: identity.scopeKey,
-    cachedIds: cached ? openOrderIds(cached) : null,
-    read: enabled ? readOrders(orderCache, identity.scopeKey, { identity, enabled }) : null,
+    cached: cachedOrders
+      ? { orderIds: openOrderIds(cachedOrders), readAt: orderCache.getQueryState(key)?.dataUpdatedAt ?? 0 }
+      : null,
+    read: enabled ? readOrders({ identity, enabled }) : null,
   };
 }
 
 /**
  * Marks the account's orders once the send-time read settles: from that read
- * when it succeeds, else from the cached ids, else not at all.
+ * when it succeeds, else from the ids cached at send, else not at all.
  */
 export function markPendingCancels(note: CancelAllNote | null): void {
   if (!note) return;
   void Promise.resolve(note.read).then((read) => {
-    const orderIds = read ?? note.cachedIds;
-    if (!orderIds || !orderCache) return;
-    const listUpdatedAt = orderCache.getQueryState(queryKeys.orders.list(note.scopeKey))?.dataUpdatedAt ?? 0;
-    addPendingCancels(note.scope, orderIds, Date.now(), listUpdatedAt);
+    const used = read ?? note.cached;
+    if (used) addPendingCancels(note.scope, used.orderIds, Date.now(), used.readAt);
   });
 }

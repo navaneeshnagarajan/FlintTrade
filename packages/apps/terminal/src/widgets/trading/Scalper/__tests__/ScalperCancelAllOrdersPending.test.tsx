@@ -180,6 +180,10 @@ function ordersKey() {
   return queryKeys.orders.list(resolveAccountAuthorityIdentity({ mode, accounts, activeAccountId }).scopeKey);
 }
 
+function refreshOrders() {
+  act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+}
+
 function seedOrders(client: QueryClient, orders: unknown[]) {
   act(() => { client.setQueryData(ordersKey(), orders); });
 }
@@ -467,7 +471,7 @@ describe("Orders after a cancel-all", () => {
         view.showOrdersNow(true);
 
         await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
-        expect(rowCancel()).toBeDisabled();
+        await waitFor(() => expect(rowCancel()).toBeDisabled());
         expect(rowCancel()).toHaveAttribute("title", CANCELLATION_REQUESTED);
         expect(pendingOn(view, "ORDER-2")).toBeNull();
         expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
@@ -481,6 +485,7 @@ describe("Orders after a cancel-all", () => {
         await sendAndReply(view, path);
 
         view.showOrdersNow(true);
+        refreshOrders();
 
         await waitFor(() => expect(screen.getByLabelText("Cancel order ORDER-4")).toBeDisabled());
         expect(rowCancel()).toBeDisabled();
@@ -527,6 +532,66 @@ describe("Orders after a cancel-all", () => {
         expect(rowCancel()).toBeEnabled();
       });
 
+      describe("while an Orders read is already in flight", () => {
+        type Phase = "mount" | "inflight" | "send" | "later";
+        const ORDER_4 = { ...ORDER, orderid: "ORDER-4" };
+        const ORDER_5 = { ...ORDER, orderid: "ORDER-5" };
+
+        function readsByPhase(initial: Phase, send: () => Promise<unknown[]>) {
+          const state = { phase: initial, landInFlight: undefined as ((orders: unknown[]) => void) | undefined, sendReads: 0 };
+          mockGetOrderbook.mockImplementation(() => {
+            if (state.phase === "mount") return Promise.resolve([ORDER]);
+            if (state.phase === "inflight") return new Promise((resolve) => { state.landInFlight = resolve; });
+            if (state.phase === "send") { state.sendReads += 1; return send(); }
+            return Promise.resolve([ORDER, ORDER_4, ORDER_5]);
+          });
+          return state;
+        }
+
+        it.each(["C key", "F7"] as Path[])("marks an order that opened after that read started and before the %s, not one that opens after it", async (path) => {
+          const state = readsByPhase("mount", () => Promise.resolve([ORDER, ORDER_4]));
+          const view = renderSurface(true);
+          await screen.findByLabelText("Cancel order ORDER-1");
+          state.phase = "inflight";
+          refreshOrders();
+          await waitFor(() => expect(state.landInFlight).toBeDefined());
+
+          state.phase = "send";
+          await startCancelAll(path, view.container);
+          await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+          await waitFor(() => expect(state.sendReads).toBe(1));
+          state.phase = "later";
+          await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+          await act(async () => state.landInFlight?.([ORDER]));
+          refreshOrders();
+
+          await waitFor(() => expect(screen.getByLabelText("Cancel order ORDER-4")).toBeDisabled());
+          expect(rowCancel()).toBeDisabled();
+          expect(await screen.findByLabelText("Cancel order ORDER-5")).toBeEnabled();
+          expect(pendingOn(view, "ORDER-5")).toBeNull();
+          expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+        });
+
+        it.each(["C key", "F7"] as Path[])("falls back to the open orders cached at send when its own read fails, after the %s", async (path) => {
+          const state = readsByPhase("mount", () => Promise.reject(new Error("Orders unavailable")));
+          const view = renderSurface(true);
+          await screen.findByLabelText("Cancel order ORDER-1");
+          state.phase = "inflight";
+          refreshOrders();
+          await waitFor(() => expect(state.landInFlight).toBeDefined());
+
+          state.phase = "send";
+          await startCancelAll(path, view.container);
+          await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+          await waitFor(() => expect(state.sendReads).toBe(1));
+          await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+
+          await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+          expect(rowCancel()).toBeDisabled();
+          expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+        });
+      });
+
       it("falls back to the cached open orders when the read times out", async () => {
         const view = renderSurface(false);
         seedOrders(view.client, [ORDER]);
@@ -563,6 +628,8 @@ describe("Orders after a cancel-all", () => {
         view.showOrdersNow(true);
         expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument();
         await act(async () => land([ORDER, { ...ORDER, orderid: "ORDER-4" }]));
+        mockGetOrderbook.mockResolvedValue([ORDER, { ...ORDER, orderid: "ORDER-4" }]);
+        refreshOrders();
 
         await waitFor(() => expect(screen.getByLabelText("Cancel order ORDER-4")).toBeDisabled());
         expect(rowCancel()).toBeDisabled();
