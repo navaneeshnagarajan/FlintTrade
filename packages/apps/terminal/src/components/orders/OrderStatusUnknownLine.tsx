@@ -7,7 +7,7 @@ function openOrders(): void {
   window.dispatchEvent(new CustomEvent("flinttrade:addWidget", { detail: { widgetId: "orders" } }));
 }
 
-function OpenOrdersButton({ title, describedBy }: { title?: string; describedBy?: string }) {
+export function OpenOrdersButton({ title, describedBy }: { title?: string; describedBy?: string }) {
   return (
     <button
       type="button"

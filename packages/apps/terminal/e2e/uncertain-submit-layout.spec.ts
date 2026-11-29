@@ -149,10 +149,86 @@ async function expectLineFits(slot: Locator, label: string): Promise<void> {
   expect(fit.inside, `${label} Open Orders sits inside the slot`).toBe(true);
 }
 
-async function setScalperPanelWidth(slot: Locator, width: number): Promise<void> {
-  await slot.evaluate((node, widthPx) => {
-    const panel = node.closest("[data-scalper-panel]") as HTMLElement | null;
-    if (!panel) throw new Error("Scalper panel not found");
+async function chartBox(panel: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  return panel.evaluate((node) => {
+    const chart = node.querySelector<HTMLElement>("div.relative.flex-1");
+    if (!chart) throw new Error("Scalper chart container not found");
+    const rect = chart.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+}
+
+/** The overlay is 32px, full chart width, on the chart's bottom edge above Buy/Sell, solid, z-10, 12px with 4.5:1 contrast. */
+async function expectOverlayGeometry(slot: Locator, label: string): Promise<void> {
+  const info = await slot.evaluate((node) => {
+    const overlay = node.getBoundingClientRect();
+    const chart = node.parentElement!.getBoundingClientRect();
+    const panel = node.closest("[data-scalper-panel]")!;
+    const buttons = Array.from(panel.querySelectorAll("button"))
+      .filter((button) => /^(Buy|Sell) /.test(button.getAttribute("aria-label") ?? ""))
+      .map((button) => button.getBoundingClientRect());
+    const style = getComputedStyle(node);
+    const status = node.querySelector("p")!;
+    const statusStyle = getComputedStyle(status);
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    const rgb = (color: string): [number, number, number, number] => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = "#000";
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return [r!, g!, b!, a!];
+    };
+    const luminance = ([r, g, b]: [number, number, number, number]) => {
+      const channel = (value: number) => {
+        const unit = value / 255;
+        return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const background = rgb(style.backgroundColor);
+    const text = rgb(statusStyle.color);
+    const lighter = Math.max(luminance(background), luminance(text));
+    const darker = Math.min(luminance(background), luminance(text));
+    const centre = document.elementFromPoint(overlay.left + overlay.width / 2, overlay.top + 2);
+    return {
+      height: overlay.height,
+      chartH: chart.height,
+      widthDelta: Math.abs(overlay.width - chart.width),
+      bottomDelta: Math.abs(overlay.bottom - chart.bottom),
+      leftDelta: Math.abs(overlay.left - chart.left),
+      buttonsTop: buttons.length ? Math.min(...buttons.map((rect) => rect.top)) : null,
+      overlayBottom: overlay.bottom,
+      position: style.position,
+      zIndex: style.zIndex,
+      alpha: background[3],
+      borderTop: style.borderTopWidth,
+      fontSize: statusStyle.fontSize,
+      contrast: (lighter + 0.05) / (darker + 0.05),
+      covered: centre ? !node.contains(centre) : true,
+      hit: centre ? `${centre.tagName}.${String(centre.className).slice(0,80)}` : 'none',
+    };
+  });
+  expect(info.height, `${label} height`).toBe(Math.min(32, info.chartH));
+  expect(info.widthDelta, `${label} spans the chart width`).toBeLessThanOrEqual(0.5);
+  expect(info.leftDelta, `${label} aligns left with the chart`).toBeLessThanOrEqual(0.5);
+  expect(info.bottomDelta, `${label} sits on the chart's bottom edge`).toBeLessThanOrEqual(0.5);
+  expect(info.buttonsTop, `${label} Buy/Sell present`).not.toBeNull();
+  expect(info.buttonsTop!, `${label} stays above Buy/Sell`).toBeGreaterThanOrEqual(info.overlayBottom - 0.5);
+  expect(info.position).toBe("absolute");
+  expect(info.zIndex).toBe("10");
+  expect(info.alpha, `${label} is solid`).toBe(255);
+  expect(info.borderTop).toBe("1px");
+  expect(info.fontSize).toBe("12px");
+  expect(info.contrast, `${label} contrast`).toBeGreaterThanOrEqual(4.5);
+  expect(info.covered, `${label} is painted over by ${info.hit}`).toBe(false);
+}
+
+async function setScalperPanelWidth(page: Page, width: number): Promise<void> {
+  await page.locator("[data-scalper-panel]").first().evaluate((panel, widthPx) => {
     panel.style.width = `${widthPx}px`;
     panel.style.maxWidth = `${widthPx}px`;
     panel.style.flex = `0 0 ${widthPx}px`;
@@ -629,10 +705,14 @@ for (const viewport of VIEWPORTS) {
         page.getByRole("button", { name: /^Sell PE/ }).first(),
       ];
       const before = await collectBoxes(controls);
-      await recordLostSubmit(page, { key: `NFO:${CE}`, symbol: CE, exchange: "NFO", action: "BUY", quantity: 65 });
+      const panel = page.locator("[data-scalper-panel]").first();
       const slot = page.getByTestId("scalper-ce-status-slot");
+      await expect(slot).toHaveCount(0);
+      const idleChart = await chartBox(panel);
+      await recordLostSubmit(page, { key: `NFO:${CE}`, symbol: CE, exchange: "NFO", action: "BUY", quantity: 65 });
       await waitForScalperUnknown(page, slot);
       expectUnmoved(before, await collectBoxes(controls), `scalper ${viewport.width}`);
+      expect(await chartBox(panel), `scalper chart moved at ${viewport.width}`).toEqual(idleChart);
       await expectLineFits(slot, `scalper ${viewport.width}`);
     });
 
@@ -999,6 +1079,7 @@ for (const viewport of SCALPER_FIT_VIEWPORTS) {
       await recordLostSubmit(page, { key: `NFO:${CE}`, symbol: CE, exchange: "NFO", action: "BUY", quantity: 65 });
       await waitForScalperUnknown(page, slot);
       await expectLineFits(slot, `scalper default panel at ${viewport.width}`);
+      await expectOverlayGeometry(slot, `scalper default panel at ${viewport.width}`);
     });
 
     for (const panelWidth of SCALPER_PANEL_WIDTHS) {
@@ -1009,7 +1090,10 @@ for (const viewport of SCALPER_FIT_VIEWPORTS) {
         await page.clock.runFor(5_000);
         await expect(page.getByText("1 (65)", { exact: true })).toBeAttached({ timeout: 15_000 });
         const slot = page.getByTestId("scalper-ce-status-slot");
-        await setScalperPanelWidth(slot, panelWidth);
+        await expect(slot).toHaveCount(0);
+        const container = page.locator("[data-scalper-panel]").first();
+        await setScalperPanelWidth(page, panelWidth);
+        const idleChart = await chartBox(container);
         await recordLostSubmit(page, { key: `NFO:${CE}`, symbol: CE, exchange: "NFO", action: "BUY", quantity: 65 });
         await waitForScalperUnknown(page, slot);
         expect(
@@ -1017,12 +1101,13 @@ for (const viewport of SCALPER_FIT_VIEWPORTS) {
           `panel is ${panelWidth}px`,
         ).toBeLessThanOrEqual(panelWidth);
         await expectLineFits(slot, `scalper ${panelWidth}px panel at ${viewport.width}`);
-        if (panelWidth === 180) {
-          const status = slot.getByRole("status");
-          await expect(status).toContainText("Status unknown Open Orders");
-          await expect(status).not.toContainText("·");
-          const gap = await status.evaluate((node) => getComputedStyle(node).columnGap);
-          expect(gap).toBe("4px");
+        await expectOverlayGeometry(slot, `scalper ${panelWidth}px panel at ${viewport.width}`);
+        expect(await chartBox(container), `chart box moved at ${panelWidth}`).toEqual(idleChart);
+        const status = slot.getByRole("status");
+        if (panelWidth < 260) {
+          await expect(slot).toHaveAttribute("data-compact", "true");
+          await expect(status).toContainText("Status unknown");
+          await expect(status).toContainText("·");
           await expect(slot.getByRole("button", { name: "Open Orders" })).toBeVisible();
           await expect(slot.getByText(UNKNOWN, { exact: true })).toBeHidden();
         }

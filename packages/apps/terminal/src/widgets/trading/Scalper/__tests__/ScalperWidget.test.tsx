@@ -1110,8 +1110,8 @@ describe("ScalperWidget", () => {
     // Only a read that started after the settle delay may have cleared the lock.
     expect(unlockedAt - lostAt).toBeGreaterThanOrEqual(UNKNOWN_SUBMIT_SETTLE_MS);
     expect(readStarts.some((startedAt) => startedAt - lostAt >= UNKNOWN_SUBMIT_SETTLE_MS)).toBe(true);
-    // The reserved slot remains; the persistent line beside the buttons is gone with the lock.
-    expect(screen.getByTestId("scalper-ce-status-slot")).toBeInTheDocument();
+    // The overlay leaves with the lock and no empty slot remains.
+    expect(screen.queryByTestId("scalper-ce-status-slot")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
     expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
   }, 30_000);
