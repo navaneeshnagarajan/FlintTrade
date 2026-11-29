@@ -451,6 +451,52 @@ test.describe("Scalper F6 and F7", () => {
     expect(exitAllPosts).toBe(1);
   });
 
+  const LONG_REFUSAL =
+    "Not placed. Positions cannot be squared while the ledger is reconciling after a corporate action on several holdings in this account.";
+  const LONG_CANCEL_REFUSAL =
+    "Not cancelled. Orders cannot be cancelled while the ledger is reconciling after a corporate action on several holdings in this account.";
+  const DIALOGS = [
+    { name: "Close All", key: "F6", url: "/ft-api/api/v1/positions/exit-all", confirm: "Close All Positions", testId: "close-all-dialog-message", message: LONG_REFUSAL },
+    { name: "Cancel All", key: "F7", url: CANCEL_ALL, confirm: "Cancel All Orders", testId: "cancel-all-dialog-message", message: LONG_CANCEL_REFUSAL },
+  ];
+
+  for (const dlg of DIALOGS) {
+    test.describe(`a long ${dlg.name} refusal`, () => {
+      test.use({
+        benignConsoleErrors: [{
+          text: "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+          url: `http://localhost:5173${dlg.url}`,
+          expectedCalls: 1,
+        }],
+      });
+
+      test("keeps the dialog at 512 by 196 on one 20px line with the full text in the title", async ({ page, syntheticApi }) => {
+        test.setTimeout(60_000);
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const { cancelAll } = await mountGatedCancelAll(page, syntheticApi);
+        await page.route(`**${dlg.url}`, (route) =>
+          route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ status: "error", message: dlg.message }) }));
+        await focusScalper(cancelAll);
+
+        await page.keyboard.press(dlg.key);
+        const dialog = page.getByRole("alertdialog");
+        const message = dialog.getByTestId(dlg.testId);
+        const before = await dialog.boundingBox();
+        const lineBefore = await message.boundingBox();
+        await dialog.getByRole("button", { name: dlg.confirm, exact: true }).click();
+        await expect(message).toHaveText(dlg.message);
+        const after = await dialog.boundingBox();
+        const lineAfter = await message.boundingBox();
+
+        expect(before && { width: before.width, height: before.height }).toEqual({ width: 512, height: 196 });
+        expect(after).toEqual(before);
+        expect(lineBefore && lineBefore.height).toBe(20);
+        expect(lineAfter).toEqual(lineBefore);
+        await expect(message).toHaveAttribute("title", dlg.message);
+      });
+    });
+  }
+
   test("F6 and F7 do nothing while focus is in a field", async ({ page, syntheticApi }) => {
     test.setTimeout(60_000);
     const { counter, cancelAll } = await mountGatedCancelAll(page, syntheticApi);

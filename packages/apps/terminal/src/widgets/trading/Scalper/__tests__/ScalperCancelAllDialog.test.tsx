@@ -281,7 +281,7 @@ describe("Scalper Cancel All dialog in flight", () => {
     render(<ScalperWidget {...defaultProps} />);
     const dialog = openDialog();
     const line = message(dialog);
-    expect(line.className).toContain("min-h-5");
+    expect(line.className).toContain("h-5");
 
     fireEvent.click(confirm(dialog));
     await waitFor(() => expect(confirm(dialog).disabled).toBe(true));
@@ -290,7 +290,7 @@ describe("Scalper Cancel All dialog in flight", () => {
     await act(async () => settle.reject(new Error("Request timed out")));
     await waitFor(() => expect(confirm(dialog).disabled).toBe(false));
     expect(message(dialog)).toBe(line);
-    expect(line.className).toContain("min-h-5");
+    expect(line.className).toContain("h-5");
   });
 
   it("opens the same in-flight state from F7", async () => {

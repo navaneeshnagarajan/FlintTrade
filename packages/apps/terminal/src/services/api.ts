@@ -2625,7 +2625,8 @@ export const cancelOrder = (
 
 const PRACTICE_SQUARE_OFF_PRODUCTS = new Set(["MIS", "CNC", "NRML"]);
 
-function practiceSquareOffFailure(symbol: string, err: unknown): string {
+/** A refusal in Core's words, or null when the reply was lost and the exit may have reached the book. */
+function practiceSquareOffFailure(err: unknown): string | null {
   if (err instanceof OrderApiError && err.body && typeof err.body === "object") {
     const body = err.body as Record<string, unknown>;
     if (body.code === "decision_model_denied") {
@@ -2639,14 +2640,29 @@ function practiceSquareOffFailure(symbol: string, err: unknown): string {
       const limitsLine = typeof max === "number" && Number.isInteger(max) && max >= 1
         ? ` Max quantity ${max}.`
         : "";
-      return `${symbol}: Denied by decision model. ${reason}${limitsLine}`;
+      return `Denied by decision model. ${reason}${limitsLine}`;
     }
     if (body.code === "decision_model_clamp" && typeof body.message === "string" && body.message) {
-      return `${symbol}: ${body.message}`;
+      return body.message;
     }
   }
   const outcome = presentSubmitError(err);
-  return `${symbol}: ${outcome.message}`;
+  return outcome.kind === "unknown" ? null : outcome.message;
+}
+
+/**
+ * One sentence for every exit that did not go out. A lost reply wins, because
+ * the book may hold that exit. Matching refusals read once; different ones
+ * are counted.
+ */
+function practiceSquareOffError(failures: ReadonlyArray<string | null>): Error {
+  if (failures.includes(null)) return new Error(ORDER_STATUS_UNKNOWN);
+  const refusals = [...new Set(failures as string[])];
+  return new Error(
+    refusals.length === 1
+      ? refusals[0]
+      : `Not placed. ${failures.length} positions were not closed. Check Positions, then retry.`,
+  );
 }
 
 /** Place one opposite exit per open Practice position. */
@@ -2663,12 +2679,12 @@ async function squareOffPracticePositions(): Promise<void> {
     .map(normalisePracticePosition)
     .filter((position): position is Position => position !== undefined)
     .filter((position) => position.quantity !== 0);
-  const failures: string[] = [];
+  const failures: Array<string | null> = [];
   for (const position of positions) {
     const product = position.product.toUpperCase();
     if (!PRACTICE_SQUARE_OFF_PRODUCTS.has(product)) {
       failures.push(
-        `${position.symbol}: unrecognised product${position.product ? ` ${position.product}` : ""}`,
+        `Not placed. ${position.symbol} has an unrecognised product${position.product ? ` ${position.product}` : ""}.`,
       );
       continue;
     }
@@ -2678,7 +2694,7 @@ async function squareOffPracticePositions(): Promise<void> {
     if (isOption && last === null) {
       const ticket = exitNowTicket(position, exitTicketQuote(position));
       if (ticket) openExitTicket(ticket);
-      else failures.push(`${position.symbol}: no last price`);
+      else failures.push(`Not placed. ${position.symbol} has no last price.`);
       continue;
     }
     const limit = isOption && last !== null ? optionExitLimitPrice(last, action) : null;
@@ -2696,12 +2712,10 @@ async function squareOffPracticePositions(): Promise<void> {
         strategy: "FlintPositions",
       }, { mode: pinnedMode }, { exit: true });
     } catch (err) {
-      failures.push(practiceSquareOffFailure(position.symbol, err));
+      failures.push(practiceSquareOffFailure(err));
     }
   }
-  if (failures.length > 0) {
-    throw new Error(failures.join("\n"));
-  }
+  if (failures.length > 0) throw practiceSquareOffError(failures);
 }
 
 export const exitAllPositions = () => {

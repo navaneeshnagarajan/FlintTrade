@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from "vitest";
 
+import { presentSubmitError } from "@/lib/orderOutcome";
+import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useModeStore, type AppMode, type SessionMode } from "@/stores/modeStore";
 import { useBrokerStore } from "@/stores/brokerStore";
@@ -4029,6 +4031,72 @@ describe("Native FlintTrade API client (api.ts)", () => {
     });
     await expect(exitAllPositions()).rejects.toThrow(/mode changed from practice to live/);
     expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("/api/v1/orders/place"))).toBe(false);
+  });
+
+  describe("Practice exit-all failures", () => {
+    const positions = [
+      { symbol: "INFY", exchange: "NSE", product: "MIS", net_qty: 2, avg_price: 100, unrealised_pnl: 0 },
+      { symbol: "TCS", exchange: "NSE", product: "MIS", net_qty: -1, avg_price: 200, unrealised_pnl: 0 },
+    ];
+
+    function failPlacesWith(place: (symbol: string) => Response | Promise<Response>, rows = positions): void {
+      mockConnectionState.apiKey = "";
+      mockBrokerState.accounts = [];
+      mockBrokerState.activeAccountId = "native:upstox:U1";
+      mockModeState.mode = "practice";
+      fetchSpy.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+        const target = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (target.includes("/v1/sandbox/positions")) return jsonResponse({ status: "success", data: { positions: rows } });
+        const symbol = (JSON.parse(String(init?.body ?? "{}")) as { symbol?: string }).symbol ?? "";
+        return place(symbol);
+      });
+    }
+
+    async function failure(): Promise<unknown> {
+      return exitAllPositions().then(
+        () => { throw new Error("expected exitAllPositions to reject"); },
+        (error: unknown) => error,
+      );
+    }
+
+    it("reports a lost reply as unknown, not as a refusal with a symbol", async () => {
+      failPlacesWith(() => { throw new TypeError("Failed to fetch"); });
+
+      const error = await failure();
+
+      expect(presentSubmitError(error)).toEqual({ kind: "unknown", message: ORDER_STATUS_UNKNOWN });
+      expect((error as Error).message).not.toMatch(/INFY|TCS|\n/);
+    });
+
+    it("carries a refusal in Core's words with no symbol prefix", async () => {
+      failPlacesWith(() => jsonResponse({ status: "error", message: "Not placed. Practice margin is exhausted." }, 422), positions.slice(0, 1));
+
+      const error = await failure();
+
+      expect(presentSubmitError(error)).toEqual({ kind: "rejected", message: "Not placed. Practice margin is exhausted." });
+    });
+
+    it("gives one sentence when two positions fail, whether they match or differ", async () => {
+      failPlacesWith(() => jsonResponse({ status: "error", message: "Not placed. Practice margin is exhausted." }, 422));
+      const matching = await failure();
+      expect(presentSubmitError(matching)).toEqual({ kind: "rejected", message: "Not placed. Practice margin is exhausted." });
+
+      failPlacesWith((symbol) => jsonResponse({ status: "error", message: `Not placed. ${symbol} is halted.` }, 422));
+      const differing = await failure();
+      const presented = presentSubmitError(differing);
+      expect(presented.kind).toBe("rejected");
+      expect(presented.message).toBe("Not placed. 2 positions were not closed. Check Positions, then retry.");
+      expect(presented.message).not.toMatch(/INFY|TCS|\n/);
+    });
+
+    it("reports a lost reply when it is mixed with a refusal, because the book may hold that exit", async () => {
+      failPlacesWith((symbol) => {
+        if (symbol === "INFY") throw new TypeError("Failed to fetch");
+        return jsonResponse({ status: "error", message: "Not placed. TCS is halted." }, 422);
+      });
+
+      expect(presentSubmitError(await failure()).kind).toBe("unknown");
+    });
   });
 
   it("routes live exit-all through the confirmed account-scoped safety endpoint", async () => {

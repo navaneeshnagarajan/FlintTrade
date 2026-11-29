@@ -148,17 +148,20 @@ export function OrderConfirmModal({
 
 // ─── Close all positions dialog ───────────────────────────────────────────────
 
-// A line under the body whose height is reserved from the start, so a message
-// arriving or clearing does not move the dialog.
+// A line under the body held at one 20px row from the start, so a message
+// arriving, clearing or running long does not move the dialog. A long message
+// is cut with an ellipsis and read in full from the title.
 function DialogMessageLine({ testId, busy, waiting, notice }: { testId: string; busy: boolean; waiting: string; notice: string | null }) {
+  const text = busy ? waiting : notice;
   return (
     <p
       role="status"
       aria-live="polite"
       data-testid={testId}
-      className={`min-h-5 text-xs ${busy ? "text-text-secondary" : "text-loss"}`}
+      title={text ?? undefined}
+      className={`h-5 w-0 min-w-full truncate text-xs ${busy ? "text-text-secondary" : "text-loss"}`}
     >
-      {busy ? waiting : notice}
+      {text}
     </p>
   );
 }
