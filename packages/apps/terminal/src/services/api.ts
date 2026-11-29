@@ -2630,9 +2630,9 @@ function practiceSquareOffFailure(err: unknown): string | null {
   if (err instanceof OrderApiError && err.body && typeof err.body === "object") {
     const body = err.body as Record<string, unknown>;
     if (body.code === "decision_model_denied") {
-      const reason = typeof body.reason === "string" && body.reason
-        ? body.reason
-        : err.message || "Not placed. Decision model denied this order.";
+      const reason = [body.reason, body.message].find(
+        (text): text is string => typeof text === "string" && text.trim() !== "",
+      ) ?? "Not placed. Decision model denied this order.";
       const limits = body.limits;
       const max = limits && typeof limits === "object"
         ? (limits as { max_quantity?: unknown }).max_quantity
@@ -2640,7 +2640,7 @@ function practiceSquareOffFailure(err: unknown): string | null {
       const limitsLine = typeof max === "number" && Number.isInteger(max) && max >= 1
         ? ` Max quantity ${max}.`
         : "";
-      return `Denied by decision model. ${reason}${limitsLine}`;
+      return `${reason.startsWith("Not placed.") ? reason : `Not placed. ${reason}`}${limitsLine}`;
     }
     if (body.code === "decision_model_clamp" && typeof body.message === "string" && body.message) {
       return body.message;
