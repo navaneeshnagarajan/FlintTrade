@@ -943,7 +943,7 @@ for (const viewport of SHIFT_VIEWPORTS) {
   test.describe(`Orders mixed-leg row stays compact at ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport });
 
-    test("SL unknown sits on the row and the notice stays h-11", async ({ page, syntheticApi }) => {
+    test("SL unknown sits on the row and the notice slot stays 32px tall", async ({ page, syntheticApi }) => {
       test.setTimeout(60_000);
       registerOrdersReads(syntheticApi);
       await mountWidget(page, "orders");
