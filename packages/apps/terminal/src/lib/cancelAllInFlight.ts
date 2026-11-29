@@ -1,9 +1,9 @@
 import { createSingleFlight } from "@/lib/singleFlight";
-import { markPendingCancels, snapshotOnScreenOrders, type OnScreenSnapshot } from "@/lib/cancelAllPendingOrders";
+import { markPendingCancels, noteOpenOrders, type CancelAllNote } from "@/lib/cancelAllPendingOrders";
 import { presentCancelResult } from "@/lib/orderOutcome";
 
 const cancelAll = createSingleFlight();
-let sentWith: OnScreenSnapshot[] = [];
+let sentWith: CancelAllNote | null = null;
 
 /** True while any cancel-all request, from a hotkey or a button, has no reply. */
 export const isCancelAllInFlight = cancelAll.isInFlight;
@@ -11,13 +11,14 @@ export const useCancelAllInFlight = cancelAll.useInFlight;
 
 /**
  * Start a cancel-all request unless one is already pending. Sends nothing and
- * returns null when one is. The open orders on screen are noted at send time.
+ * returns null when one is. The account's open orders, as last read, are noted
+ * at send time.
  */
 export const sendCancelAllOnce: typeof cancelAll.sendOnce = (send) => {
   if (cancelAll.isInFlight()) return null;
-  const onScreen = snapshotOnScreenOrders();
+  const noted = noteOpenOrders();
   const request = cancelAll.sendOnce(send);
-  if (request) sentWith = onScreen;
+  if (request) sentWith = noted;
   return request;
 };
 
@@ -29,6 +30,6 @@ export const onCancelAllSettled = cancelAll.onSettled;
 cancelAll.onSettled((result) => {
   const presented = result.ok ? presentCancelResult(result.value) : presentCancelResult(undefined, result.error);
   const noted = sentWith;
-  sentWith = [];
+  sentWith = null;
   if (presented.kind === "cancel_requested" || presented.kind === "unknown") markPendingCancels(noted);
 });

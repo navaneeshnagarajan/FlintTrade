@@ -12,22 +12,12 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { z } from "zod";
 import {
-  createPendingOrderStore,
-  onPendingOrderOutcomesCleared,
-  ORDER_PENDING_CANCELS_PREFIX,
-} from "@/lib/pendingOrderStore";
-
-const pendingCancelSchema = z.object({
-  orderId: z.string().min(1),
-  receivedAt: z.number().finite(),
-  listUpdatedAt: z.number().finite(),
-});
-
-export type PendingOrderCancel = z.infer<typeof pendingCancelSchema>;
-
-const store = createPendingOrderStore(ORDER_PENDING_CANCELS_PREFIX, pendingCancelSchema);
+  onPendingCancelsAdded,
+  pendingCancelStore as store,
+  type PendingOrderCancel,
+} from "@/lib/pendingOrderCancels";
+import { onPendingOrderOutcomesCleared } from "@/lib/pendingOrderStore";
 
 export type PendingCancelSettlement = "cancelled" | "open" | "ended";
 
@@ -75,6 +65,22 @@ export function usePendingOrderCancels<Row>({
     setConfirmed((current) => ({ scope: current.scope, ids: current.ids.filter((item) => item !== id) }));
     setLeft((current) => ({ scope: current.scope, ids: current.ids.filter((item) => item !== id) }));
   }, [update]);
+
+  useEffect(() => onPendingCancelsAdded((addedScope, added) => {
+    const ids = added.map((record) => record.orderId);
+    setState((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      pending: [...current.pending.filter((record) => !ids.includes(record.orderId)), ...added],
+    }));
+    setConfirmed((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      ids: current.ids.filter((item) => !ids.includes(item)),
+    }));
+    setLeft((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      ids: current.ids.filter((item) => !ids.includes(item)),
+    }));
+  }), []);
 
   const confirm = useCallback((id: string) => {
     update((pending) => (pending.some((record) => record.orderId === id)

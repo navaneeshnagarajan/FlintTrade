@@ -40,7 +40,7 @@ import {
   runWithMatchingAccountAuthority,
 } from "@/lib/accountQueryState";
 import { cancelOrder, modifyOrder } from "@/services/api";
-import { registerOnScreenOrders } from "@/lib/cancelAllPendingOrders";
+import { isOpenOrderStatus, orderRecordId } from "@/lib/orderRecord";
 import { CANCELLATION_REQUESTED, ORDER_CANCELLED, ORDER_NO_LONGER_IN_ORDERS, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { presentCancelResult } from "@/lib/orderOutcome";
 import { pendingOrderScope } from "@/lib/pendingOrderStore";
@@ -114,11 +114,7 @@ function confirmedCancelled(status: unknown): boolean {
   return token === "CANCELLED" || token === "CANCELED";
 }
 
-/** Whether a broker order status still allows cancel/modify. */
-export function isOpenOrderStatus(status: string): boolean {
-  const s = status.toLowerCase();
-  return s.includes("open") || s.includes("pending");
-}
+export { isOpenOrderStatus };
 
 function pendingCancelSettlement(row: { orderStatus: string }): PendingCancelSettlement {
   if (confirmedCancelled(row.orderStatus)) return "cancelled";
@@ -127,13 +123,6 @@ function pendingCancelSettlement(row: { orderStatus: string }): PendingCancelSet
 
 function rowOrderId(row: { orderId: string | null }): string | null {
   return row.orderId;
-}
-
-function extractOrderId(o: RawOrderRecord): string | null {
-  const candidate = o.orderid ?? o.orderId ?? o.order_id;
-  if (typeof candidate === "string" && candidate.trim() !== "") return candidate;
-  if (typeof candidate === "number") return String(candidate);
-  return null;
 }
 
 function toNum(value: string | number | undefined): number {
@@ -163,7 +152,7 @@ export function toOrderRow(o: RawOrderRecord): OrderRow {
     o.disclosed_qty,
   );
   return {
-    orderId: extractOrderId(o),
+    orderId: orderRecordId(o),
     symbol: o.symbol,
     exchange: o.exchange ?? "",
     action: (o.action ?? "—").toUpperCase(),
@@ -506,15 +495,6 @@ function OrdersWidget(_props: WidgetProps) {
   );
   const ordersDataUpdatedAtRef = useRef(ordersDataUpdatedAt);
   ordersDataUpdatedAtRef.current = ordersDataUpdatedAt;
-  const pendingScopeRef = useRef(pendingScope);
-  pendingScopeRef.current = pendingScope;
-  const openOrderIdsRef = useRef<string[]>([]);
-  openOrderIdsRef.current = rows.flatMap((row) => (row.isOpen && row.orderId != null ? [row.orderId] : []));
-  useEffect(() => registerOnScreenOrders({
-    scope: () => pendingScopeRef.current,
-    openOrderIds: () => openOrderIdsRef.current,
-    markPendingCancel: (orderId) => requestPendingCancel(orderId, Date.now(), ordersDataUpdatedAtRef.current),
-  }), [requestPendingCancel]);
 
   const queryUi = resolveAccountQueryUi({
     accountReadsEnabled,

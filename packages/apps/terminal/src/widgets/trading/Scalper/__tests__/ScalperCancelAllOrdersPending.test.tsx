@@ -1,8 +1,9 @@
 /**
  * ScalperCancelAllOrdersPending.test.tsx
  *
- * A cancel-all from the C key, F7 or the Cancel All button marks the open
- * orders shown in Orders as "Cancellation requested", as a row cancel does.
+ * A cancel-all from the C key, F7 or the Cancel All button marks the account's
+ * open orders as "Cancellation requested", as a row cancel does, whether or
+ * not an Orders widget was open when it was sent.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -32,8 +33,21 @@ import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
 import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
 import { CANCELLATION_REQUESTED } from "@/lib/operatorIncident";
 import useGlobalKeys from "@/hooks/useGlobalKeys";
-import { renderAccountSurface, resetAccountRuntime, setAccountRuntime } from "@/test-utils/accountQueryHarness";
-import { useBrokerStore } from "@/stores/brokerStore";
+import {
+  PRIMARY_NATIVE_ACCOUNT,
+  renderAccountSurface,
+  resetAccountRuntime,
+  SECONDARY_NATIVE_ACCOUNT,
+  setAccountRuntime,
+} from "@/test-utils/accountQueryHarness";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { resolveAccountAuthorityIdentity } from "@/hooks/useDataScope";
+import { useCancelAllOrderCache } from "@/hooks/useCancelAllOrderCache";
+import { clearPersistedAuthSession, writePersistedAuthSession } from "@/lib/homeEntry";
+import { queryKeys } from "@/services/queryKeys";
+import { brokerAccountKey, useBrokerStore } from "@/stores/brokerStore";
+import { useModeStore } from "@/stores/modeStore";
+import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -137,17 +151,36 @@ const ORDER = {
 
 function Keys() {
   useGlobalKeys({});
+  useCancelAllOrderCache();
   return null;
 }
 
-function renderSurface() {
-  return renderAccountSurface(() => (
+function surface(showOrders: boolean) {
+  return (
     <>
       <Keys />
-      <OrdersWidget {...defaultProps} />
+      {showOrders && <OrdersWidget {...defaultProps} />}
       <ScalperWidget {...defaultProps} />
     </>
-  ));
+  );
+}
+
+function renderSurface(showOrders = true) {
+  const view = renderAccountSurface(() => surface(showOrders));
+  const showOrdersNow = (next: boolean) => view.rerender(
+    <QueryClientProvider client={view.client}>{surface(next)}</QueryClientProvider>,
+  );
+  return { ...view, showOrdersNow };
+}
+
+function ordersKey() {
+  const { mode } = useModeStore.getState();
+  const { accounts, activeAccountId } = useBrokerStore.getState();
+  return queryKeys.orders.list(resolveAccountAuthorityIdentity({ mode, accounts, activeAccountId }).scopeKey);
+}
+
+function seedOrders(client: QueryClient, orders: unknown[]) {
+  act(() => { client.setQueryData(ordersKey(), orders); });
 }
 
 function rowCancel(): HTMLButtonElement {
@@ -187,6 +220,7 @@ describe("Orders after a cancel-all", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearPendingOrderOutcomes();
+    writePersistedAuthSession({ token: "token", username: "operator", expiresAt: SESSION_EXPIRES_AT });
     setAccountRuntime();
     mockListBrokerAccounts.mockImplementation(async () => useBrokerStore.getState().accounts);
     mockGetOrderbook.mockResolvedValue([ORDER]);
@@ -209,6 +243,8 @@ describe("Orders after a cancel-all", () => {
   afterEach(() => {
     cleanup();
     resetAccountRuntime();
+    clearPendingOrderOutcomes();
+    clearPersistedAuthSession();
     vi.restoreAllMocks();
   });
 
@@ -289,5 +325,120 @@ describe("Orders after a cancel-all", () => {
 
     await waitFor(() => expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument());
     expect(container.ownerDocument.querySelector('[data-cancelled-order="ORDER-1"]')).not.toBeNull();
+  });
+
+  describe("with no Orders widget open when it was sent", () => {
+    async function cancelAllWithoutOrders(path: Path, reply: unknown = { order_outcome: "cancel_requested" }) {
+      const view = renderSurface(false);
+      seedOrders(view.client, [ORDER, { ...ORDER, orderid: "ORDER-2", order_status: "complete" }]);
+      await startCancelAll(path, view.container);
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await act(async () => settle.resolve(reply));
+      return view;
+    }
+
+    it.each(["C key", "F7"] as Path[])("shows the open order as Cancellation requested when Orders opens after the %s", async (path) => {
+      const view = await cancelAllWithoutOrders(path);
+
+      view.showOrdersNow(true);
+
+      await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+      expect(rowCancel()).toBeDisabled();
+      expect(rowCancel()).toHaveAttribute("title", CANCELLATION_REQUESTED);
+      expect(view.container.ownerDocument.querySelector('[data-pending-cancel="ORDER-2"]')).toBeNull();
+      expect(mockCancelOrder).not.toHaveBeenCalled();
+    });
+
+    it("marks the order seen by an Orders widget that was closed again before the cancel-all", async () => {
+      const view = renderSurface(true);
+      await screen.findByLabelText("Cancel order ORDER-1");
+      view.showOrdersNow(false);
+
+      await startCancelAll("C key", view.container);
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await act(async () => settle.resolve({ status: "success" }));
+      view.showOrdersNow(true);
+
+      await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+      expect(rowCancel()).toBeDisabled();
+    });
+
+    it("clears the mark on a later read that shows the order cancelled", async () => {
+      const view = await cancelAllWithoutOrders("F7");
+      view.showOrdersNow(true);
+      await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+
+      mockGetOrderbook.mockResolvedValue([{ ...ORDER, order_status: "cancelled" }]);
+      act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+
+      await waitFor(() => expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument());
+      expect(view.container.ownerDocument.querySelector('[data-cancelled-order="ORDER-1"]')).not.toBeNull();
+    });
+
+    it("clears the mark on a later read that no longer lists the order", async () => {
+      const view = await cancelAllWithoutOrders("C key");
+      view.showOrdersNow(true);
+      await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+
+      mockGetOrderbook.mockResolvedValue([]);
+      act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+
+      await waitFor(() => expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument());
+    });
+
+    it("keeps the mark while a later read still shows the order open", async () => {
+      const view = await cancelAllWithoutOrders("F7");
+      view.showOrdersNow(true);
+      await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+
+      act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+      await waitFor(() => expect(mockGetOrderbook).toHaveBeenCalled());
+
+      expect(screen.getByText("1 cancellation requested")).toBeInTheDocument();
+      expect(rowCancel()).toBeDisabled();
+    });
+
+    it("does not mark an Orders widget on a different account", async () => {
+      const view = await cancelAllWithoutOrders("C key");
+      setAccountRuntime({
+        accounts: [PRIMARY_NATIVE_ACCOUNT, SECONDARY_NATIVE_ACCOUNT],
+        activeAccountId: brokerAccountKey(SECONDARY_NATIVE_ACCOUNT),
+      });
+
+      view.showOrdersNow(true);
+
+      await screen.findByLabelText("Cancel order ORDER-1");
+      expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument();
+      expect(rowCancel()).toBeEnabled();
+    });
+
+    it("marks nothing for a cancel-all that is refused", async () => {
+      const view = renderSurface(false);
+      seedOrders(view.client, [ORDER]);
+      await startCancelAll("F7", view.container);
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await act(async () => settle.reject(Object.assign(new Error("Not cancelled. Broker session expired."), {
+        status: 422,
+        body: { message: "Not cancelled. Broker session expired." },
+      })));
+
+      view.showOrdersNow(true);
+
+      await screen.findByLabelText("Cancel order ORDER-1");
+      expect(rowCancel()).toBeEnabled();
+    });
+
+    it("marks nothing when the account has no cached order read to take ids from", async () => {
+      const view = renderSurface(false);
+      await startCancelAll("C key", view.container);
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+
+      view.showOrdersNow(true);
+
+      await screen.findByLabelText("Cancel order ORDER-1");
+      expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument();
+      expect(rowCancel()).toBeEnabled();
+    });
   });
 });

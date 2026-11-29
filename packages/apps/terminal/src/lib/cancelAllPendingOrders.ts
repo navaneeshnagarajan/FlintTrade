@@ -2,42 +2,50 @@
  * Orders that show "Cancellation requested" after a cancel-all.
  *
  * Core answers a cancel-all with a count or a broker payload, not the order
- * ids, so the ids come from the open orders each Orders widget had on screen
- * when the request was sent. A cancel-all that is only requested, or whose
- * reply is lost, marks those orders the same way a row cancel does.
+ * ids. The ids come from the last order book read for the account, held in the
+ * query cache that feeds Orders, so an Orders widget does not have to be open.
+ * With no cached read for the account there are no ids and nothing is marked.
  */
 
-export interface OnScreenOrders {
-  scope: () => string;
-  openOrderIds: () => readonly string[];
-  markPendingCancel: (orderId: string) => void;
+import type { QueryClient } from "@tanstack/react-query";
+import { resolveAccountAuthorityIdentity } from "@/hooks/useDataScope";
+import { openOrderIds } from "@/lib/orderRecord";
+import { addPendingCancels } from "@/lib/pendingOrderCancels";
+import { pendingOrderScope } from "@/lib/pendingOrderStore";
+import { queryKeys } from "@/services/queryKeys";
+import { useBrokerStore } from "@/stores/brokerStore";
+import { useModeStore } from "@/stores/modeStore";
+import type { Order } from "@/types/api";
+
+let orderCache: QueryClient | null = null;
+
+export function registerOrderCache(client: QueryClient): () => void {
+  orderCache = client;
+  return () => {
+    if (orderCache === client) orderCache = null;
+  };
 }
 
-const widgets = new Set<OnScreenOrders>();
-
-export function registerOnScreenOrders(widget: OnScreenOrders): () => void {
-  widgets.add(widget);
-  return () => widgets.delete(widget);
-}
-
-export interface OnScreenSnapshot {
-  widget: OnScreenOrders;
+export interface CancelAllNote {
   scope: string;
+  scopeKey: string;
   orderIds: readonly string[];
 }
 
-export function snapshotOnScreenOrders(): OnScreenSnapshot[] {
-  return [...widgets].map((widget) => ({
-    widget,
-    scope: widget.scope(),
-    orderIds: [...widget.openOrderIds()],
-  }));
+/** The open orders last read for the current account, noted when the request is sent. */
+export function noteOpenOrders(): CancelAllNote | null {
+  if (!orderCache) return null;
+  const { mode } = useModeStore.getState();
+  const { accounts, activeAccountId } = useBrokerStore.getState();
+  const identity = resolveAccountAuthorityIdentity({ mode, accounts, activeAccountId });
+  const orders = orderCache.getQueryData<Order[]>(queryKeys.orders.list(identity.scopeKey));
+  if (!orders) return null;
+  return { scope: pendingOrderScope(identity), scopeKey: identity.scopeKey, orderIds: openOrderIds(orders) };
 }
 
-/** Marks only widgets still on the account the request was sent for. */
-export function markPendingCancels(snapshot: readonly OnScreenSnapshot[]): void {
-  for (const { widget, scope, orderIds } of snapshot) {
-    if (!widgets.has(widget) || widget.scope() !== scope) continue;
-    orderIds.forEach((orderId) => widget.markPendingCancel(orderId));
-  }
+/** Marks the noted orders on the account the request was sent for. */
+export function markPendingCancels(note: CancelAllNote | null): void {
+  if (!note || !orderCache) return;
+  const listUpdatedAt = orderCache.getQueryState(queryKeys.orders.list(note.scopeKey))?.dataUpdatedAt ?? 0;
+  addPendingCancels(note.scope, note.orderIds, Date.now(), listUpdatedAt);
 }
