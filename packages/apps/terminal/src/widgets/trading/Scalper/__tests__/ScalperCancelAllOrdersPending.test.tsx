@@ -446,17 +446,92 @@ describe("Orders after a cancel-all", () => {
       expect(rowCancel()).toBeEnabled();
     });
 
-    it("marks nothing when the account has no cached order read to take ids from", async () => {
-      const view = renderSurface(false);
-      await startCancelAll("C key", view.container);
-      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
-      await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+    describe("with no cached order read at send", () => {
+      async function cancelAllWithNoCache(path: Path, reply: unknown = { order_outcome: "cancel_requested" }) {
+        const view = renderSurface(false);
+        await startCancelAll(path, view.container);
+        await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(mockGetOrderbook).toHaveBeenCalledTimes(1));
+        await act(async () => settle.resolve(reply));
+        return view;
+      }
 
-      view.showOrdersNow(true);
+      it.each(["C key", "F7"] as Path[])("reads the order book at send and marks the open order when Orders opens after the %s", async (path) => {
+        mockGetOrderbook.mockResolvedValue([ORDER, { ...ORDER, orderid: "ORDER-2", order_status: "complete" }]);
+        const view = await cancelAllWithNoCache(path);
 
-      await screen.findByLabelText("Cancel order ORDER-1");
-      expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument();
-      expect(rowCancel()).toBeEnabled();
+        view.showOrdersNow(true);
+
+        await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+        expect(rowCancel()).toBeDisabled();
+        expect(rowCancel()).toHaveAttribute("title", CANCELLATION_REQUESTED);
+        expect(view.container.ownerDocument.querySelector('[data-pending-cancel="ORDER-2"]')).toBeNull();
+        expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+        expect(mockCancelOrder).not.toHaveBeenCalled();
+      });
+
+      it.each(["C key", "F7"] as Path[])("does not mark an order that opened after the send-time read, after the %s", async (path) => {
+        mockGetOrderbook.mockResolvedValue([ORDER]);
+        const view = await cancelAllWithNoCache(path);
+        mockGetOrderbook.mockResolvedValue([ORDER, { ...ORDER, orderid: "ORDER-3" }]);
+
+        view.showOrdersNow(true);
+        act(() => { window.dispatchEvent(new CustomEvent("flinttrade:ordersChanged")); });
+
+        const opened = await screen.findByLabelText("Cancel order ORDER-3");
+        expect(opened).toBeEnabled();
+        expect(rowCancel()).toBeDisabled();
+        expect(screen.getByText("1 cancellation requested")).toBeInTheDocument();
+      });
+
+      it("sends the cancel-all without waiting for the read, and marks when the read lands after the reply", async () => {
+        let land!: (orders: unknown[]) => void;
+        mockGetOrderbook.mockImplementation(() => new Promise((resolve) => { land = resolve; }));
+        const view = renderSurface(false);
+
+        await startCancelAll("F7", view.container);
+        await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+        await act(async () => settle.resolve({ status: "success" }));
+        view.showOrdersNow(true);
+        expect(screen.queryByLabelText("Cancel order ORDER-1")).not.toBeInTheDocument();
+        await act(async () => land([ORDER]));
+
+        await waitFor(() => expect(screen.getByText("1 cancellation requested")).toBeInTheDocument());
+        expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+      });
+
+      it("marks nothing when the read fails", async () => {
+        mockGetOrderbook.mockRejectedValueOnce(new Error("Orders unavailable"));
+        const view = renderSurface(false);
+        await startCancelAll("C key", view.container);
+        await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(mockGetOrderbook).toHaveBeenCalledTimes(1));
+        await act(async () => settle.resolve({ order_outcome: "cancel_requested" }));
+        mockGetOrderbook.mockResolvedValue([ORDER]);
+
+        view.showOrdersNow(true);
+
+        await screen.findByLabelText("Cancel order ORDER-1");
+        expect(screen.queryByText("1 cancellation requested")).not.toBeInTheDocument();
+        expect(rowCancel()).toBeEnabled();
+      });
+
+      it("marks nothing when the cancel-all is refused", async () => {
+        mockGetOrderbook.mockResolvedValue([ORDER]);
+        const view = renderSurface(false);
+        await startCancelAll("F7", view.container);
+        await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(mockGetOrderbook).toHaveBeenCalledTimes(1));
+        await act(async () => settle.reject(Object.assign(new Error("Not cancelled. Broker session expired."), {
+          status: 422,
+          body: { message: "Not cancelled. Broker session expired." },
+        })));
+
+        view.showOrdersNow(true);
+
+        await screen.findByLabelText("Cancel order ORDER-1");
+        expect(rowCancel()).toBeEnabled();
+      });
     });
   });
 });

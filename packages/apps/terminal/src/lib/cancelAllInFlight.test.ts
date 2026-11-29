@@ -1,7 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockGetOrderbook = vi.hoisted(() => vi.fn());
+vi.mock("@/services/api", () => ({ getOrderbook: mockGetOrderbook }));
+
 import { isCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
-import { registerOrderCache } from "@/lib/cancelAllPendingOrders";
+import { ORDER_READ_TIMEOUT_MS, registerOrderCache } from "@/lib/cancelAllPendingOrders";
 import { clearPersistedAuthSession, writePersistedAuthSession } from "@/lib/homeEntry";
 import { pendingCancelStore } from "@/lib/pendingOrderCancels";
 import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
@@ -42,6 +46,7 @@ describe("cancel-all orders noted from the order cache", () => {
   let unregister: () => void;
 
   beforeEach(() => {
+    mockGetOrderbook.mockReset();
     clearPendingOrderOutcomes();
     writePersistedAuthSession({ token: "token", username: "operator", expiresAt: SESSION_EXPIRES_AT });
     useModeStore.setState({ mode: "live" });
@@ -126,13 +131,97 @@ describe("cancel-all orders noted from the order cache", () => {
     expect(stored("live:dhan:A2")).toEqual([]);
   });
 
-  it("marks nothing when the account has no cached order read", async () => {
-    cache("A2", [open("1")]);
+  describe("with no cached order read", () => {
+    const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-    await sendCancelAllOnce(() => Promise.resolve({ status: "success" }));
+    it("reads the account's order book at send and marks its open orders after the reply", async () => {
+      mockGetOrderbook.mockResolvedValue([open("1"), { orderid: "2", order_status: "complete" }]);
 
-    expect(stored()).toEqual([]);
-    expect(stored("live:dhan:A2")).toEqual([]);
+      await sendCancelAllOnce(() => Promise.resolve({ order_outcome: "cancel_requested" }));
+      await flush();
+
+      expect(mockGetOrderbook).toHaveBeenCalledTimes(1);
+      expect(mockGetOrderbook.mock.calls[0][0].identity.scopeKey).toBe("live:native:dhan:A1");
+      expect(stored()).toEqual(["1"]);
+      expect(client.getQueryData(queryKeys.orders.list("live:native:dhan:A1"))).toHaveLength(2);
+    });
+
+    it("uses the send-time list, not a later one", async () => {
+      mockGetOrderbook.mockResolvedValueOnce([open("1")]).mockResolvedValue([open("1"), open("2")]);
+      const request = sendCancelAllOnce(() => new Promise((resolve) => setTimeout(() => resolve({ status: "success" }), 5)));
+      await flush();
+      await client.fetchQuery({ queryKey: queryKeys.orders.list("live:native:dhan:A1"), queryFn: () => mockGetOrderbook(), staleTime: 0 });
+
+      await request;
+      await flush();
+
+      expect(stored()).toEqual(["1"]);
+    });
+
+    it("sends the cancel-all at once and marks when the read lands after the reply", async () => {
+      let land!: (orders: unknown[]) => void;
+      mockGetOrderbook.mockImplementation(() => new Promise((resolve) => { land = resolve; }));
+      const send = vi.fn(() => Promise.resolve({ status: "success" }));
+
+      await sendCancelAllOnce(send);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(stored()).toEqual([]);
+      land([open("1")]);
+      await flush();
+
+      expect(stored()).toEqual(["1"]);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks nothing when the read fails", async () => {
+      mockGetOrderbook.mockRejectedValue(new Error("Orders unavailable"));
+
+      await sendCancelAllOnce(() => Promise.resolve({ status: "success" }));
+      await flush();
+
+      expect(stored()).toEqual([]);
+    });
+
+    it("marks nothing when the read times out, and stops waiting for it", async () => {
+      vi.useFakeTimers();
+      try {
+        let signal: AbortSignal | undefined;
+        mockGetOrderbook.mockImplementation((_context, readSignal: AbortSignal) => {
+          signal = readSignal;
+          return new Promise(() => undefined);
+        });
+
+        await sendCancelAllOnce(() => Promise.resolve({ status: "success" }));
+        await vi.advanceTimersByTimeAsync(ORDER_READ_TIMEOUT_MS + 1);
+
+        expect(stored()).toEqual([]);
+        expect(signal?.aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("marks nothing for a refused cancel-all", async () => {
+      mockGetOrderbook.mockResolvedValue([open("1")]);
+
+      await Promise.resolve(sendCancelAllOnce(() => Promise.reject(Object.assign(new Error("Not cancelled."), {
+        status: 422,
+        body: { message: "Not cancelled." },
+      })))).catch(() => undefined);
+      await flush();
+
+      expect(stored()).toEqual([]);
+    });
+
+    it("does not read when the account cannot read orders", async () => {
+      useBrokerStore.setState({ accounts: [{ ...account("A1"), status: "disconnected" }] });
+
+      await sendCancelAllOnce(() => Promise.resolve({ status: "success" }));
+      await flush();
+
+      expect(mockGetOrderbook).not.toHaveBeenCalled();
+      expect(stored()).toEqual([]);
+    });
   });
 
   it("marks nothing when no order cache is registered", async () => {
