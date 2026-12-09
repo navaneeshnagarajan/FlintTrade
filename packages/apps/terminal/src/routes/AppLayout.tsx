@@ -25,6 +25,7 @@ import { isAppMode } from "@/lib/modeClaim";
 import { useModeStore } from "@/stores/modeStore";
 import { useAuthStore } from "@/stores/authStore";
 import useGlobalKeys from "@/hooks/useGlobalKeys";
+import { useCancelAllOrderCache } from "@/hooks/useCancelAllOrderCache";
 import KeyboardShortcutsDialog from "@/components/KeyboardShortcuts/KeyboardShortcutsDialog";
 import { appendAISymbolContext } from "@/lib/aiSymbolContext";
 import { operatorProbesEnabled } from "@/lib/operatorProbes";
@@ -101,6 +102,7 @@ export default function AppLayout() {
   usePrevClose(liveMarketDataEnabled);        // Fetch prev close via REST for change% calculation (LTP mode has no close)
   useTradingStoreSync(authenticated); // Mirror only the current authenticated session's account state.
   useBrokerAccounts(brokerConfigEnabled); // Never fetch account metadata while locked, logged out, or exploring.
+  useCancelAllOrderCache();
   useNotificationFeed(); // Feed real connection/mode/order events into the Notification Centre
   const location = useLocation();
   const navigate = useNavigate();

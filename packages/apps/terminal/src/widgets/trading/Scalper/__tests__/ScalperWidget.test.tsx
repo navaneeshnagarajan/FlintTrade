@@ -118,8 +118,8 @@ vi.mock("@/components/ui/select", () => ({
 // Mock AlertDialog similarly
 vi.mock("@/components/ui/alert-dialog", () => ({
   AlertDialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDialogAction: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
-    <button type="button" onClick={onClick}>{children}</button>
+  AlertDialogAction: ({ children, onClick, disabled }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean }) => (
+    <button type="button" onClick={onClick} disabled={disabled}>{children}</button>
   ),
   AlertDialogCancel: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
   AlertDialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -139,7 +139,7 @@ vi.mock("@/lib/orderSubmitGuard", async (importOriginal) => {
 // ---------------------------------------------------------------------------
 
 import ScalperWidget from "../ScalperWidget";
-import { submitOrderOnce } from "@/lib/orderSubmitGuard";
+import { submitOrderOnce, UNKNOWN_SUBMIT_SETTLE_MS } from "@/lib/orderSubmitGuard";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -272,12 +272,30 @@ describe("ScalperWidget", () => {
 
       await act(async () => release({}));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
       expect(cancelAllButton().parentElement).not.toHaveAttribute("tabindex");
       fireEvent.click(confirm);
       expect(mockCancelAllOrders).toHaveBeenCalledTimes(2);
       await act(async () => release({}));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+    });
+
+    it("disables Confirm and says the request was sent while a cancel-all is in flight", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      render(<ScalperWidget {...defaultProps} />);
+      const confirm = screen.getByText("Cancel All Orders").closest("button") as HTMLButtonElement;
+      expect(confirm.disabled).toBe(false);
+
+      fireEvent.click(confirm);
+      await waitFor(() => expect(confirm.disabled).toBe(true));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(true);
+      fireEvent.click(confirm);
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+
+      await act(async () => release({}));
+      await waitFor(() => expect(confirm.disabled).toBe(false));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(false);
     });
 
     function pressC(): void {
@@ -341,13 +359,13 @@ describe("ScalperWidget", () => {
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
     });
 
-    it("labels Close All and Cancel All without a function key", () => {
+    it("labels Close All and Cancel All with their function keys", () => {
       render(<ScalperWidget {...defaultProps} />);
 
-      expect(screen.queryByText("F6")).not.toBeInTheDocument();
-      expect(screen.queryByText("F7")).not.toBeInTheDocument();
-      expect(screen.getByText("Close All").closest("button")).toHaveAttribute("title", "Close all positions");
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(screen.getByText("F6")).toBeInTheDocument();
+      expect(screen.getByText("F7")).toBeInTheDocument();
+      expect(screen.getByText("Close All").closest("button")).toHaveAttribute("title", "Close all positions (F6)");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
     });
 
     it("releases the guard after a failed request", async () => {
@@ -357,7 +375,7 @@ describe("ScalperWidget", () => {
       fireEvent.click(screen.getByText("Cancel All Orders"));
       await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
-      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
     });
   });
 
@@ -751,6 +769,32 @@ describe("ScalperWidget", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
+  it("tells a Practice user an SL or Target order will not be placed, and sends nothing", async () => {
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
+      selector({ mode: "practice" }),
+    );
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+
+    fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
+    setLimit("150");
+
+    const line = document.getElementById("scalper-rule-line") as HTMLElement;
+    await waitFor(() =>
+      expect(line).toHaveTextContent("Not placed. Remove SL and Target for Practice orders."),
+    );
+    expect(line).toHaveAttribute("data-level", "block");
+
+    await buyCeWithConfirm();
+
+    await waitFor(() =>
+      expect(screen.getAllByText("Not placed. Remove SL and Target for Practice orders.").length).toBeGreaterThan(1),
+    );
+    expect(document.body).not.toHaveTextContent(/aren't supported in Practice/i);
+    expect(mockPlaceBracketOrder).not.toHaveBeenCalled();
+    expect(mockPlaceOrder).not.toHaveBeenCalled();
+  });
+
   it("refuses SL and Target together (no OCO fill monitor) without sending", async () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
@@ -1033,31 +1077,44 @@ describe("ScalperWidget", () => {
     mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
       selector({ mode: "practice" }),
     );
-    const answerReads: Array<(rows: unknown[]) => void> = [];
-    mockGetOrderbook.mockImplementation(() => new Promise((resolve) => { answerReads.push(resolve); }));
-    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
-    const view = render(<ScalperWidget {...defaultProps} />);
+    const readStarts: number[] = [];
+    let answerFirstRead: (rows: unknown[]) => void = () => undefined;
+    let lostAt = 0;
+    mockGetOrderbook.mockImplementation(() => {
+      readStarts.push(Date.now());
+      if (readStarts.length > 1) return new Promise((resolve) => { setTimeout(() => resolve([]), 100); });
+      return new Promise((resolve) => { answerFirstRead = resolve; });
+    });
+    mockPlaceOrder.mockImplementation(async () => {
+      lostAt = Date.now();
+      throw new TypeError("Failed to fetch");
+    });
+    render(<ScalperWidget {...defaultProps} />);
     await armOneClick();
 
     fireEvent.click(screen.getByText("Buy CE"));
     await waitFor(() => expectCeLocked());
-    await waitFor(() => expect(answerReads.length).toBeGreaterThanOrEqual(1));
+    await waitFor(() => expect(readStarts.length).toBeGreaterThanOrEqual(1));
     // An empty read that started immediately after the loss does not unlock.
-    await act(async () => answerReads[0]([]));
+    await act(async () => answerFirstRead([]));
     expectCeLocked();
 
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5_000)); });
-    act(() => { void view.client.invalidateQueries(); });
-    await waitFor(() => expect(answerReads.length).toBeGreaterThanOrEqual(2));
-    await act(async () => answerReads[1]([]));
-    await waitFor(() => {
-      expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
-    });
-    // The reserved slot remains; the persistent line beside the buttons is gone with the lock.
-    expect(screen.getByTestId("scalper-ce-status-slot")).toBeInTheDocument();
+    let unlockedAt = 0;
+    await waitFor(
+      () => {
+        expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
+        unlockedAt = Date.now();
+      },
+      { timeout: 15_000 },
+    );
+    // Only a read that started after the settle delay may have cleared the lock.
+    expect(unlockedAt - lostAt).toBeGreaterThanOrEqual(UNKNOWN_SUBMIT_SETTLE_MS);
+    expect(readStarts.some((startedAt) => startedAt - lostAt >= UNKNOWN_SUBMIT_SETTLE_MS)).toBe(true);
+    // The overlay leaves with the lock and no empty slot remains.
+    expect(screen.queryByTestId("scalper-ce-status-slot")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
     expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
-  }, 20_000);
+  }, 30_000);
 
   it("does not lock after a definite refusal", async () => {
     mockPlaceOrder.mockRejectedValue(Object.assign(new Error("Quantity exceeds the freeze limit"), { status: 400, body: { message: "Quantity exceeds the freeze limit" } }));

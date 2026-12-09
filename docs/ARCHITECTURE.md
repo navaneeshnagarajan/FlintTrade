@@ -491,8 +491,8 @@ and orders unchanged.
 ## 6. WSGI prefix strip
 
 The terminal calls FlintTrade through the `/ft-api` prefix. The Vite
-dev proxy and the production reverse proxy forward that to the FlintTrade
-backend on port 5100. The WSGI middleware in
+dev proxy and the production reverse proxy forward that to Core on its default
+port 5100 (`FLINTTRADE_BACKEND_PORT` overrides it). The WSGI middleware in
 `packages/core/core/src/flinttrade_core/app.py` strips `/ft-api` before
 URL dispatch.
 

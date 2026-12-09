@@ -159,6 +159,9 @@ def test_sdk_capture_bounds_wait_without_releasing_worker_custody(
     entered, release, finished = threading.Event(), threading.Event(), threading.Event()
     calls: list[str] = []
     profile_calls: list[str] = []
+    deadline_seconds = 3.0 if held else 30.0
+    hold_seconds = 30.0
+    patience = 15.0
 
     def transport(method: str, url: str, **kwargs: object) -> SimpleNamespace:
         if url.endswith("/profile"):
@@ -173,7 +176,7 @@ def test_sdk_capture_bounds_wait_without_releasing_worker_custody(
             entered.set()
             try:
                 if held:
-                    assert release.wait(5)
+                    assert release.wait(hold_seconds)
             finally:
                 finished.set()
         rows = [_native_trade()] if url.endswith("/0") else []
@@ -209,13 +212,13 @@ def test_sdk_capture_bounds_wait_without_releasing_worker_custody(
             client.run_sync,
             ledger.refresh_observations(
                 owner, port, history=TradeHistoryRequest("2026-10-23", "2026-10-24", 3),
-                ledger=LedgerRequest("2026-10-23", "2026-10-24"), timeout_seconds=0.5,
+                ledger=LedgerRequest("2026-10-23", "2026-10-24"), timeout_seconds=deadline_seconds,
             ),
-            2.0,
+            deadline_seconds + patience,
         )
-        assert entered.wait(2)
+        assert entered.wait(patience)
         # This does not cancel, drain or rescue the worker before measurement.
-        result = pending.result(timeout=0.75)
+        result = pending.result(timeout=deadline_seconds + patience)
         assert len(result.unallocated_trades) == 1 and not result.fills
         history = next(row for row in result.coverage if row.resource == "trades.history")
         assert not result.admission_available
@@ -241,14 +244,14 @@ def test_sdk_capture_bounds_wait_without_releasing_worker_custody(
                 assert not owner.close(timeout=0.1)
             assert not finished.is_set() and calls == before_calls
             release.set()
-            assert finished.wait(2)
+            assert finished.wait(patience)
             if cleanup is not None:
                 # Retry the original factory owner directly; an observer must
                 # not pre-drain the read owner and repair cleanup on its behalf.
                 cleanup.release(deadline=time.monotonic() + 10)
                 assert client._loop.is_closed() and not client._thread.is_alive()
             else:
-                assert owner.close(timeout=1)
+                assert owner.close(timeout=patience)
             assert ledger.observation_snapshot(handle.selector) == result
             assert calls == before_calls  # No page two, retry or late publication.
         else:

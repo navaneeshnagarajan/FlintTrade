@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { confirmLiveMode, downgradeMode, unlockWithPin } from "../modeAuth";
 import { useAuthStore } from "@/stores/authStore";
+import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 
 function jsonResponse(body: object, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -17,7 +18,7 @@ describe("modeAuth session reissue", () => {
       token: "session-tok",
       reauthToken: null,
       username: "user",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: SESSION_EXPIRES_AT,
     });
   });
 
@@ -29,13 +30,13 @@ describe("modeAuth session reissue", () => {
           token: "pin-tok",
           mode: "practice",
           live_mode_unlocked: false,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: SESSION_EXPIRES_AT,
         },
       }),
     );
     await expect(unlockWithPin("123456")).resolves.toEqual({
       token: "pin-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: SESSION_EXPIRES_AT,
     });
   });
 
@@ -47,13 +48,13 @@ describe("modeAuth session reissue", () => {
           token: "live-tok",
           mode: "live",
           live_mode_unlocked: true,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: SESSION_EXPIRES_AT,
         },
       }),
     );
     await expect(confirmLiveMode("123456")).resolves.toEqual({
       token: "live-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: SESSION_EXPIRES_AT,
     });
   });
 
@@ -65,13 +66,13 @@ describe("modeAuth session reissue", () => {
           token: "practice-tok",
           mode: "practice",
           live_mode_unlocked: false,
-          expires_at: "2026-11-29T02:30:00+00:00",
+          expires_at: SESSION_EXPIRES_AT,
         },
       }),
     );
     await expect(downgradeMode("practice", "session-tok")).resolves.toEqual({
       token: "practice-tok",
-      expiresAt: "2026-11-29T02:30:00+00:00",
+      expiresAt: SESSION_EXPIRES_AT,
     });
   });
 });
