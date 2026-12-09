@@ -464,6 +464,17 @@ class TestMCPBridge:
         # 2 lots × the near-month master lot.
         assert result.arguments["quantity"] == str(2 * lot)
 
+    def test_lots_with_an_unknown_lot_say_why(self):
+        from flinttrade_ai.mcp_bridge import LOT_SIZE_UNKNOWN, MCPBridge, parse_order_command
+
+        call = parse_order_command("Buy NOTLISTED26DECFUT 2 lots")
+        assert call is not None
+        assert call.tool_name == LOT_SIZE_UNKNOWN
+        assert call.arguments == {"message": "Not placed. The lot size for NOTLISTED isn't verified."}
+        result = MCPBridge().execute("Buy NOTLISTED26DECFUT 2 lots")
+        assert result.success is False
+        assert result.error == "Not placed. The lot size for NOTLISTED isn't verified."
+
     def test_parse_with_price(self):
         from flinttrade_ai.mcp_bridge import parse_order_command
         result = parse_order_command("Buy RELIANCE 10 shares at 2500 limit")
@@ -499,6 +510,8 @@ class TestMCPBridge:
         result = bridge.execute("Buy RELIANCE 100 shares")
         assert not result.success
         assert "Order-capable tools are unavailable" in result.error
+        assert result.result["order_outcome"] == "rejected"
+        assert result.result["leg_outcomes"] == {"entry": "absent"}
 
     def test_bridge_available_tools(self):
         from flinttrade_ai.mcp_bridge import MCPBridge

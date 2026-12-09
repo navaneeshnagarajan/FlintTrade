@@ -19,6 +19,7 @@
  * inline field error, status line).
  */
 
+import { missingLotRefusal } from "@/lib/instrumentLots";
 import type { SessionMode } from "@/lib/modeClaim";
 
 // ---------------------------------------------------------------------------
@@ -56,6 +57,8 @@ export function isDerivativeExchange(exchange: string): boolean {
 // Mode
 // ---------------------------------------------------------------------------
 
+export const NO_BROKER_ORDERS = "Connect a broker to place orders.";
+
 /**
  * Refuse order entry outside a mode that can place one.
  *
@@ -68,7 +71,7 @@ export function isDerivativeExchange(exchange: string): boolean {
  */
 export function checkOrderEntryMode(mode: SessionMode): string | null {
   if (mode === "unavailable") return "Unavailable. No order was sent.";
-  if (mode === "explore") return "Connect a broker to place orders";
+  if (mode === "explore") return NO_BROKER_ORDERS;
   return null;
 }
 
@@ -99,7 +102,7 @@ export function checkLotSizeVerified(
 ): string | null {
   if (!isDerivativeExchange(exchange)) return null;
   if (!verified || lotSize == null || lotSize <= 0) {
-    return `Not placed. The lot size for ${symbol} isn't verified.`;
+    return missingLotRefusal(symbol);
   }
   return null;
 }
@@ -234,7 +237,7 @@ export function checkOrderQuantityLimit(exchange: string, quantity: number): str
 /**
  * NSE index quantity freeze limits.
  *
- * NSE/FAOP/77189, effective 2 November 2026. These apply when the broker
+ * NSE/FAOP/77683, effective 1 December 2026. These apply when the broker
  * does not send `freeze_qty`. The circular does not publish lot sizes. An
  * order above the limit is refused whole. It is not split.
  * `sliceOrderQuantities` only proposes the slices a caller may send as
@@ -242,12 +245,48 @@ export function checkOrderQuantityLimit(exchange: string, quantity: number): str
  */
 export const NSE_INDEX_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
   NIFTY: 1800,
-  BANKNIFTY: 900,
-  FINNIFTY: 1800,
+  BANKNIFTY: 600,
+  FINNIFTY: 1200,
   MIDCPNIFTY: 2800,
   NIFTYNXT50: 600,
   NIFTYFPI: 8500,
 };
+
+/**
+ * BSE index freeze values in units, not lots, from BSE notices 20230621-48,
+ * 20230526-54 and 20231201-16. They never refuse an order: a larger quantity
+ * gets a warning when the broker sends no freeze_qty.
+ */
+export const BSE_OPTION_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
+  SENSEX: 1000,
+  BANKEX: 900,
+  SENSEX50: 1800,
+};
+export const BSE_FUTURE_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
+  SENSEX: 500,
+  BANKEX: 600,
+  SENSEX50: 1800,
+};
+
+/** BSE freeze value for a SENSEX, BANKEX or SENSEX50 contract. */
+export function bseFreezeQuantity(symbol: string): number | null {
+  return bseFreezeEntry(symbol)?.[1] ?? null;
+}
+
+function bseFreezeEntry(symbol: string): [string, number] | null {
+  const compact = symbol.toUpperCase().replace(/\s+/g, "");
+  const table = /(CE|PE)$/.test(compact)
+    ? BSE_OPTION_FREEZE_QUANTITY
+    : compact.endsWith("FUT")
+      ? BSE_FUTURE_FREEZE_QUANTITY
+      : null;
+  if (!table) return null;
+  const names = Object.keys(table).sort((left, right) => right.length - left.length);
+  for (const name of names) {
+    if (compact.startsWith(name)) return [name, table[name] as number];
+  }
+  return null;
+}
 
 const INDEX_FREEZE_NAMES = Object.keys(NSE_INDEX_FREEZE_QUANTITY).sort(
   (left, right) => right.length - left.length,
@@ -263,15 +302,37 @@ export function indexUnderlying(symbol: string): string | null {
   return null;
 }
 
-/** Symbol named in the freeze refusal. */
+const EXPIRY_IN_SYMBOL = /^([A-Z0-9&]+?)\d{2}(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)/;
+
+/** Underlying named in the freeze refusal. */
 export function orderSymbolLabel(symbol: string): string {
-  const text = symbol.trim().replace(/\s+/g, " ");
-  return text || "this contract";
+  const text = symbol.trim().toUpperCase().replace(/\s+/g, " ");
+  if (!text) return "this contract";
+  const index = indexUnderlying(text);
+  if (index) return index;
+  const head = text.split(/[ -]/)[0] ?? text;
+  return EXPIRY_IN_SYMBOL.exec(head)?.[1] ?? head;
 }
 
 /** Visible quantity sentences. Match engine admission so wording is one edit. */
 export const OVER_MAX_REFUSAL = "Max {cap} per order for {symbol}. Place smaller orders.";
+export const BSE_FREEZE_WARNING = "Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.";
 export const LOT_MULTIPLE_REFUSAL = "Quantity must be a multiple of the lot size ({lot}).";
+
+/** Reasons a disabled order control gives, one sentence each. */
+export const ENTER_A_QUANTITY = "Enter a quantity.";
+export const NO_STRIKE_SELECTED = "No strike selected. Pick a strike.";
+export function lotSizeNotConfirmedReason(symbol: string): string {
+  return `Lot size not confirmed for ${symbol}. Refresh instruments.`;
+}
+export function decisionModelMaxLotsReason(lots: number): string {
+  return `Decision model allows max ${lots} ${lots === 1 ? "lot" : "lots"}. Reduce quantity.`;
+}
+export function strikeNotInChainReason(strike: number): string {
+  return `Strike ${strike} not in the chain. Pick a listed strike.`;
+}
+/** Same sentence the order routes return for Example data. */
+export const EXAMPLE_ORDERS_REFUSAL = "Orders are not available for Example. Switch to Practice or Live to trade.";
 export const QUANTITY_CAP_LABEL = "Lot {lot} · Max {cap} per order";
 
 /** Indian digit grouping, matching en-IN. */
@@ -304,7 +365,7 @@ export function quantityCapLabel(lotSize: number, placeable: number): string {
 
 /**
  * Broker freeze quantity when it is a positive whole number, otherwise the
- * NSE/FAOP/77189 index table.
+ * NSE index table. BSE values only warn; see `quantityFreezeWarning`.
  */
 export function resolveFreezeQuantity(
   symbol: string,
@@ -316,6 +377,27 @@ export function resolveFreezeQuantity(
   const underlying = indexUnderlying(symbol);
   if (!underlying) return null;
   return NSE_INDEX_FREEZE_QUANTITY[underlying] ?? null;
+}
+
+/**
+ * Warning for a quantity in units above a BSE freeze value.
+ *
+ * Only when the broker sends no freeze quantity and no verified limit covers
+ * the symbol. The order is still allowed.
+ */
+export function quantityFreezeWarning(
+  symbol: string,
+  quantity: number,
+  brokerFreezeQty?: number | null,
+): string | null {
+  if (!Number.isInteger(quantity) || quantity < 1) return null;
+  if (resolveFreezeQuantity(symbol, brokerFreezeQty) != null) return null;
+  const entry = bseFreezeEntry(symbol);
+  if (entry == null || quantity <= entry[1]) return null;
+  const [name, limit] = entry;
+  return BSE_FREEZE_WARNING
+    .replace("{symbol}", name)
+    .replace("{freeze}", formatIndianQuantity(limit));
 }
 
 /**

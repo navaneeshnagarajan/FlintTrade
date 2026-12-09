@@ -2,7 +2,10 @@
 
 import { RefreshCw, TrendingDown, TrendingUp, X } from "lucide-react";
 import Chart from "@/components/Chart";
+import { NO_STRIKE_SELECTED } from "@/lib/orderGuards";
+import { CANCEL_ALL_SENT_WAITING, ORDER_SENT_WAITING, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { ActionButton, LtpBlock } from "./ScalperPrimitives";
+import { ScalperStatusOverlay } from "./ScalperStatusOverlay";
 import { fmtInt } from "./helpers";
 import type { IntervalValue, OrderAction, TickMap } from "./types";
 
@@ -21,10 +24,31 @@ export interface ScalperChartPanelProps {
   onOrder: (sym: string | null, exch: string, action: OrderAction) => void;
   onCloseAll: () => void;
   onCancelAll: () => void;
+  /** A cancel-all request is in flight. */
+  cancelAllBusy?: boolean;
   /** Explore: Buy/Sell stay disabled and never open Confirm. */
   ordersArmed: boolean;
   /** Why orders stay blocked. Null when Practice or Live may place. */
   orderBlockCopy: string | null;
+  /** A place request is in flight, or a lost one is not settled yet. */
+  ceLocked?: boolean;
+  peLocked?: boolean;
+  /** A lost place request for this contract is not settled yet. */
+  ceStatusUnknown?: boolean;
+  peStatusUnknown?: boolean;
+}
+
+function contractReason(
+  ordersArmed: boolean,
+  orderBlockCopy: string | null,
+  contractSymbol: string | null,
+  locked: boolean,
+  statusUnknown: boolean,
+): string | null {
+  if (!ordersArmed) return orderBlockCopy;
+  if (!contractSymbol) return NO_STRIKE_SELECTED;
+  if (statusUnknown) return ORDER_STATUS_UNKNOWN;
+  return locked ? ORDER_SENT_WAITING : null;
 }
 
 export function ScalperChartPanel({
@@ -42,16 +66,24 @@ export function ScalperChartPanel({
   onOrder,
   onCloseAll,
   onCancelAll,
+  cancelAllBusy = false,
   ordersArmed,
   orderBlockCopy,
+  ceLocked = false,
+  peLocked = false,
+  ceStatusUnknown = false,
+  peStatusUnknown = false,
 }: ScalperChartPanelProps) {
   const chartHeight = 120;
+  const ceReason = contractReason(ordersArmed, orderBlockCopy, ceSymbol, ceLocked, ceStatusUnknown);
+  const peReason = contractReason(ordersArmed, orderBlockCopy, peSymbol, peLocked, peStatusUnknown);
 
   return (
     <div className="flex-1 flex min-h-0 overflow-hidden">
       {/* CE PANEL */}
       <div
         className="flex flex-col border-r border-border-default"
+        data-scalper-panel
         style={{ width: "28%", minWidth: 0 }}
       >
         {/* CE header */}
@@ -60,7 +92,7 @@ export function ScalperChartPanel({
             <span className="text-xs font-mono text-profit font-bold uppercase tracking-wider">
               {ceSymbol ?? `${symbol} CE`}
             </span>
-            <span className="text-xxs text-text-disabled font-sans uppercase">Call</span>
+            <span className="text-xxs text-text-muted font-sans uppercase">Call</span>
           </div>
           <LtpBlock
             label="LTP"
@@ -71,7 +103,7 @@ export function ScalperChartPanel({
         </div>
 
         {/* CE chart */}
-        <div className="flex-1 overflow-hidden min-h-0">
+        <div className="relative flex-1 overflow-hidden min-h-0">
           {ceSymbol ? (
             <Chart
               symbol={ceSymbol}
@@ -85,14 +117,16 @@ export function ScalperChartPanel({
               Select expiry
             </div>
           )}
+          <ScalperStatusOverlay unknown={ceStatusUnknown} testId="scalper-ce-status-slot" />
         </div>
 
         {/* CE action buttons */}
         <div className="shrink-0 flex border-t border-border-default">
           <ActionButton
             onClick={() => onOrder(ceSymbol, optExch, "SELL")}
-            disabled={!ordersArmed || !ceSymbol}
+            disabled={!ordersArmed || !ceSymbol || ceLocked}
             title={ordersArmed ? "Sell CE (Shift+←)" : orderBlockCopy ?? ""}
+            reason={ceReason}
             variant="sell"
             icon={<TrendingDown size={14} />}
             label="Sell CE"
@@ -101,8 +135,9 @@ export function ScalperChartPanel({
           />
           <ActionButton
             onClick={() => onOrder(ceSymbol, optExch, "BUY")}
-            disabled={!ordersArmed || !ceSymbol}
+            disabled={!ordersArmed || !ceSymbol || ceLocked}
             title={ordersArmed ? "Buy CE (Shift+↑)" : orderBlockCopy ?? ""}
+            reason={ceReason}
             variant="buy"
             icon={<TrendingUp size={14} />}
             label="Buy CE"
@@ -121,7 +156,7 @@ export function ScalperChartPanel({
               <span className="text-sm font-heading font-bold text-text-primary">
                 {symbol}
               </span>
-              <span className="text-xxs text-text-disabled font-sans uppercase">{spotExch}</span>
+              <span className="text-xxs text-text-muted font-sans uppercase">{spotExch}</span>
             </div>
             <span className="text-xs font-mono text-text-primary uppercase">Spot</span>
           </div>
@@ -155,15 +190,17 @@ export function ScalperChartPanel({
             variant="warning"
             icon={<X size={14} />}
             label="Close All"
-            shortcut="F6"
+            keyHint="F6"
           />
           <ActionButton
             onClick={onCancelAll}
+            disabled={cancelAllBusy}
             title="Cancel all orders (F7)"
+            reason={cancelAllBusy ? CANCEL_ALL_SENT_WAITING : null}
             variant="neutral"
             icon={<RefreshCw size={14} />}
             label="Cancel All"
-            shortcut="F7"
+            keyHint="F7"
           />
         </div>
       </div>
@@ -171,6 +208,7 @@ export function ScalperChartPanel({
       {/* PE PANEL */}
       <div
         className="flex flex-col border-l border-border-default"
+        data-scalper-panel
         style={{ width: "28%", minWidth: 0 }}
       >
         {/* PE header */}
@@ -179,7 +217,7 @@ export function ScalperChartPanel({
             <span className="text-xs font-mono text-loss font-bold uppercase tracking-wider">
               {peSymbol ?? `${symbol} PE`}
             </span>
-            <span className="text-xxs text-text-disabled font-sans uppercase">Put</span>
+            <span className="text-xxs text-text-muted font-sans uppercase">Put</span>
           </div>
           <LtpBlock
             label="LTP"
@@ -190,7 +228,7 @@ export function ScalperChartPanel({
         </div>
 
         {/* PE chart */}
-        <div className="flex-1 overflow-hidden min-h-0">
+        <div className="relative flex-1 overflow-hidden min-h-0">
           {peSymbol ? (
             <Chart
               symbol={peSymbol}
@@ -204,14 +242,16 @@ export function ScalperChartPanel({
               Select expiry
             </div>
           )}
+          <ScalperStatusOverlay unknown={peStatusUnknown} testId="scalper-pe-status-slot" />
         </div>
 
         {/* PE action buttons */}
         <div className="shrink-0 flex border-t border-border-default">
           <ActionButton
             onClick={() => onOrder(peSymbol, optExch, "BUY")}
-            disabled={!ordersArmed || !peSymbol}
+            disabled={!ordersArmed || !peSymbol || peLocked}
             title={ordersArmed ? "Buy Put (Shift+↓)" : orderBlockCopy ?? ""}
+            reason={peReason}
             variant="buy"
             icon={<TrendingUp size={14} />}
             label="Buy PE"
@@ -220,8 +260,9 @@ export function ScalperChartPanel({
           />
           <ActionButton
             onClick={() => onOrder(peSymbol, optExch, "SELL")}
-            disabled={!ordersArmed || !peSymbol}
+            disabled={!ordersArmed || !peSymbol || peLocked}
             title={ordersArmed ? "Sell Put (Shift+→)" : orderBlockCopy ?? ""}
+            reason={peReason}
             variant="sell"
             icon={<TrendingDown size={14} />}
             label="Sell PE"

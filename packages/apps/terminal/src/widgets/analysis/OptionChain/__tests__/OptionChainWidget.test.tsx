@@ -110,6 +110,7 @@ vi.mock("@/services/api", () => ({
   placeOrder: vi.fn().mockResolvedValue({}),
   getMaxPain: vi.fn().mockResolvedValue({}),
   basketOrder: vi.fn().mockResolvedValue({}),
+  getOrderbook: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/lib/market", () => ({
@@ -117,6 +118,11 @@ vi.mock("@/lib/market", () => ({
 }));
 
 // Grid config
+vi.mock("@/lib/orderSubmitGuard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/orderSubmitGuard")>();
+  return { ...actual, submitOrderOnce: vi.fn(actual.submitOrderOnce) };
+});
+
 vi.mock("../gridConfig", () => ({
   getColumns: () => [{ id: "c_act", title: "CALL", width: 52 }],
   buildGetCellContent: () => () => ({ kind: "text", data: "", displayData: "" }),
@@ -153,6 +159,8 @@ import { selectedSymbolAtom } from "@/atoms/marketAtoms";
 import { broadcastInstrument, DEFAULT_CHANNEL_ID } from "@/services/fdc3/channels";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
 import { useModeStore } from "@/stores/modeStore";
+import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
+import { submitOrderOnce } from "@/lib/orderSubmitGuard";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -187,6 +195,7 @@ describe("OptionChainWidget", () => {
     vi.mocked(getSymbol).mockReset().mockResolvedValue({} as never);
     vi.mocked(getMaxPain).mockReset().mockResolvedValue({} as never);
     vi.mocked(placeOrder).mockReset().mockResolvedValue({} as never);
+    clearPendingOrderOutcomes();
   });
 
   it("renders without crashing", () => {
@@ -732,9 +741,48 @@ describe("OptionChainWidget", () => {
         exchange: "NFO",
         action: "BUY",
         quantity: 50,
+        orderType: "LIMIT",
+        price: 100,
       }),
       authorityAtClick,
     ));
+    expect(vi.mocked(placeOrder).mock.calls.every(([params]) => params.orderType !== "MARKET")).toBe(true);
+  });
+
+  it("opens a limit ticket instead of sending a leg with no live premium", async () => {
+    optionChainHookMocks.overrides = {
+      selectedExpiry: "2026-04-10",
+      chain: { chain: [{ strike: 25000, ce: { ltp: null }, pe: null }] },
+      strikes: [{ strike: 25000, call: { ltp: null }, put: null }],
+      atmStrike: 25000,
+    };
+    vi.mocked(getSymbol).mockResolvedValue({ lotsize: 50 } as never);
+    vi.mocked(getOptionSymbol).mockRejectedValue(new Error("resolver unavailable"));
+    useModeStore.setState({ mode: "live" });
+    const opened: unknown[] = [];
+    const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+    window.addEventListener("flinttrade:addWidget", listener);
+    try {
+      render(<OptionChainWidget />, { wrapper: Wrapper });
+      await vi.waitFor(() => expect(queryClient.getQueryData([
+        "symbol",
+        "live:native:upstox:U1",
+        "NIFTY",
+        "NFO",
+      ])).toEqual({ lotsize: 50 }));
+      act(() => gridMocks.onCellClicked?.([0, 0]));
+      fireEvent.click(screen.getByRole("button", { name: "Buy All" }));
+      await vi.waitFor(() => expect(opened).toHaveLength(1));
+      expect(opened[0]).toEqual({
+        widgetId: "orderpad",
+        props: {
+          symbol: "NIFTY10APR2625000CE", exchange: "NFO", action: "BUY", orderType: "LIMIT", qty: 50, product: "MIS",
+        },
+      });
+      expect(placeOrder).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("flinttrade:addWidget", listener);
+    }
   });
 
   it("sends the admission note with a chain place", async () => {
@@ -755,7 +803,10 @@ describe("OptionChainWidget", () => {
       "NIFTY",
       "NFO",
     ])).toEqual({ lotsize: 50 }));
-    fireEvent.change(screen.getByLabelText("Add a reason (optional)"), {
+    // The note is collapsed behind a link until asked for, as on the Order Pad.
+    expect(screen.queryByRole("textbox", { name: "Add a reason (optional)" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add a reason (optional)" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Add a reason (optional)" }), {
       target: { value: "Buy the call" },
     });
     act(() => gridMocks.onCellClicked?.([0, 0]));
@@ -850,6 +901,85 @@ describe("OptionChainWidget", () => {
     await user.click(btn);
     expect(screen.queryByRole("region", { name: "Strategy leg builder" })).toBeNull();
     expect(btn).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // ── Lost submits: one request per intent, locked until a read settles it ──
+
+  const LOST_SUBMITS: [string, () => Error][] = [
+    ["a dropped connection", () => new TypeError("Failed to fetch")],
+    ["a hang that ends in a gateway timeout", () => Object.assign(new Error("Gateway Timeout"), { status: 504, body: null })],
+    ["an HTTP 500 after the broker accepted it", () => Object.assign(new Error("Internal Server Error"), { status: 500, body: null })],
+  ];
+
+  async function renderChainWithBasket() {
+    optionChainHookMocks.overrides = {
+      selectedExpiry: "2026-04-10",
+      chain: { chain: [{ strike: 25000, ce: { ltp: 100 }, pe: null }] },
+      strikes: [{ strike: 25000, call: { ltp: 100 }, put: null }],
+      atmStrike: 25000,
+    };
+    vi.mocked(getSymbol).mockResolvedValue({ lotsize: 50 } as never);
+    vi.mocked(getOptionSymbol).mockResolvedValue({ symbol: "NIFTY10APR2625000CE", exchange: "NFO" });
+    useModeStore.setState({ mode: "live" });
+    render(<OptionChainWidget />, { wrapper: Wrapper });
+    await vi.waitFor(() => expect(queryClient.getQueryData([
+      "symbol",
+      "live:native:upstox:U1",
+      "NIFTY",
+      "NFO",
+    ])).toEqual({ lotsize: 50 }));
+    act(() => gridMocks.onCellClicked?.([0, 0]));
+  }
+
+  it.each(LOST_SUBMITS)("locks Buy/Sell beside the unknown line after a submit lost to %s", async (_label, lost) => {
+    vi.mocked(placeOrder).mockRejectedValue(lost());
+    await renderChainWithBasket();
+
+    fireEvent.click(screen.getByRole("button", { name: "Buy All" }));
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Open Orders" })).toBeInTheDocument());
+    expect(screen.getAllByText("Order status unknown. Check Orders before trying again.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Buy All" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sell All" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Buy All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sell All" }));
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one place request for a double-click on Buy All", async () => {
+    const pending = deferred<never>();
+    vi.mocked(placeOrder).mockReturnValue(pending.promise);
+    await renderChainWithBasket();
+
+    const buy = screen.getByRole("button", { name: "Buy All" });
+    fireEvent.click(buy);
+    fireEvent.click(buy);
+    fireEvent.doubleClick(buy);
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
+    await act(async () => pending.resolve({} as never));
+    expect(placeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries the lot quantity on the place request and the submit intent", async () => {
+    await renderChainWithBasket();
+
+    fireEvent.click(screen.getByRole("button", { name: "Buy All" }));
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(placeOrder).mock.calls[0][0]).toMatchObject({ action: "BUY", quantity: 50 });
+    expect(vi.mocked(submitOrderOnce).mock.calls[0][1]).toMatchObject({ action: "BUY", exchange: "NFO", quantity: 50 });
+  });
+
+  it("does not lock after a definite refusal", async () => {
+    vi.mocked(placeOrder).mockRejectedValue(
+      Object.assign(new Error("Quantity exceeds the freeze limit"), { status: 400, body: { message: "Quantity exceeds the freeze limit" } }),
+    );
+    await renderChainWithBasket();
+
+    fireEvent.click(screen.getByRole("button", { name: "Buy All" }));
+    await screen.findByText("Quantity exceeds the freeze limit");
+    expect(screen.getByRole("button", { name: "Buy All" })).not.toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
   });
 });
 
@@ -1048,5 +1178,37 @@ describe("OptionChainWidget — FDC3 channel following", () => {
     // A NEW broadcast still retargets the chain.
     act(() => broadcastInstrument(store, DEFAULT_CHANNEL_ID, { symbol: "SENSEX", exchange: "BSE_INDEX" }));
     expect(screen.getByText(/strikes loaded for SENSEX/)).toBeInTheDocument();
+  });
+});
+
+describe("OptionChainWidget broker-required notice", () => {
+  beforeEach(() => {
+    queryClient.clear();
+    vi.clearAllMocks();
+    optionChainHookMocks.overrides = {};
+    useModeStore.setState({ mode: "live" });
+  });
+
+  it("shows a neutral connect-a-broker notice instead of a red error", () => {
+    const refusal = "Chain error: A connected native broker account is required for optionchain.";
+    optionChainHookMocks.overrides = { error: refusal };
+
+    render(<OptionChainWidget />, { wrapper: Wrapper });
+
+    expect(screen.getByTestId("broker-required-notice")).toHaveTextContent(
+      "Connect a broker to load the option chain.",
+    );
+    expect(screen.getByRole("button", { name: "Open Brokers" })).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+  });
+
+  it("keeps the red error banner for every other failure", () => {
+    optionChainHookMocks.overrides = { error: "Chain error: upstream timed out" };
+
+    render(<OptionChainWidget />, { wrapper: Wrapper });
+
+    const banner = screen.getByText("Chain error: upstream timed out").closest("div");
+    expect(banner).toHaveClass("text-loss");
+    expect(screen.queryByTestId("broker-required-notice")).not.toBeInTheDocument();
   });
 });

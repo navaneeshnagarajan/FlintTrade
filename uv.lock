@@ -859,11 +859,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.3.0"
+version = "4.3.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e6/86/a5b9ec254b90efb180e390e31a4fa50a93b714d6e4174fa9a4ee25607159/filelock-4.3.1.tar.gz", hash = "sha256:4c5ee627c401f1863ac6a0de9a14a28d3bb5f8c730b45e2fd6e5dbc79cf34b9e", size = 742330, upload-time = "2026-11-23T18:01:13.656Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
+    { url = "https://files.pythonhosted.org/packages/53/7b/678c8fbd372ff96375ac0bbdd20b78f20ef8ba6ca5966c49548fa5886557/filelock-4.3.1-py3-none-any.whl", hash = "sha256:79e43df8e9fe509cd83a3899a7c186c8077cbbe4d200a1ed3705c2f3bb6bc487", size = 244559, upload-time = "2026-11-23T18:01:12.261Z" },
 ]
 
 [[package]]
@@ -1061,7 +1061,7 @@ requires-dist = [
     { name = "cryptography", specifier = "==50.0.2" },
     { name = "duckdb", specifier = "==1.5.6" },
     { name = "duckdb", marker = "extra == 'migration'", specifier = "==1.5.6" },
-    { name = "filelock", specifier = "==4.3.0" },
+    { name = "filelock", specifier = "==4.3.1" },
     { name = "flask", specifier = "==3.1.3" },
     { name = "flask-cors", specifier = "==6.0.5" },
     { name = "flask-limiter", specifier = "==4.1.1" },
@@ -1193,11 +1193,11 @@ requires-dist = [
     { name = "flinttrade-engine", editable = "packages/services/engine" },
     { name = "growwapi", specifier = "==1.5.0" },
     { name = "httpx", specifier = "==0.28.1" },
-    { name = "kotakneoapi", git = "https://github.com/Kotak-Neo/kotak-neo-python.git?rev=0ba71b7f7c295652d4c3ea2b5ce5a88849db18a3" },
+    { name = "kotakneoapi", git = "https://github.com/Kotak-Neo/kotak-neo-python.git?rev=62cf511106a0810b9ee9afb011230a34f3a12fcc" },
     { name = "packaging", specifier = "==26.3" },
     { name = "pydantic", specifier = "==2.14.1" },
     { name = "setuptools", specifier = "==84.1.0" },
-    { name = "upstox-python-sdk", git = "https://github.com/upstox/upstox-python.git?rev=d88a12ef5738a4c8d71f3b88eb7b79a359277c9d" },
+    { name = "upstox-python-sdk", git = "https://github.com/upstox/upstox-python.git?rev=e3989085d2bf377831bde08dd683fe03c6d3414c" },
     { name = "websockets", specifier = "==17.4" },
     { name = "wheel", specifier = "==0.48.0" },
 ]
@@ -1758,8 +1758,8 @@ wheels = [
 
 [[package]]
 name = "kotakneoapi"
-version = "3.0.9"
-source = { git = "https://github.com/Kotak-Neo/kotak-neo-python.git?rev=0ba71b7f7c295652d4c3ea2b5ce5a88849db18a3#0ba71b7f7c295652d4c3ea2b5ce5a88849db18a3" }
+version = "3.0.13"
+source = { git = "https://github.com/Kotak-Neo/kotak-neo-python.git?rev=62cf511106a0810b9ee9afb011230a34f3a12fcc#62cf511106a0810b9ee9afb011230a34f3a12fcc" }
 dependencies = [
     { name = "httpx", extra = ["http2"] },
     { name = "numpy" },
@@ -3573,8 +3573,8 @@ wheels = [
 
 [[package]]
 name = "upstox-python-sdk"
-version = "2.30.0"
-source = { git = "https://github.com/upstox/upstox-python.git?rev=d88a12ef5738a4c8d71f3b88eb7b79a359277c9d#d88a12ef5738a4c8d71f3b88eb7b79a359277c9d" }
+version = "2.31.0"
+source = { git = "https://github.com/upstox/upstox-python.git?rev=e3989085d2bf377831bde08dd683fe03c6d3414c#e3989085d2bf377831bde08dd683fe03c6d3414c" }
 dependencies = [
     { name = "certifi" },
     { name = "protobuf" },

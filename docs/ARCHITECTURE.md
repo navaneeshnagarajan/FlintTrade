@@ -1,7 +1,6 @@
 # FlintTrade Architecture
 
-Broker connections use six native adapters: Dhan, Upstox, Kotak Neo,
-INDmoney, Groww, and Delta Exchange. A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
 
 > Reflects `v0.0.1`. 18 package surfaces (13 Python + 3 apps: React
@@ -326,9 +325,9 @@ Example-data placement is refused by the backend
 `Orders are not available for Example. Switch to Practice or Live to trade.`)
 and does not enter `Laya.admit`.
 Order Pad Example Buy is a local client fill (`Example order placed`, id starting `SAMPLE-`; no HTTP
-order route, no Laya admit, no SafetySystem). Operator and automate
+order route, no `Laya.admit`, no SafetySystem). Operator and automate
 **place** run the mode guard, then `Laya.admit`. Live place is checked
-by Laya admission and then SafetySystem L1–L5, `gate_order`, and
+by decision-model admission and then SafetySystem L1–L5, `gate_order`, and
 `BrokerRouter` on that place. `"variety": "gtt"` is HTTP 422
 `gtt_unsupported` before that admission, on place, routed place,
 exit-all, and a bracket. A refusal or a quantity clamp stops before SafetySystem.
@@ -371,14 +370,14 @@ the earliest of:
    position over 60 % of free margin.
 5. **L3 Portfolio risk** — net delta and net vega caps across the book.
 
-Laya admits operator and automate place before SafetySystem (Live) or the
+The decision model admits operator and automate place before SafetySystem (Live) or the
 sandbox (Practice). It does not place an order and does not mint
 `gate_order`, and it does not replace L1–L5. A refusal or a quantity
 clamp stops before those next steps. Admit checks Down, then the hard
 rules, then typed free-text questions on the opt-in decision process.
 The model can deny or clamp only. Only Down mutes Live place. Degraded leaves Live open and enforces a tighter
 quantity ceiling. Chat is not an admission source. Modify, cancel,
-smart, multi, forever modify and cancel, and the other non-place write verbs still reach SafetySystem without this place admission. `POST /api/v1/orders/forever` does not place. A valid body is HTTP 501 `Orders are placed through /api/v1/orders/place.` and the route does not call a broker. A GTT body is HTTP 422 `gtt_unsupported` before Laya, SafetySystem, and any broker call. No submit route reaches a broker forever or super-order endpoint. The Kotak Neo adapter refuses a `gtt` place. Laya starts Down; the three statuses are Ready, Degraded, and Down. `GET /health` records them from the managed Laya process when one is registered. The desk ping publishes the stored Live-facing status and does not invent Ready. A base checkpoint is not qualified for Live, so Live stays Down until a qualification record matches the pinned revision and policy. See [ORDER_SAFETY.md](ORDER_SAFETY.md).
+smart, multi, forever modify and cancel, and the other non-place write verbs still reach SafetySystem without this place admission. `POST /api/v1/orders/forever` does not place. A valid body is HTTP 501 `Orders are placed through /api/v1/orders/place.` and the route does not call a broker. A GTT body is HTTP 422 `gtt_unsupported` before the decision model, SafetySystem, and any broker call. No submit route reaches a broker forever or super-order endpoint. The Kotak Neo adapter refuses a `gtt` place. The decision model starts Down; the three statuses are Ready, Degraded, and Down. `GET /health` records them from the managed decision-model process when one is registered. The desk ping publishes the stored Live-facing status and does not invent Ready. A base checkpoint is not qualified for Live, so Live stays Down until a qualification record matches the pinned revision and policy. See [ORDER_SAFETY.md](ORDER_SAFETY.md).
 
 ### Broker reads versus gated writes
 
@@ -492,8 +491,8 @@ and orders unchanged.
 ## 6. WSGI prefix strip
 
 The terminal calls FlintTrade through the `/ft-api` prefix. The Vite
-dev proxy and the production reverse proxy forward that to the FlintTrade
-backend on port 5100. The WSGI middleware in
+dev proxy and the production reverse proxy forward that to Core on its default
+port 5100 (`FLINTTRADE_BACKEND_PORT` overrides it). The WSGI middleware in
 `packages/core/core/src/flinttrade_core/app.py` strips `/ft-api` before
 URL dispatch.
 
@@ -587,8 +586,8 @@ paths are distinct from specialised env overrides: `DATA_DIR` only affects
   (`POST /v1/auth/totp/enable`). `POST /v1/auth/live` refuses with
   `totp_required` until enrolment is confirmed. Quick Unlock of a session
   that is already Live keeps that check and keeps Live.
-- **Expires at 8 AM IST the next day.** No refresh tokens — sign in
-  again.
+- **Expires at the next 08:00 IST.** A sign-in in the hour before 08:00 IST
+  lasts until 08:00 IST the following day. No refresh tokens. Sign in again.
 - Carries `sub` (user), `exp` (expiry), `mode` (`explore` for example data, `practice`, or
   `live`), `jti` (unique ID), plus `oid` and `epoch`. The Mode chip is taken from that claim. Operators see Example, Practice, Live, or Unavailable. A missing or unusable claim shows Unavailable, never Example. Connected (read) is a broker status, not a session Mode.
 - PIN unlock (`POST /v1/auth/pin`) revokes the presented `jti` and

@@ -8,18 +8,17 @@ between buckets.
 
 `v0.0.1` is pre-release software and is not production ready. The native adapter code for six
 adapters (Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange) is present and
-mock-tested. Dhan, Upstox, and Kotak Neo are the current connectable native set
+mock-tested. The terminal broker list offers Dhan and Kotak Neo
 (Kotak Neo for Connected (read) / API smoke only. Live placement stays
-disabled. Neo has no sandbox). INDmoney is read-verified with a locally
-verified fail-closed planner, but remains disabled until restart-time
-regular/smart-parent cancellation can be resolved authoritatively and a
-broker-atomic reduce-only close primitive plus funded/live-market order-safety
-proof exist. Groww stays `connectable=false` and retains its remaining live
-blockers. Groww's official `growwapi` SDK is pinned for attestation/reference
+disabled. Neo has no sandbox). Upstox adapter code exists but is not offered in the UI.
+A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.`
+INDmoney is read-verified with a locally
+verified planner, and is not offered in the broker list.
+Groww stays `connectable=false`. Groww's official `growwapi` SDK is pinned for attestation/reference
 parity while the adapter keeps using FlintTrade's tested REST transport; the
 latest key-secret probe proves login/account reads but still lacks broker-side
 market-data/API permission, static IP, and order-safety evidence. Broker sessions are not available in the terminal. Writes return 503 and reads return 409.
-Read smoke on a static-IP host uses the in-process read path, not a Setup → Brokers HTTP session.
+Read smoke uses the in-process read path, not a Setup → Brokers HTTP session. Every Indian broker in the catalogue requires API orders from a registered static IP.
 INDmoney is a REST-native adapter with no SDK pin; its dashboard token resets
 at the daily 06:00 IST cycle. Delta Exchange is also REST-native with no SDK pin.
 It stays disabled until Live order safety and unattended deadman flattening are
@@ -29,14 +28,14 @@ PyPI and npm currently have no matching package, so the adapter stays REST-nativ
 until a real SDK distribution can be pinned.
 Broker SDK source mirrors can be checked with `uv run python scripts/sync_broker_sdk_refs.py --fail-on-drift`;
 tracked runtime installation still comes only from `uv.lock` and `brokers.lock`.
-Kotak Neo uses exact Git provenance: `v3.0.9` peeled to
-`0ba71b7f7c295652d4c3ea2b5ce5a88849db18a3` is the pinned runtime and the
+Kotak Neo uses exact Git provenance: `v3.0.13` peeled to
+`62cf511106a0810b9ee9afb011230a34f3a12fcc` is the pinned runtime and the
 release baseline. Freshness compares that release, not default-branch HEAD.
-The runtime exposes `kotakneoapi` 3.0.9; `release_version` 3.0.9 remains the stable
+The runtime exposes `kotakneoapi` 3.0.13; `release_version` 3.0.13 remains the stable
 compatibility baseline. Both retain the `neo_api_client` import
 namespace; the old `neo-api-client` distribution is forbidden. Closed-market/
 no-funds verification does not prove funded live order execution.
-The 3.0.9 runtime update is verified offline only; the retained activation date
+The 3.0.13 runtime update is verified offline only; the retained activation date
 and earlier real-account read evidence remain historical, not new SDK proof.
 
 ## Legend
@@ -65,7 +64,7 @@ and earlier real-account read evidence remain historical, not new SDK proof.
 | — Dhan: rolling-options history + documented L20 depth feed | 🟡 | Rolling-options history is encoded in routing capabilities; Dhan's L20 depth remains feed-only until FlintTrade wires a runtime depth snapshot bridge (`market_depth_runtime_ready=false`). |
 | — Upstox: historical-data edge | ✅ | `historical_max_lookback/candles` capabilities |
 | — Kotak Neo: low-cost execution metadata | ✅ | `brokerage_free` + `low_cost_execution` use-case |
-| Native adapters (Dhan/Upstox/Kotak Neo/INDmoney/Groww/Delta Exchange): identity, capabilities, order + **data** surfaces | 🟡 | Adapter and mapping code is present and mock-tested. Dhan and Upstox are connectable after live verification and emergency-planner coverage. INDmoney's fail-closed planner is locally verified but it remains coming soon pending an authoritative restart-time regular/smart-parent discriminator, a broker-atomic reduce-only close primitive, and a funded/live-market order-safety proof. Kotak Neo is connectable for Connected (read) / API smoke on the exact v3 Git runtime; its async SFeed and order-feed lifecycle is wired and locally synthetic-tested, while the historical live evidence remains REST reads only. Live-account/market-hours feed, funded-order safety, Live catalogue promotion, and cross-platform proof remain outstanding; Live place stays fail-closed. Neo has no sandbox (never offer Neo Practice). Groww retains its documented live blockers. Delta Exchange stays disabled until Live order safety and unattended deadman flattening are proven. Its configured authentication method uses an API key and secret for one venue (India or Global, production or testnet). |
+| Native adapters (Dhan/Upstox/Kotak Neo/INDmoney/Groww/Delta Exchange): identity, capabilities, order + **data** surfaces | 🟡 | Adapter and mapping code is present and mock-tested. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI; a saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Kotak Neo is offered for Connected (read) / API smoke on the exact v3 Git runtime; its async SFeed and order-feed lifecycle is wired and locally synthetic-tested, while the historical live evidence remains REST reads only. Live place stays blocked. Neo has no sandbox (never offer Neo Practice). Other catalogue adapters are not offered in the UI. Delta Exchange configured authentication uses an API key and secret for one venue (India or Global, production or testnet). |
 | Multiple brokers per account, per-broker rate limits | ✅ | `BrokerRateLimiter` + live-apply UI (Account Manager) |
 
 ## AI Agent
@@ -137,8 +136,8 @@ and earlier real-account read evidence remain historical, not new SDK proof.
 | Historical option-chain (`getHistoricalChain`/`getHistoricalExpiries`) | ✅ | "Historical Chain" widget — archived expiries → grouped CE/PE chain; honest empty state |
 | Position sizing (Fixed % / Kelly / ATR) | ✅ | `PositionSizingWidget` computes all three methods correctly client-side (no backend round-trip — pure calculator, keeps latency low). The `calculatePositionSize` API client is for external callers, not a gap |
 | Stock / fundamentals screener | ✅ | `StocksTab` (Invest route) → `useStockScan` → `/v1/stocks/scan`; curated large-cap fundamentals (disclosed as a fixed point-in-time snapshot). The separate `/screener/fundamental/*` clients are a dead duplicate (no consumers) |
-| Credential rotation (`rotation/status|schedule|rotate-now`) | ✅ | **Mounted (Phase 1 G5)** behind the G9 operator-session write guard. `CredentialsRotator` runs over `flinttrade_core.native_rotation.NativeSessionRefresher` — a real per-selector `refresh_token` hook (Dhan renew-in-place via `RenewToken`, vault-credential replay for the rest, raises on failure so `rotate-now` reports honestly). Active registered native adapters get the daily 08:05 IST refresh job (armed on the serve path); coming-soon selectors (Groww, INDmoney, and Delta Exchange) and any selector without a published connected session do not schedule false refresh work. |
-| Native-SDK **order execution** (R13/R14) | 🟡 | Dhan and Upstox SDK-backed native paths plus INDmoney, Kotak Neo, Groww, and Delta Exchange native writes are mapped and gated. Kotak Neo is catalogue-connectable for Connected (read) / API smoke only (runtime `kotakneoapi` 3.0.9; release baseline 3.0.9 at `0ba71b7f7c295652d4c3ea2b5ce5a88849db18a3`). Earlier read-smoke evidence remains historical, not validation of this selected SDK revision; funded Live place stays fail-closed. INDmoney, Groww, and Delta Exchange remain not connectable. INDmoney's fail-closed emergency planner is locally verified, but restart-time regular/smart-parent discrimination, a broker-atomic reduce-only close primitive, and funded/live-market order-safety proof remain. Groww now has approved-key login/account-read proof but still needs market-data/API permission, static-IP, and order-safety proof before promotion. Delta Exchange remains disabled until Live order safety and unattended deadman flattening are proven, and its configured authentication method uses an API key and secret for one venue (India or Global, production or testnet). Funded live order placement remains unproven until market/funds conditions allow a live broker write probe. |
+| Credential rotation (`rotation/status|schedule|rotate-now`) | ✅ | **Mounted (Phase 1 G5)** behind the G9 operator-session write guard. `CredentialsRotator` runs over `flinttrade_core.native_rotation.NativeSessionRefresher` — a real per-selector `refresh_token` hook (Dhan renew-in-place via `RenewToken`, vault-credential replay for the rest, raises on failure so `rotate-now` reports honestly). Active registered native adapters get the daily 08:05 IST refresh job (armed on the serve path); selectors that are not offered in the UI (Groww, INDmoney, and Delta Exchange) and any selector without a published connected session do not schedule false refresh work. |
+| Native-SDK **order execution** (R13/R14) | 🟡 | Dhan and Upstox SDK-backed native paths plus INDmoney, Kotak Neo, Groww, and Delta Exchange native writes are mapped and gated. Kotak Neo can be connected for Connected (read) / API smoke only (runtime `kotakneoapi` 3.0.13; release baseline 3.0.13 at `62cf511106a0810b9ee9afb011230a34f3a12fcc`). Earlier read-smoke evidence remains historical, not validation of this selected SDK revision; funded Live place stays blocked. INDmoney, Groww, and Delta Exchange remain not connectable. INDmoney's emergency planner, which refuses when unsure, is locally verified, but restart-time regular/smart-parent discrimination, a broker-atomic reduce-only close primitive, and funded/live-market order-safety proof remain. Groww now has approved-key login/account-read proof but still needs market-data/API permission, static-IP, and order-safety proof before promotion. Delta Exchange remains disabled until Live order safety and unattended deadman flattening are proven, and its configured authentication method uses an API key and secret for one venue (India or Global, production or testnet). Funded live order placement remains unproven until market/funds conditions allow a live broker write probe. |
 | Overscoped / dead frontend clients | — | Admin user-CRUD (single-principal app → out of scope), QuestDB browser-REST, OTP pair — removal candidates |
 
 ---
