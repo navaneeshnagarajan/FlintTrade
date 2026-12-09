@@ -1,118 +1,99 @@
-# Contributing to FlintTrade
+# Contributing
 
-FlintTrade is an AGPL-3.0, open-source self-hosted trading software project with a native broker-gateway contract and a local sandbox. The repository is built in the open so developers can inspect, test, and improve the code together.
+How to set up, test and submit a change to FlintTrade. For contributors to the code, docs and tests.
 
-Whether you're fixing a typo, shipping a new broker adapter, translating the UI into Hindi, or rewriting an entire widget — you're welcome here. This guide tells you everything you need to start.
+## Contents
+
+- [Before you start](#before-you-start)
+- [Development setup](#development-setup)
+- [Tests](#tests)
+- [Build](#build)
+- [Continuous integration](#continuous-integration)
+- [Commits and pull requests](#commits-and-pull-requests)
+- [Code style](#code-style)
+- [Where to help](#where-to-help)
+- [Issues](#issues)
+- [Licence](#licence)
 
 ## Before you start
 
-Please read these first. They're short:
-
-- [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — how we behave with one another.
-- [`SECURITY.md`](SECURITY.md) — how to report a vulnerability privately.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — the 10-minute tour of how FlintTrade fits together.
-
-If you're filing a security issue, please do **not** open a public GitHub issue. Use the channels in `SECURITY.md`.
+- [Code of conduct](CODE_OF_CONDUCT.md): Contributor Covenant.
+- [Security policy](SECURITY.md): report vulnerabilities privately, never in a public issue.
+- [Architecture](docs/ARCHITECTURE.md): how the packages fit together.
 
 ## Development setup
 
-FlintTrade is developed on **any operating system** — Linux, macOS, and Windows
-are all first-class. There is no single "blessed" machine and no
-develop-here/test-there pipeline: CI and the contributor pool validate every
-platform. Pick whatever you already run.
+Linux, macOS and Windows are all supported for development. CI covers every platform.
 
-### Prerequisites (any OS)
+### Prerequisites
 
-| Tool | Version | How we manage it |
+| Tool | Version | Managed with |
 |---|---|---|
-| **Python** | `>=3.14` | [`uv`](https://docs.astral.sh/uv/) — one fast installer for the interpreter and all Python deps. |
-| **Node.js** | `>=22.23.4` (we develop against 24) | [`pnpm`](https://pnpm.io/) — the repo pins the package manager. |
-| **Rust** | stable (latest) | [`rustup`](https://rustup.rs/) — only needed to build the `core/ticks` PyO3 tick engine. |
+| Python | `>=3.14` | [uv](https://docs.astral.sh/uv/): the interpreter and all Python dependencies |
+| Node.js | `>=22.23.4` (development target 24) | [pnpm](https://pnpm.io/): the repo pins the package manager |
+| Rust | stable | [rustup](https://rustup.rs/): only for the `core/ticks` PyO3 tick engine |
 
-Those floors are not maintained here. `[requirements]` in
-[`flint.toml`](flint.toml) is the single source of truth for every version floor
-and target, and `tests/test_minimum_requirements_single_source.py` fails — naming
-the file and the disagreeing value — when a tracked surface drifts from it.
+The `[requirements]` table in [`flint.toml`](flint.toml) declares every version floor and target. `tests/test_minimum_requirements_single_source.py` fails, naming the file and value, when a tracked surface disagrees.
 
-`uv` and `pnpm` install cleanly on Linux, macOS, and Windows; follow each tool's
-own cross-platform instructions.
-
-The repo pins **pnpm 10.34.5** in the `packageManager` field of the root
-`package.json`, integrity-hashed, and `packageManagerStrictVersion` in
-`pnpm-workspace.yaml` turns a mismatch into an error rather than a warning. Any
-of these gets you that version:
+The root `package.json` pins **pnpm 10.34.5** in `packageManager`, integrity-hashed. `packageManagerStrictVersion` in `pnpm-workspace.yaml` turns a mismatch into an error.
 
 ```bash
-npm install -g pnpm@10.34.5   # explicit install, works on every Node version
-pnpm --version                # must print 10.34.5
+npm install -g pnpm@10.34.5
+pnpm --version
 ```
 
 ```bash
-corepack enable               # optional: only if your Node still bundles Corepack
+corepack enable
 ```
 
-Corepack is an accelerator, not a prerequisite. Node unbundled it in 25.0.0, so
-on a current Node there is no `corepack` binary to enable and the command simply
-fails — install pnpm directly instead. `scripts/ft.py` already resolves whichever
-you have, trying Corepack, then a pinned `pnpm` on `PATH`, then
-`npx --yes pnpm@10.34.5`.
+Corepack is optional. Node removed it from the bundle in 25.0.0, so on a current Node install pnpm directly. `scripts/ft.py` tries Corepack, then a pinned `pnpm` on `PATH`, then `npx --yes pnpm@10.34.5`.
 
-> All pnpm settings live in `pnpm-workspace.yaml`. From pnpm 10 onwards `.npmrc`
-> is read for registry and auth keys only, so a resolution setting parked there
-> silently does nothing — that is why the repo carries no `.npmrc` at the root or
-> in `packages/apps/terminal`.
+> [!NOTE]
+> All pnpm settings live in `pnpm-workspace.yaml`. From pnpm 10, `.npmrc` is read for registry and auth keys only, so the repo has no `.npmrc` at the root or in `packages/apps/terminal`.
 
 ### Install
 
 ```bash
 git clone https://github.com/navaneeshnagarajan/FlintTrade.git
 cd FlintTrade
-uv sync                          # Python interpreter + all Python package deps
-pnpm install                     # JS/TS workspace deps (terminal, site, …)
+uv sync
+pnpm install
 ```
 
-Do not copy `.env.example` as a normal native-app setup step. Use the app's
-Setup and Settings UI for native brokers, LLM, notification, and storage
-configuration. Copy `.env.example` to `.env` only for advanced Docker/systemd
-server deployments or contributor experiments that deliberately exercise env
-fallbacks.
+Configure brokers, the LLM, notifications and storage in the app's Setup and Settings screens. Copy `.env.example` to `.env` only for Docker or systemd server deployments, or to exercise env fallbacks on purpose.
 
-To build the Rust `ticks` tick engine (optional unless you touch it):
+The Rust tick engine is needed only for changes to it:
 
 ```bash
 cd packages/core/ticks
 cargo build --release
 ```
 
-User preferences live in `workspace.json` under your FlintTrade home, generated
-from defaults on first run. A sanitised, fully-commented reference lives at
-[`workspace.example.json`](workspace.example.json) — secrets there are shown as
-`_ref` placeholders, never real values (mirror that discipline in your own).
+User preferences live in `workspace.json` under the FlintTrade home, generated from defaults on first run. [`workspace.example.json`](workspace.example.json) is a commented reference; secrets appear as `_ref` placeholders, never real values.
 
-Detailed, platform-specific walkthroughs live under [`docs/setup/`](docs/setup/):
+Platform walkthroughs: [Windows](docs/setup/windows.md), [macOS](docs/setup/macos.md), [Linux](docs/setup/linux.md), [Quickstart](docs/setup/QUICKSTART.md) and [Install options](docs/setup/install-options.md).
 
-- [`docs/setup/windows.md`](docs/setup/windows.md)
-- [`docs/setup/macos.md`](docs/setup/macos.md)
-- [`docs/setup/linux.md`](docs/setup/linux.md)
-- [`docs/setup/QUICKSTART.md`](docs/setup/QUICKSTART.md) — the short version
+## Tests
 
-## How to run tests
-
-FlintTrade has a large Python and TypeScript test suite.
-`python scripts/ft.py <target>` is the cross-platform runner — it needs no make
-and no bash, and behaves identically on Windows, macOS and Linux.
-`make <target>` is the POSIX alias for the same targets.
+`python scripts/ft.py <target>` is the cross-platform runner. It needs no make or bash. `make <target>` is the POSIX alias.
 
 ```bash
-python scripts/ft.py check       # affected checks while editing
-python scripts/ft.py check --full   # exhaustive local gate before pushing
-python scripts/ft.py test        # all pytest tests
-python scripts/ft.py test-fast   # stop on first failure
-python -m pytest packages/core/core/tests/ -v --import-mode=importlib   # single package
-pnpm --filter @flinttrade/terminal test    # all Vitest tests
+python scripts/ft.py check
+python scripts/ft.py check --full
+python scripts/ft.py test
+python scripts/ft.py test-fast
+python -m pytest packages/core/core/tests/ -v --import-mode=importlib
+pnpm --filter @flinttrade/terminal test
 ```
 
-To run a single file or a single test by name:
+| Command | Runs |
+|---|---|
+| `check` | Affected checks while editing |
+| `check --full` | Full local gate before pushing |
+| `test` | All pytest tests |
+| `test-fast` | pytest, stopping on the first failure |
+
+One file or one test:
 
 ```bash
 python -m pytest packages/core/core/tests/test_foo.py -v --import-mode=importlib
@@ -122,232 +103,146 @@ npx vitest run src/widgets/orderpad/OrderPad.test.tsx
 npx vitest run -t "places a market order"
 ```
 
-`--import-mode=importlib` is required when you invoke `pytest` directly (the
-flat-package layout needs it). The `scripts/ft.py` and `make` targets set it for
-you, so prefer `python scripts/ft.py test` unless you're iterating on a single
-file.
+Direct `pytest` calls need `--import-mode=importlib` for the flat package layout. The `ft.py` and `make` targets set it.
 
-Both test commands accept paths and pytest flags, with at most four workers by
-default. Use `--workers 0` for serial debugging or `check --dry-run` to inspect
-the affected plan. See [`docs/CI.md`](docs/CI.md) for selection and required checks.
+Both test commands accept paths and pytest flags and use up to four workers. `--workers 0` runs serially; `check --dry-run` prints the affected plan. Selection and required checks: [CI](docs/CI.md).
 
-Lint and type-checks are part of CI too — run them locally before pushing:
+Lint and type checks:
 
 ```bash
-python scripts/ft.py lint                          # ruff (Python) + the terminal's react-hooks gate
-pnpm --filter @flinttrade/terminal typecheck       # tsc --noEmit, strict mode
+python scripts/ft.py lint
+pnpm --filter @flinttrade/terminal typecheck
 ```
 
-`ft.py lint` runs both languages: `ruff check packages/ tests/`, then the
-terminal's `lint` script (`eslint src --max-warnings=0`, enforcing
-`react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps`) — the same
-command CI runs in `node-core-tests`. Both halves always run, so one report
-cannot hide the other, and the first non-zero exit code is returned. A missing
-toolchain is reported and skipped rather than failed: ruff is optional for a
-terminal-only change exactly as Node is for a Python-only one. The hooks half is
-skipped with a hint if `packages/apps/terminal/node_modules` is absent, so run
-`pnpm install --frozen-lockfile` first if you want it.
+`ft.py lint` runs `ruff check packages/ tests/`, then the terminal's `eslint src --max-warnings=0` (`react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps`), the same command CI runs in `node-core-tests`. Both halves always run and the first non-zero exit code is returned. A missing toolchain is reported and skipped. The hooks half needs `packages/apps/terminal/node_modules`; run `pnpm install --frozen-lockfile` first.
 
-When a change is visible in the running terminal or site, verify that flow
-with Reticle. The procedure is [`RETICLE.md`](RETICLE.md).
+For changes visible in the running terminal or site, verify the flow with Reticle: [`RETICLE.md`](RETICLE.md).
 
-## How to build
+## Build
 
 ```bash
-# Terminal (React + Vite)
 pnpm --filter @flinttrade/terminal build
 ```
 
 ```bash
-# Rust ticks tick engine (PyO3 bindings)
 cd packages/core/ticks
 cargo build --release
 ```
 
-The terminal build runs `tsc --noEmit` followed by `vite build`. A clean build is required before any commit that touches `packages/apps/terminal/`.
+The terminal build runs `tsc --noEmit`, then `vite build`. Changes under `packages/apps/terminal/` need a clean build before commit.
 
 ## Continuous integration
 
-CI runs on GitHub Actions. The full policy and per-workflow breakdown is in
-[`docs/CI.md`](docs/CI.md) — read it before adding or editing any workflow. The
-guardrails keep runner usage bounded and predictable. Keep within them:
+CI runs on GitHub Actions. Read [CI](docs/CI.md) before adding or editing a workflow. Rules:
 
-- **Per-push CI is Linux-only.** The essential quality gate (tests, lint,
-  type-check) runs on Ubuntu for every push and non-draft PR. Contributors are
-  multi-OS, so we *do* keep cross-platform coverage — but it does not run on
-  push or pull-request.
-- **macOS and Windows runners run weekly (cron) or on demand only** —
-  `nightly-cross-platform.yml` plus `workflow_dispatch`, never on push / PR /
-  daily. macOS minutes bill at 10x and Windows at 2x, so frequent
-  multi-platform matrices are too expensive for routine CI.
-- **Every job sets `timeout-minutes`.** A job with no timeout can consume the
-  six-hour runner default if it hangs. Sensible values: lint ~10, tests ~30,
-  cross-platform ~45.
-- **Least-privilege permissions.** Workflows default to `contents: read`; a job
-  adds only what it needs (e.g. `pull-requests: write` solely where it comments).
-- **`concurrency` with `cancel-in-progress: true`** on push/PR workflows so a
-  follow-up push cancels the superseded run.
-- **`test.yml` does not skip on documentation edits.** `python-tests`,
-  `node-core-tests` and `secrets-check` always run (they include the guards
-  that police docs). The expensive lanes — widget shards, Rust ticks, Electron
-  desktop — gate on the `changed-surfaces` classifier. See [`docs/CI.md`](docs/CI.md).
+- **Per-push CI runs on Linux.** Tests, lint and type checks run on Ubuntu for every push and non-draft PR.
+- **macOS and Windows run weekly or on demand.** `nightly-cross-platform.yml` and `workflow_dispatch` only. macOS minutes bill at 10x and Windows at 2x.
+- **Every job sets `timeout-minutes`.** Typical values: lint 10, tests 30, cross-platform 45.
+- **Least-privilege permissions.** Workflows default to `contents: read`; a job adds only what it needs.
+- **`concurrency` with `cancel-in-progress: true`** on push and PR workflows.
+- **`test.yml` runs on docs edits.** `python-tests`, `node-core-tests` and `secrets-check` always run. Widget shards, Rust ticks and Electron desktop gate on the `changed-surfaces` classifier.
 
-If you find yourself adding a daily cron or putting macOS/Windows on `push`,
-stop — that is the regression these guardrails prevent.
+## Commits and pull requests
 
-## Branch and commit conventions
+Every change reaches `main` through a pull request. Branch protection on `main` requires these checks to pass:
 
-FlintTrade follows [Conventional Commits](https://www.conventionalcommits.org/). The shape is:
+`python-tests`, `node-core-tests`, `node-widget-tests-1`, `node-widget-tests-2a`, `node-widget-tests-2b`, `node-widget-tests-3`, `rust-ticks-tests`, `electron-desktop-tests`, `secrets-check`.
 
-```
-type(scope): short imperative summary
+### Pull request title
 
-Optional body — explain the WHY, not just the WHAT.
-Wrap at 72 characters. Reference issues with #123.
+Pull requests are squash-merged, so the title becomes the commit subject on `main` and feeds release notes. The PR Title check (`.github/workflows/pr-title.yml`) requires [Conventional Commits](https://www.conventionalcommits.org/):
+
+```text
+type(scope): summary
 ```
 
-Allowed types and examples:
-
-| Type | When to use it | Example |
+| Type | Use | Example |
 |---|---|---|
-| `feat` | New user-visible behaviour | `feat(terminal): add sector rotation widget` |
-| `fix` | Bug fix | `fix(engine): rate limiter not resetting after market close` |
-| `test` | Tests added or refactored, no behaviour change | `test(screener): cover option chain Greeks edge cases` |
-| `chore` | Tooling, dependencies, repo housekeeping | `chore: bump vite to 6.4.2` |
-| `refactor` | Code restructure with no behaviour change | `refactor(ditto): extract margin calculator into its own module` |
-| `perf` | Performance improvement | `perf(ticks): avoid allocating per-tick in hot path` |
-| `ci` | CI configuration only | `ci: shard widget tests across four runners` |
+| `feat` | New user-visible behaviour | `feat(terminal): add OI profile widget` |
+| `fix` | Bug fix | `fix(engine): reset rate limiter after market close` |
+| `docs` | Documentation only | `docs: correct preset layout count` |
+| `test` | Tests only | `test(screener): cover option chain Greeks edge cases` |
+| `chore` | Tooling, dependencies, housekeeping | `chore: bump vite` |
+| `refactor` | Restructure, no behaviour change | `refactor(ditto): extract margin calculator` |
+| `perf` | Performance | `perf(ticks): avoid per-tick allocation` |
+| `ci` | CI configuration | `ci: shard widget tests across four runners` |
+| `revert` | Revert a change | `revert: feat(engine): scheduler rework` |
 
-Scopes are package names (`terminal`, `engine`, `gateway`, `screener`, …) or focus areas (`docs`, `ci`, `repo`).
+Scope is optional: a package name (`terminal`, `engine`, `gateway`) or an area (`docs`, `ci`, `repo`), lowercase. A `!` after the type or scope marks a breaking change.
 
-**Pre-1.0 branching:** while FlintTrade is pre-1.0, contributors commit to `main` directly for trivial fixes (typos, doc tweaks, one-line bug fixes). Pull requests are welcome at any time and encouraged for anything larger than a tiny patch. After v1.0.0 this changes — feature branches and pull requests become mandatory.
+### Flow
 
-Never use `git add -A` or `git add .`. Stage the files you actually changed.
+1. Fork the repository, or branch from `main` with write access. Name the branch after the change: `feat/terminal-sector-rotation`.
+2. Keep commits focused, one logical change each. Stage the files you changed, never `git add -A` or `git add .`.
+3. Run the tests locally.
+4. Open a pull request against `main` and fill in the template checklist.
+5. Push follow-up commits for review feedback instead of force-pushing.
+6. A maintainer squash-merges once the required checks pass.
 
-**Never commit personal infrastructure or secrets.** This means no IP addresses,
-hostnames, VPN configs or endpoints, broker account names or IDs, fund amounts,
-order IDs, API keys, or `.env`. FlintTrade is self-hosted open-source software: anything
-that points at *your* machine, network, or accounts stays out of the repo. Use
-placeholders (`<YOUR_HOSTNAME>`, `<YOUR_SERVER_IP>`) in examples, keep real
-values in your private, gitignored `.env` only for dev/server fallback paths, and store secrets as keyring/env
-`_ref` references — never plaintext. The `secrets-check` CI job is an inline
-two-pattern grep (not gitleaks) — a backstop, not a substitute for not
-staging the file. There is no tracked pre-commit secret hook.
+Pull requests from forks also run the CLA GPG binding job in `supply-chain.yml`: sign the [CLA](CLA.md) by commenting "I agree to the CLA", and GPG-sign every commit with the fingerprint recorded in `.github/cla-config.yml`.
 
-## Pull request flow
+### Secrets and personal infrastructure
 
-1. **Fork** the repository on GitHub.
-2. **Create a branch** from `main`. Name it after what it does: `feat/terminal-sector-rotation`, `fix/engine-rate-limit-reset`.
-3. **Make your change.** Keep commits focused; one logical change per commit.
-4. **Run tests locally** before pushing. CI will catch failures but it's faster to find them yourself.
-5. **Push** your branch and **open a pull request** against `main`.
-6. **Fill in the checklist** in the PR template (tests added, docs updated, conventional commit format).
-7. **Address reviewer feedback.** Push follow-up commits rather than force-pushing — it makes review diffs easier to read.
-8. **Merge.** Maintainers will squash and merge once CI is green and review is approved.
+Never commit IP addresses, hostnames, VPN configs, broker account names or IDs, fund amounts, order IDs, API keys or `.env`. Use placeholders such as `<YOUR_HOSTNAME>` and `<YOUR_SERVER_IP>`. Store secrets as keyring or env `_ref` references. The `secrets-check` job is a two-pattern grep, a backstop only; there is no tracked pre-commit secret hook.
 
-Tiny doc fixes (typos, broken links) can skip the PR for now and go straight to `main` — but only while we're pre-1.0.
-
-## Issue labels
-
-| Label | Meaning |
-| --- | --- |
-| `needs-triage` | Needs evaluation |
-| `needs-info` | Waiting on the reporter |
-| `ready-for-agent` | Specified enough for an automated change |
-| `ready-for-human` | Needs a human implementation |
-| `wontfix` | Will not be actioned |
-
-## Code style and lint
+## Code style
 
 ### Python
 
-- Follow PEP 8. Lint with `ruff` — `python scripts/ft.py lint` (POSIX alias:
-  `make lint`) must be clean before commit. That target lints the terminal too;
-  see [TypeScript and React](#typescript-and-react) below.
+- PEP 8, linted with ruff: `python scripts/ft.py lint` (POSIX alias `make lint`) must be clean. It also lints the terminal; see [TypeScript and React](#typescript-and-react).
 - Type hints on every public function and class attribute.
 - Google-style docstrings (`Args:`, `Returns:`, `Raises:`).
-- Absolute imports for anything cross-package or top-level
-  (`flinttrade_<pkg>....`). Intra-package relative imports
-  (`from .sibling import x`) are fine.
-- The floor is Python 3.14 (`python_requires` in `flint.toml`), and CI runs
-  that same series. Write to the floor — `list[int]` and `X | None` — and do
-  not assume an older interpreter is executing.
+- Absolute imports across packages (`flinttrade_<pkg>`); relative imports inside a package are fine.
+- Write to the Python 3.14 floor: `list[int]`, `X | None`.
 
 ### TypeScript and React
 
-- Strict mode is on and stays on. No `any`. No `@ts-ignore`. No `@ts-expect-error` without an issue link in the comment.
-- All new code lives in `.ts` or `.tsx`. No new `.js` or `.jsx` files.
-- Functional components and hooks only.
-- Use `shadcn/ui` components and `lucide-react` icons. No raw HTML `<button>`, `<input>`, or `<dialog>`.
+- Strict mode stays on. No `any`, no `@ts-ignore`, and `@ts-expect-error` only with an issue link.
+- New code is `.ts` or `.tsx`.
+- Functional components and hooks.
+- `shadcn/ui` components and `lucide-react` icons instead of raw `<button>`, `<input>` or `<dialog>`.
 - Every widget is registered as a FlexLayout panel in `widgetFactory.tsx`.
-- ESLint gates the hooks rules at zero warnings — `react-hooks/rules-of-hooks`
-  and `react-hooks/exhaustive-deps` are errors, not suggestions. Run
-  `pnpm --filter @flinttrade/terminal lint` (or `python scripts/ft.py lint`,
-  which runs it alongside ruff) before you push; CI runs the same command in
-  `node-core-tests`. Silence a dependency-array warning only with a comment
-  explaining why the dependency is genuinely stable.
+- ESLint treats `react-hooks/rules-of-hooks` and `react-hooks/exhaustive-deps` as errors. A dependency-array suppression needs a comment that says why the dependency is stable.
 
-### British English (prose, not code)
+### British English in prose
 
-User-visible strings, error messages, ARIA labels, docstrings, comments, and documentation use **British English** spelling and idiom:
+User-visible strings, errors, ARIA labels, docstrings, comments and docs use British spelling: behaviour, organise, analyse, centred, colour, licence (noun) and license (verb).
 
-- behaviour, organise, prioritise, optimise, customise, analyse, recognise, summarise, normalise, serialise
-- centred, colour, honour, favour, neighbour, defence, licence (noun) / license (verb)
-- "while" (not "whilst" unless you really mean it)
+Code keeps upstream spelling: identifiers, CSS classes, Tailwind utilities, third-party APIs and brand names. Indian market terms apply everywhere: expiry, lakh, crore, scrip.
 
-**Exceptions** — code stays as it is, because code is not prose:
+## Where to help
 
-- Code identifiers, variable names, function names, class names: keep upstream spelling. `useColorScheme`, `normalize()`, `optimizer` if that's what the library exports.
-- CSS class names and Tailwind utilities: American (Tailwind ships American spellings).
-- Third-party APIs, library names, brand names: as the upstream spells them.
-- **Indian market terminology overrides everywhere:** "expiry" is correct (never "expiration"), "lakh" and "crore" are correct, "scrip" is correct.
+Start with the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) and [`help wanted`](https://github.com/navaneeshnagarajan/FlintTrade/labels/help%20wanted) labels. Comment on an issue before starting work on it.
 
-## Areas where help is wanted
+- **Broker adapters:** capability metadata, mocked SDK coverage, error handling, credential-vault tests.
+- **Strategy templates:** backtest fixtures, parameter validation, result serialisation, regression coverage.
+- **AI workflows:** retrieval, prompt fixtures, local-model fallbacks, diagnostic summaries.
+- **Translations:** Hindi and Tamil first. The UI needs an i18n framework.
+- **Accessibility:** WCAG AA is in place and AAA is the target: screen readers, keyboard-only flows, contrast, focus.
+- **Documentation:** user guides, walkthroughs, API references.
 
-Look at the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) label for entry points. Beyond that, here are useful implementation and test-coverage areas:
+The repository has no mobile or React Native surface. The Chrome extension and Tauri shell are retired.
 
-- **Broker adapters** — capability metadata, mocked SDK coverage, error handling, and credential-vault tests.
-- **Strategy templates** — backtest fixtures, parameter validation, result serialisation, and regression coverage.
-- **AI workflows** — refining RAG retrieval, prompt fixtures, local-model fallbacks, and diagnostic summaries.
-- **Translations** — Hindi and Tamil first, then other Indian regional languages. The UI needs an i18n pass; we're looking for translators and engineers to set up the framework.
-- **Accessibility** — WCAG AA is in place; AAA is the target. Screen-reader testing, keyboard-only flows, contrast audits, focus management.
-- **Documentation** — user guides, walkthroughs, video scripts, API references. Every doc PR is a high-value PR.
+## Issues
 
-There is no mobile or React Native surface in this repository. The retired
-Chrome extension and Tauri shell are gone; do not open work against them.
+Use the issue templates:
 
-## Good first issue pointers
+- [Bug report](.github/ISSUE_TEMPLATE/bug_report.md)
+- [Feature request](.github/ISSUE_TEMPLATE/feature_request.md)
+- [Question](.github/ISSUE_TEMPLATE/question.md)
 
-If you're new to the project, start with the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) label. Look for:
+A bug report needs the OS and version, Python and Node versions, the exact error message and the steps to reproduce. Leave out API keys, broker account names, fund balances, order IDs, IP addresses and hostnames.
 
-- Issues tagged `docs` — usually self-contained and a good way to learn the codebase.
-- Issues tagged `widget` with a clear screenshot — small, visual, satisfying.
-- Issues tagged `test` — adding tests teaches you the module you're testing.
+Labels in use include `bug`, `enhancement`, `documentation`, `question`, `good first issue`, `help wanted`, `duplicate`, `invalid` and `wontfix`.
 
-Comment on the issue before you start so we don't double-allocate work.
+Security vulnerabilities go through [SECURITY.md](SECURITY.md).
 
-## Reporting bugs, requesting features, asking questions
+## Licence
 
-We use GitHub issue templates. Pick the one that fits:
+FlintTrade is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). Contributions are licensed under the same terms.
 
-- [`.github/ISSUE_TEMPLATE/bug_report.md`](.github/ISSUE_TEMPLATE/bug_report.md) — something broken.
-- [`.github/ISSUE_TEMPLATE/feature_request.md`](.github/ISSUE_TEMPLATE/feature_request.md) — something missing.
-- [`.github/ISSUE_TEMPLATE/question.md`](.github/ISSUE_TEMPLATE/question.md) — usage or development questions.
+- **Copyleft.** A fork, modification or distribution stays under AGPL-3.0 and keeps the licence.
+- **Network use.** Running a modified FlintTrade as a network service (hosted, API or multi-tenant) requires offering the modified source to every user of that service.
+- **No warranty.** Full text: [LICENSE](LICENSE).
 
-When reporting a bug, please include OS and version, Python and Node versions, the exact error message, and steps to reproduce. Please **never** include API keys, broker account names, fund balances, order IDs, personal IP addresses, or hostnames.
-
-For security vulnerabilities, follow [`SECURITY.md`](SECURITY.md) — do not open a public issue.
-
-## License notice
-
-FlintTrade is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0). By contributing, you agree that your contributions will be licensed under the same terms.
-
-What AGPL-3.0 means in practice:
-
-- **Copyleft.** Any derivative work — fork, modification, or distribution — must also be licensed under AGPL-3.0 and must preserve the licence.
-- **Network-use clause.** If you run a modified version of FlintTrade as a network service (a hosted SaaS, an API, a multi-tenant platform), you must offer the modified source code to every user of that service. This is the key difference between AGPL and GPL.
-- **No warranty.** The software is provided as-is. See the full [`LICENSE`](LICENSE) for the legal text.
-
-If AGPL-3.0 doesn't work for your use case, please open a question issue before forking — we're open to talking, but we cannot relicense contributed code without contributor consent.
-
-Thank you for being here. Every commit, every issue, every translation, every README improvement makes FlintTrade better for the next person who walks in.
+For a use case AGPL-3.0 does not fit, open a question issue before forking. Contributed code is not relicensed without contributor consent.

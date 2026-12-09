@@ -6,7 +6,7 @@ Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Del
 
 ## Done
 
-- Server-enforced Explore, Practice, and Live modes. Practice orders fill in the local sandbox.
+- Server-enforced Practice and Live Modes, plus Example sample data. Practice orders fill in the local simulator.
 - A five-layer safety check on every reachable live order, then the broker router. There is no separate ungated order path.
 - Operator sign-in, mode-scoped sessions, and a PIN that re-authenticates an existing session.
 - Encrypted broker credential storage, credential replay, and an OAuth connect flow. Those HTTP routes return 503 for writes and 409 for reads.
@@ -29,6 +29,6 @@ Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Del
 
 ## Constraints
 
-- Development and automated checks use Explore and Practice. Live placement is an explicit operator action for that session.
+- Development and automated checks use Example data and Practice. Live placement is an explicit operator action for that session.
 - New order paths use the same safety gate and broker router as manual orders.
 - FlintTrade ships order rate limits, broker sign-in, daily session refresh, and the AGPL-3.0 licence. It is not a compliance product.

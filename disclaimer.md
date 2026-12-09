@@ -20,7 +20,7 @@ FlintTrade currently changes quickly. Some modules use sample data, some integra
 
 You are responsible for:
 
-- using Explore and Practice modes before Live mode,
+- using Example data and Practice mode before Live mode,
 - reviewing and testing every strategy before enabling automation,
 - keeping broker credentials, API keys, TOTP secrets, and account data private,
 - complying with SEBI, exchange, broker, tax, and local regulatory requirements,
