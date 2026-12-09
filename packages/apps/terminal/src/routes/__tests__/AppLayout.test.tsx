@@ -216,6 +216,20 @@ describe("AppLayout", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 
+  it("shows the Live line above the header on Settings", () => {
+    mockLocation.pathname = "/settings";
+    useModeStore.getState().setMode("live");
+    renderApp();
+
+    const line = screen.getByTestId("live-shell-line");
+    const header = screen.getByRole("banner");
+    expect(line.getAttribute("style")).toContain("inset 0 2px 0 0 var(--color-mode-live)");
+    expect(line.className).toContain("absolute");
+    expect(line.className).not.toMatch(/\bborder\b/);
+    expect(header.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getByRole("main", { name: "Settings" })).toBeInTheDocument();
+  });
+
   it("renders header with TopBar and one ticker strip, and a main landmark", () => {
     renderApp();
 

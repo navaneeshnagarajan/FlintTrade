@@ -261,6 +261,14 @@ export default function AppLayout() {
         Skip to main content
       </a>
       {operatorProbesEnabled() ? <OperatorIncidentProbes /> : null}
+      {mode === "live" ? (
+        <div
+          data-testid="live-shell-line"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[2px]"
+          style={{ boxShadow: "inset 0 2px 0 0 var(--color-mode-live)" }}
+        />
+      ) : null}
       <header className="relative z-20 flex flex-col shrink-0">
         <div className="ft-product-bar">
           {isPublicDemoBuild() ? <PublicPreviewHeader /> : <TopBarV2 />}
