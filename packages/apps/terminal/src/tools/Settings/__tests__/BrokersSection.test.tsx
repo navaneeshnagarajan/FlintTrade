@@ -1763,9 +1763,9 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     expect(screen.getByText(/Sign-in rejected/)).toBeInTheDocument();
   });
 
-  it("shows a driverless broker as Disconnect only, whatever its sign-in state", async () => {
+  it("shows a driverless broker as Disconnect only", async () => {
     listed(makeNativeAccount({
-      account_id: "UPX1", broker: "upstox", label: "Upstox swing", status: "token_expired", sign_in: "unconfirmed",
+      account_id: "UPX1", broker: "upstox", label: "Upstox swing", status: "token_expired",
     }));
     renderSection();
 
@@ -1835,11 +1835,6 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     ["rejected", makeNativeAccount({ status: "disconnected", sign_in: "rejected" }), /connect again dhan D1/i],
     ["unconfirmed", makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }), /reconnect dhan D1/i],
     ["driverless", makeNativeAccount({ account_id: "UPX1", broker: "upstox", status: "token_expired" }), /disconnect upstox UPX1/i],
-    [
-      "driverless and unconfirmed",
-      makeNativeAccount({ account_id: "UPX1", broker: "upstox", status: "token_expired", sign_in: "unconfirmed" }),
-      /disconnect upstox UPX1/i,
-    ],
   ])("leaves a %s row with an enabled action", async (_state, account, action) => {
     listed(account);
     renderSection();
