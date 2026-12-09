@@ -59,8 +59,9 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 ### Which brokers are available?
 
 The broker list offers Dhan and Kotak Neo. Dhan and Kotak Neo connect as
-**Connected (read)**: the account is only read. Kotak Neo stays read only. A Live
-write returns 503. Practice and example data work without a broker. See
+**Connected (read)**: the account is only read. Broker-account writes return 503.
+Example runs on sample data without a broker. Practice uses a connected broker's
+market data. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
