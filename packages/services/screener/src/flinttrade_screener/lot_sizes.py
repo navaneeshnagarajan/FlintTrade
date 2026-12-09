@@ -58,7 +58,7 @@ FALLBACK_LOT_SIZES: dict[str, int] = {
     "NIFTYNXT50": 25,
     # BFO — BSE derivatives (Sensex comes from the master)
     "BANKEX": 30,
-    "SENSEX50": 25,
+    "SENSEX50": 75,
     # CDS — Currency derivatives (all per contract in INR notional units)
     "USDINR": 1_000,
     "EURINR": 1_000,

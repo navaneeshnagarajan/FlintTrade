@@ -116,7 +116,7 @@ def test_validate_no_limit_always_allows(mgr: QuantityFreezeManager) -> None:
 
 
 def test_validate_blocked_order_shows_in_recent_blocks(mgr: QuantityFreezeManager) -> None:
-    mgr.set_limit("BANKNIFTY", "NFO", 900)
+    mgr.set_limit("BANKNIFTY", "NFO", 600)
     mgr.validate("BANKNIFTY", "NFO", 1000)
     blocks = mgr.recent_blocks()
     assert len(blocks) >= 1
@@ -166,13 +166,13 @@ def test_load_from_csv_basic(mgr: QuantityFreezeManager, tmp_path: Path) -> None
         tmp_path / "freeze.csv",
         [
             {"SYMBOL": "NIFTY", "EXCHANGE": "NFO", "MAX_QTY": "1800"},
-            {"SYMBOL": "BANKNIFTY", "EXCHANGE": "NFO", "MAX_QTY": "900"},
+            {"SYMBOL": "BANKNIFTY", "EXCHANGE": "NFO", "MAX_QTY": "600"},
         ],
     )
     loaded = mgr.load_from_csv(csv_path)
     assert loaded == 2
     assert mgr.get_limit("NIFTY", "NFO") == 1800
-    assert mgr.get_limit("BANKNIFTY", "NFO") == 900
+    assert mgr.get_limit("BANKNIFTY", "NFO") == 600
 
 
 def test_load_from_csv_returns_count(mgr: QuantityFreezeManager, tmp_path: Path) -> None:

@@ -75,6 +75,13 @@ class TestFallbackTable:
     def test_sensex_lot_size_is_20(self):
         assert FALLBACK_LOT_SIZES["SENSEX"] == 20
 
+    def test_bankex_and_sensex50_lot_sizes(self):
+        assert FALLBACK_LOT_SIZES["BANKEX"] == 30
+        assert FALLBACK_LOT_SIZES["SENSEX50"] == 75
+
+    def test_niftynxt50_lot_size_is_25(self):
+        assert FALLBACK_LOT_SIZES["NIFTYNXT50"] == 25
+
     def test_merge_kept_the_union_of_both_tables(self):
         """The unification merged both tables — nothing was dropped.
 

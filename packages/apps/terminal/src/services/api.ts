@@ -83,6 +83,7 @@ import { OrderPreflightRefusal } from "./orderPreflightRefusal";
 import { mockDataEngine } from "@/services/mockDataEngine";
 import {
   exampleFoSymbolPayload,
+  exampleIndexLotSize,
   findExampleFoInstrument,
   searchExampleFoInstruments,
 } from "@/services/exampleFoInstruments";
@@ -2130,7 +2131,7 @@ function getExplorePostFallback<T>(endpoint: string, extra: object): T | undefin
         name: symbol ?? "NIFTY",
         exchange: exchange ?? "NSE_INDEX",
         instrumenttype: "INDEX",
-        lotsize: 1,
+        lotsize: exampleIndexLotSize(symbol ?? "") ?? 1,
         tick_size: 0.05,
       } as T;
     }
