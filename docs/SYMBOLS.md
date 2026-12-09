@@ -89,8 +89,7 @@ helper accepts these exchange codes and no others:
 | Commodities | `MCX`, `NCDEX` |
 | Index | `NSE_INDEX`, `BSE_INDEX` |
 
-Other exchange codes raise `Unknown exchange`. FlintTrade covers NSE, BSE and MCX
-instruments.
+Other exchange codes raise `Unknown exchange`.
 
 ## Where symbols are used
 
