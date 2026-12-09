@@ -27,7 +27,7 @@ vi.mock("@/stores/connectionStore", () => ({
 vi.mock("@/stores/authStore", () => ({
   useAuthStore: { getState: () => ({ token: "" }) },
 }));
-import { FtApiError, parseResponse, post, postWithMode, get, getV1, putV1, delV1 } from "../ftApi.helpers";
+import { FtApiError, isCoreErrorReply, parseResponse, post, postWithMode, get, getV1, putV1, delV1 } from "../ftApi.helpers";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -447,5 +447,42 @@ describe("buildHeaders — auth attachment", () => {
     const headers = init.headers as Record<string, string>;
     expect(headers["X-API-Key"]).toBeUndefined();
     expect(headers["Authorization"]).toBe("Bearer only-jwt");
+  });
+});
+
+describe("isCoreErrorReply", () => {
+  async function failureOf(reply: Response): Promise<unknown> {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(reply));
+    return post("sentiment/analyse", { text: "x" }).then(
+      () => { throw new Error("expected the request to fail"); },
+      (error: unknown) => error,
+    );
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("accepts Core's JSON error envelope whatever the status", async () => {
+    for (const status of [400, 500, 502]) {
+      const error = await failureOf(new Response(JSON.stringify({ status: "error", message: "No LLM" }), { status }));
+      expect(isCoreErrorReply(error)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["an HTML 502", () => new Response("<h1>Bad Gateway</h1>", { status: 502 })],
+    ["an empty 504", () => new Response(null, { status: 504 })],
+    ["a plain-text 500", () => new Response("Error: connect ECONNREFUSED 127.0.0.1:5100", { status: 500 })],
+    ["a JSON 503 without Core's envelope", () => new Response(JSON.stringify({ error: "unavailable" }), { status: 503 })],
+    ["a JSON array", () => new Response("[]", { status: 502 })],
+  ])("rejects %s", async (_label, reply) => {
+    expect(isCoreErrorReply(await failureOf(reply()))).toBe(false);
+  });
+
+  it("rejects errors that are not API errors", () => {
+    expect(isCoreErrorReply(new TypeError("Failed to fetch"))).toBe(false);
+    expect(isCoreErrorReply("offline")).toBe(false);
+    expect(isCoreErrorReply(undefined)).toBe(false);
   });
 });

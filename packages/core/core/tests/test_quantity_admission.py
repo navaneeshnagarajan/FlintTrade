@@ -51,7 +51,7 @@ def test_admit_place_accepts_a_quantity_at_the_freeze_limit(app_context: None) -
         {
             "symbol": "BANKNIFTY",
             "exchange": "NFO",
-            "quantity": 900,
+            "quantity": 600,
             "lot_size": 30,
         }
     ) is None
@@ -77,7 +77,7 @@ def test_admit_place_uses_the_broker_freeze_quantity(app_context: None) -> None:
 
 
 @pytest.mark.unit
-def test_unverified_sensex_limit_warns_and_lets_the_order_continue(
+def test_bse_sensex_limit_warns_and_lets_the_order_continue(
     app_context: None, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level("WARNING"):

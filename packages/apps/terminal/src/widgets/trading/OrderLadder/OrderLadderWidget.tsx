@@ -62,7 +62,7 @@ import { placeOrder, cancelOrder, getSymbol } from "@/services/api";
 import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
 import { instrumentOrderKey } from "@/lib/orderSubmitGuard";
 import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
-import { OrderStatusUnknownLine } from "@/components/orders/OrderStatusUnknownLine";
+import { OrderStatusUnknownHeaderLine } from "@/components/orders/OrderStatusUnknownLine";
 import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { AdmissionNoteField, admissionRationale } from "@/widgets/trading/AdmissionNoteField";
 import {
@@ -738,13 +738,22 @@ function OrderLadderWidget(props: Props) {
         <AdmissionNoteField id="ladder-admission-note" value={note} onChange={setNote} collapsible />
       </div>
 
-      <div className="flex-none flex items-center h-5 border-b border-border-default text-xxs font-medium uppercase tracking-wide bg-surface-card">
-        <div className="w-9 shrink-0 pr-1 text-right text-text-muted">Ord</div>
-        <div className="flex-1 text-right pr-2 text-profit">Bid</div>
-        <div className="w-24 text-center text-text-muted">Price</div>
-        <div className="flex-1 pl-2 text-loss">Ask</div>
-        <div className="w-9 shrink-0 pl-1 text-left text-text-muted">Ord</div>
-      </div>
+      {ladderStatusUnknown ? (
+        <div
+          data-testid="ladder-status-unknown"
+          className="flex-none flex items-center h-5 px-1 border-b border-border-default bg-surface-card overflow-hidden"
+        >
+          <OrderStatusUnknownHeaderLine />
+        </div>
+      ) : (
+        <div className="flex-none flex items-center h-5 border-b border-border-default text-xxs font-medium uppercase tracking-wide bg-surface-card">
+          <div className="w-9 shrink-0 pr-1 text-right text-text-muted">Ord</div>
+          <div className="flex-1 text-right pr-2 text-profit">Bid</div>
+          <div className="w-24 text-center text-text-muted">Price</div>
+          <div className="flex-1 pl-2 text-loss">Ask</div>
+          <div className="w-9 shrink-0 pl-1 text-left text-text-muted">Ord</div>
+        </div>
+      )}
 
       {depthError && (
         <div className="flex-none flex items-center gap-1.5 px-2.5 py-1 text-xxs text-loss bg-loss/10 border-b border-loss/20"
@@ -787,14 +796,6 @@ function OrderLadderWidget(props: Props) {
             </span>
           </div>
         )}
-      </div>
-
-      {/* Fixed strip outside the price list, so no price row ever moves. */}
-      <div
-        data-testid="ladder-status-unknown"
-        className="flex-none h-7 flex items-center overflow-hidden px-2.5 border-t border-border-subtle bg-surface-card"
-      >
-        {ladderStatusUnknown ? <OrderStatusUnknownLine /> : null}
       </div>
 
       {hasBook && (
