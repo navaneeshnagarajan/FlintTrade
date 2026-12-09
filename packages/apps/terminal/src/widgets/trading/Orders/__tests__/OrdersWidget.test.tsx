@@ -868,6 +868,19 @@ describe("toOrderRow", () => {
     expect(row.hasDisclosedQuantity).toBe(true);
   });
 
+  it("puts Chart last in Source and leaves other orders unknown", async () => {
+    mockUseOrders.mockReturnValue(queryResult({
+      data: [
+        { ...OPEN_ORDER, strategy: "Chart" },
+        COMPLETE_ORDER,
+      ],
+    }));
+    renderWidget();
+    expect(await screen.findByRole("columnheader", { name: "Source" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Chart" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "—" })).toBeInTheDocument();
+  });
+
   it("marks omitted disclosure as unknown instead of a synthesised zero", () => {
     const { disclosedQuantity: _omitted, ...unknownDisclosure } = OPEN_ORDER;
     const row = toOrderRow({ ...unknownDisclosure, pricetype: "LIMIT" });

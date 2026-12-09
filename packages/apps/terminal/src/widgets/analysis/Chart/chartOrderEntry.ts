@@ -20,6 +20,16 @@ const priceFormat = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+const istFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
 export const REPLAY_ORDERS_OFF = "Replay is on. Orders are off until replay ends.";
 export const STATUS_UNKNOWN_REASON = "Order status unknown. Check Orders before trying again.";
 export const UNAVAILABLE_ORDERS = "Unavailable. No order was sent.";
@@ -330,15 +340,7 @@ export function stagedChecks(input: {
 }
 
 function istParts(ms: number): { day: string; month: string; hour: string; minute: string; second: string } {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms));
+  const parts = istFormat.formatToParts(new Date(ms));
   const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   return {
     day: read("day"),
@@ -378,6 +380,14 @@ export function railMode(viewportWidth: number): RailMode {
   if (viewportWidth >= 2000) return "wide";
   if (viewportWidth >= 1400) return "medium";
   return "sheet";
+}
+
+export type StudiesPlacement = "separate" | "merged" | "hidden";
+
+export function studiesPlacement(viewportWidth: number): StudiesPlacement {
+  if (viewportWidth >= 2000) return "separate";
+  if (viewportWidth >= 1400) return "merged";
+  return "hidden";
 }
 
 export function bestBid(levels: readonly { price: number; quantity: number }[]): number | null {

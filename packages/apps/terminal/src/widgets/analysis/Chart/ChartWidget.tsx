@@ -90,11 +90,14 @@ import {
   Settings2,
   SlidersHorizontal,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
@@ -111,6 +114,14 @@ import { useChartReplay } from "./useChartReplay";
 import { useOIOverlay } from "./useOIOverlay";
 import { useServerIndicators } from "./useServerIndicators";
 import { ReplayBar } from "./ReplayBar";
+import {
+  ChartOrderEntryGroup,
+  ChartOrdersRail,
+  ChartScalePlus,
+  ChartStudiesMenu,
+  type ChartOrderChromeProps,
+} from "./ChartOrderChrome";
+import { studiesPlacement } from "./chartOrderEntry";
 import type {
   SymbolSearchResult,
   IntervalOption,
@@ -1467,6 +1478,19 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
     updateIndicatorPaneStretchFactor(scaleId, pane.stretchFactor, deltaPixels);
   }, [activePaneControls, updateIndicatorPaneStretchFactor]);
 
+  const chartOrderChrome: ChartOrderChromeProps = {
+    symbol: displayedSymbol,
+    exchange: displayedExchange,
+    ltp,
+    bid: null,
+    ask: null,
+    lotSize: null,
+    lotVerified: false,
+    viewportWidth: workspaceWidth,
+    ordersState: "empty",
+    onReloadOrders: () => undefined,
+  };
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
@@ -1489,7 +1513,7 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           <SymbolSearch dataScope={dataScope} onSelect={handleSymbolSelect} />
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-sm font-heading font-semibold text-text-primary leading-none whitespace-nowrap">{displayedSymbol}</span>
-            <span className="text-xs text-text-muted whitespace-nowrap">{displayedExchange}</span>
+            <span className="text-xxs text-text-muted whitespace-nowrap">{displayedExchange}</span>
             {awaitingOptionLeg && !currentOptionLegError && (
               <span className="text-xxs text-text-muted animate-pulse whitespace-nowrap" role="status">
                 Resolving {optionLegType} leg…
@@ -1500,8 +1524,8 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
                 {currentOptionLegError}
               </span>
             )}
-            {ltp != null && <span className="text-lg font-mono font-bold text-text-primary leading-none whitespace-nowrap">{formatPrice(ltp)}</span>}
-            {change != null && (
+            {ltp != null && <span className="text-base font-mono font-bold tabular-nums text-text-primary leading-5 whitespace-nowrap">{formatPrice(ltp)}</span>}
+            {change != null && workspaceWidth >= 2000 && (
               <span className={`flex items-center gap-0.5 text-xs font-mono whitespace-nowrap ${changeColor}`}>
                 {isPositive ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
                 {formatChange(change)} ({formatChangePct(changePct)})
@@ -1521,18 +1545,28 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
       </div>
 
       {/* Toolbar */}
-      <div className="ft-chart-toolbar flex items-center gap-1 px-2 py-0.5 bg-surface-base border-b border-border-default shrink-0 flex-wrap min-h-7">
+      <div className="ft-chart-toolbar flex min-h-10 min-w-0 flex-wrap items-center gap-1 px-2 bg-surface-base border-b border-border-default shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary">
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary">
               <BarChart2 size={11} />
-              Indicators
-              {activeIndicatorCount > 0 && (
-                <span className="ml-0.5 bg-accent text-accent-foreground rounded-full min-w-[18px] h-[18px] flex items-center justify-center text-xxs leading-none">{activeIndicatorCount}</span>
-              )}
+              {studiesPlacement(workspaceWidth) === "merged" ? "Studies" : "Indicators"}
+              {studiesPlacement(workspaceWidth) === "merged" ? (
+                <Badge variant="secondary" aria-hidden className="h-5 min-w-5 px-1 text-xxs tabular-nums">{activeIndicatorCount}</Badge>
+              ) : activeIndicatorCount > 0 ? (
+                <span className="bg-accent text-accent-foreground rounded-full min-w-[18px] h-[18px] flex items-center justify-center text-xxs leading-none">{activeIndicatorCount}</span>
+              ) : null}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain bg-surface-card border-border-default text-text-primary">
+            {studiesPlacement(workspaceWidth) === "merged" && (
+              <>
+                <DropdownMenuLabel className="text-xs text-text-muted uppercase tracking-wider px-2 py-1">Studies</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={(event) => event.preventDefault()}>Combined premium…</DropdownMenuItem>
+                <DropdownMenuItem onSelect={(event) => event.preventDefault()}>Market profile (TPO)</DropdownMenuItem>
+                <DropdownMenuSeparator className="bg-border-default" />
+              </>
+            )}
             <DropdownMenuLabel className="text-xs text-text-muted uppercase tracking-wider px-2 py-1">Overlays</DropdownMenuLabel>
             <DropdownMenuCheckboxItem checked={indicators.showEMA20} onCheckedChange={(v) => toggleIndicator("showEMA20", v)} className="text-xs gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500 inline-block shrink-0" />EMA
@@ -1767,6 +1801,8 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           </DropdownMenuContent>
         </DropdownMenu>
 
+        {studiesPlacement(workspaceWidth) === "separate" ? <ChartStudiesMenu /> : null}
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -1890,6 +1926,9 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           onDeleteDrawing={deleteDrawingById}
           className={selectedDrawing ? "max-w-full flex-1" : "ml-auto max-w-full flex-1"}
         />
+
+        <Separator orientation="vertical" className="h-5" />
+        <ChartOrderEntryGroup {...chartOrderChrome} />
       </div>
 
       {/* Chart area — DrawingToolbar on left, canvas on right */}
@@ -1923,7 +1962,9 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           {awaitingText !== null && (
             <TextInputOverlay onConfirm={handleTextConfirm} onCancel={handleTextCancel} />
           )}
+          <ChartScalePlus {...chartOrderChrome} />
         </div>
+        <ChartOrdersRail {...chartOrderChrome} />
       </div>
 
       {/* Task A: Replay control bar — only shown while replay mode is active */}

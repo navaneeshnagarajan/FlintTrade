@@ -17,6 +17,7 @@ import {
   orderNeedsTickCapture,
   orderTypeAtPrice,
   railMode,
+  studiesPlacement,
   ROLLBACK_STATUS_UNKNOWN,
   shiftRightLabels,
   snapToTick,
@@ -328,6 +329,12 @@ describe("chart order entry", () => {
     expect(railMode(2560)).toBe("wide");
     expect(railMode(1440)).toBe("medium");
     expect(railMode(1280)).toBe("sheet");
+  });
+
+  it("places Studies beside Indicators, then merges, then hides the label", () => {
+    expect(studiesPlacement(2560)).toBe("separate");
+    expect(studiesPlacement(1440)).toBe("merged");
+    expect(studiesPlacement(1280)).toBe("hidden");
   });
 });
 
