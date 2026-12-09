@@ -678,8 +678,8 @@ class BrokerAccountTransactionCoordinator:
         self.reconcile_audit()
         return receipts
 
-    def release_unconfirmed_reconnect(self, operation_id: UUID) -> None:
-        """Release a held unconfirmed reconnect so one new sign-in can replace it.
+    def release_unconfirmed(self, operation_id: UUID) -> None:
+        """Release a held unconfirmed sign-in so another operation can be admitted.
 
         The held attempt must be idle with its local custody drained. Nothing is
         released otherwise, and no authentication runs here.

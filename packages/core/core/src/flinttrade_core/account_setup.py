@@ -219,6 +219,31 @@ class _OwnedDriver:
         return self.driver.local_cleanup(payload)
 
 
+RECONNECT_COOLDOWN_SECONDS = 10
+
+
+class AccountReconnectCooldown(Exception):
+    """A reconnect for this account was admitted moments ago; retry after retry_after seconds."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("account_reconnect_cooldown")
+        self.retry_after = retry_after
+
+
+class _LocalRemoval:
+    """Stand-in adapter for a broker with no sign-in driver: it can only be removed locally."""
+
+    def __init__(self, broker_id: str) -> None:
+        self.broker_id = broker_id
+
+    async def login(self, *args: object, **kwargs: object) -> object:
+        raise BrokerAccountCutoverUnavailable
+
+
+def _no_session(payload: object) -> None:
+    return None
+
+
 class AccountSetup:
     """Factory-owned account facade over the existing durable coordinator."""
 
@@ -295,6 +320,8 @@ class AccountSetup:
         app.extensions[_LIFECYCLE] = self.lifecycle
         self._lane = threading.Lock()
         self._coordinators = {}
+        self._reconnects: dict[BrokerSelector, float] = {}
+        self.reconnect_cooldown = float(RECONNECT_COOLDOWN_SECONDS)
         self._recovery_coordinator = None
         if self.production:
             # Only an empty process-local registry may adopt durable storage.
@@ -504,23 +531,30 @@ class AccountSetup:
             self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
 
 
-    def _release_unconfirmed_reconnect(self, selector: BrokerSelector) -> None:
-        """Let a new reconnect replace this account's held unconfirmed sign-in.
+    def _enter_reconnect_cooldown(self, selector: BrokerSelector) -> None:
+        """Refuse a second reconnect of one account inside the cooldown; other accounts are unaffected."""
+        now = time.monotonic()
+        last = self._reconnects.get(selector)
+        if last is not None and now - last < self.reconnect_cooldown:
+            raise AccountReconnectCooldown(max(1, int(self.reconnect_cooldown - (now - last) + 0.999)))
+        self._reconnects[selector] = now
 
-        The retry only re-runs sign-in. Any other held operation stays held.
+    def _release_unconfirmed(self, selector: BrokerSelector, kind: AccountMutationKind) -> None:
+        """Free the claim an unconfirmed sign-in holds so another operation can be admitted.
+
+        An unconfirmed account keeps its own hold: only a reconnect of that account
+        is released here, and the store refuses any other operation on it. Other
+        accounts are not affected by it.
         """
         held = self.store.active_operation(self.store.owner_capability(self.proof))
-        if (
-            held is None
-            or held.selector != selector
-            or held.kind is not AccountMutationKind.RECONNECT
-            or held.state is not AccountOperationStage.AUTHENTICATION_UNKNOWN
-        ):
+        if held is None or held.state is not AccountOperationStage.AUTHENTICATION_UNKNOWN:
             return
+        if held.selector == selector and kind is not AccountMutationKind.RECONNECT:
+            raise AccountOperationConflict
         coordinator = self._coordinators.get(held.operation_id) or self._recovery_coordinator
         if coordinator is None:
             raise AccountOperationConflict
-        coordinator.release_unconfirmed_reconnect(held.operation_id)
+        coordinator.release_unconfirmed(held.operation_id)
         self._coordinators.pop(held.operation_id, None)
 
     def connect(
@@ -567,7 +601,9 @@ class AccountSetup:
         selector = BrokerSelector(body["adapter_id"], body["account_id"])
         driver = self.drivers.get(selector.adapter_id)
         if driver is None:
-            raise BrokerAccountCutoverUnavailable
+            if kind is not AccountMutationKind.REMOVE:
+                raise BrokerAccountCutoverUnavailable
+            driver = AccountSetupDriver(selector.adapter_id, _LocalRemoval(selector.adapter_id), _no_session)
         if kind is not AccountMutationKind.CONNECT and not self.production:
             raise BrokerAccountCutoverUnavailable
         if driver.validate_request is not None and body.get("credentials") is not None:
@@ -621,7 +657,9 @@ class AccountSetup:
             )
             self.store.existing_request(action)  # Conflict before creating a new volatile owner.
             if original is None and kind is AccountMutationKind.RECONNECT:
-                self._release_unconfirmed_reconnect(selector)
+                self._enter_reconnect_cooldown(selector)
+            if original is None:
+                self._release_unconfirmed(selector, kind)
             def admission() -> None:
                 """Recheck actual owners and coherent storage; recovery is fenced by phase."""
                 self._require_mutation_owners(empty_custody=kind is not AccountMutationKind.RECONNECT)
@@ -876,6 +914,10 @@ def connect_http(
         return response({"error": "account_setup_scope_required"}, 403)
     except AccountOperationConflict:
         return response({"error": "account_setup_conflict"}, 409)
+    except AccountReconnectCooldown as cooldown:
+        refused = response({"error": "account_reconnect_cooldown", "retry_after": cooldown.retry_after}, 429)
+        refused.headers["Retry-After"] = str(cooldown.retry_after)
+        return refused
     except Exception:
         return response({"error": "broker_account_cutover_unavailable"}, 503)
     receipt = outcome.receipt

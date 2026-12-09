@@ -58,6 +58,7 @@ def production_account_drivers(
 
 
 _DHAN_PROFILE_FAILURE = "Failed to fetch user profile: "
+_DHAN_REPLY_LIMIT = 2_048
 
 
 def _dhan_rejected_token(error: BaseException) -> bool:
@@ -65,9 +66,12 @@ def _dhan_rejected_token(error: BaseException) -> bool:
     text = str(error)
     if type(error) is not Exception or not text.startswith(_DHAN_PROFILE_FAILURE):
         return False
+    body = text.removeprefix(_DHAN_PROFILE_FAILURE)
+    if len(body) > _DHAN_REPLY_LIMIT:
+        return False
     try:
-        reply = ast.literal_eval(text.removeprefix(_DHAN_PROFILE_FAILURE))
-    except (ValueError, SyntaxError):
+        reply = ast.literal_eval(body)
+    except Exception:  # noqa: BLE001 - any unparseable body is not a definite rejection
         return False
     return type(reply) is dict and reply.get("errorCode") == "DH-901"
 

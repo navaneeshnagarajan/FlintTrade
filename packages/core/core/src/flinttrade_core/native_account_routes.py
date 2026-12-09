@@ -207,6 +207,7 @@ def _guard_account_writes() -> Any | None:
             if service is not None and (
                 request.endpoint == "native_accounts.connect_native_account"
                 or service.production and (request.view_args or {}).get("adapter_id") in service.drivers
+                or service.production and request.endpoint == "native_accounts.remove_native_account"
             ):
                 # This exact rewritten action alone bypasses the legacy guard.
                 # The real facade rechecks principal, custody and coherence.

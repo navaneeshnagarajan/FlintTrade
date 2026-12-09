@@ -687,6 +687,13 @@ class AccountTransactionStore:
                 or request.expected_broker_workspace != witness.commit_broker_workspace
             ):
                 raise AccountOperationConflict
+            latest = self._latest_operation(conn, request.selector)
+            if (
+                request.kind is not AccountMutationKind.RECONNECT
+                and latest is not None
+                and latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN
+            ):
+                raise AccountOperationConflict
             self._credentials._expected(conn, request.selector, request.expected_credential)
             self._credentials._check_bump(conn, request.selector)
             self._credentials._admit_new_component(conn, request.selector)
@@ -1091,32 +1098,37 @@ class AccountTransactionStore:
             self._save(conn, row, body)
             return receipt
 
+    def _latest_operation(self, conn: sqlite3.Connection, selector: BrokerSelector) -> AccountOperationSnapshot | None:
+        """The newest operation on one account, whatever its stage."""
+        for row in conn.execute("SELECT body FROM account_operations ORDER BY rowid DESC"):
+            snapshot = _operation_snapshot(parse_account_json(row["body"]))
+            if snapshot.selector == selector:
+                return snapshot
+        return None
+
     def sign_in_outcome(self, selector: BrokerSelector) -> str | None:
         """Report the latest durable sign-in result for one account, for display only.
 
         Returns "unconfirmed" while an unknown outcome is the latest operation,
-        "rejected" after a definite broker rejection, and None otherwise. Only
-        the newest operations are read, so the cost stays bounded.
+        "rejected" after a definite broker rejection, and None otherwise.
         """
         self._require_owner()
         with self._transaction() as conn:
-            rows = conn.execute("SELECT body FROM account_operations ORDER BY rowid DESC LIMIT 200").fetchall()
-        for row in rows:
-            snapshot = _operation_snapshot(parse_account_json(row["body"]))
-            if snapshot.selector != selector:
-                continue
-            if snapshot.state is AccountOperationStage.AUTHENTICATION_UNKNOWN:
-                return "unconfirmed"
-            if snapshot.state is AccountOperationStage.REJECTED and snapshot.receipt.reason == "authentication_rejected":
-                return "rejected"
+            latest = self._latest_operation(conn, selector)
+        if latest is None:
             return None
+        if latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN:
+            return "unconfirmed"
+        if latest.state is AccountOperationStage.REJECTED and latest.receipt.reason == "authentication_rejected":
+            return "rejected"
         return None
 
     def permit_unknown_release(self, operation_id: UUID) -> None:
-        """Allow the next release of one unconfirmed reconnect claim, for a sign-in retry.
+        """Allow the next release of one unconfirmed sign-in claim.
 
-        Only the claim holder, in the unknown stage and of reconnect kind, can be
-        released. The permit covers one release and is revoked by the caller.
+        Only the claim holder, in the unknown stage and with a sign-in kind, can be
+        released. The permit covers one release and is revoked by the caller. The
+        account keeps its unconfirmed hold: only a reconnect can be admitted for it.
         """
         with self._transaction() as conn:
             body = parse_account_json(self._row(conn, operation_id)["body"])
@@ -1125,7 +1137,7 @@ class AccountTransactionStore:
                 head is None
                 or head["claim"] != str(operation_id)
                 or body["stage"] != AccountOperationStage.AUTHENTICATION_UNKNOWN.value
-                or body["identity"]["kind"] != AccountMutationKind.RECONNECT.value
+                or body["identity"]["kind"] == AccountMutationKind.REMOVE.value
             ):
                 raise AccountOperationConflict
         self._unknown_release = operation_id
