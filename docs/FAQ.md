@@ -58,8 +58,10 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 
 ### Which brokers are available?
 
-Dhan, Groww, INDmoney, Kotak Neo and Upstox. All five connect read-only, shown as
-Connected (read). Live orders are not sent to any broker. Setup steps are in
+The broker list offers Dhan and Kotak Neo. A broker session cannot be started
+from the terminal today. A native Dhan or Kotak Neo account shows Connected (read)
+after a read check succeeds. Live orders are not sent to any broker. Practice and
+example data work without a broker. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
