@@ -906,11 +906,9 @@ An option position with no last price is not sent. Square off then reads
 ticket opens instead.
 
 In Practice, an exit that only reduces a position fills at once at the last
-price when that price is within its limit. It does not need tick capture.
-When tick capture is off and the last price is outside the limit, the exit is
-refused with HTTP 400 `The last price is outside the limit.` A new Practice
-**LIMIT** or stop order still needs tick capture, and without it is HTTP 503
-`Practice LIMIT and stop orders require tick capture to be running`.
+price when that price is within its limit. When the last price is outside the
+limit, the exit is refused with HTTP 400 `The last price is outside the limit.`
+A new Practice **LIMIT** or stop order returns 503.
 
 **Stop-loss and target.** A Live bracket goes out as separate orders through
 `POST /api/v1/orders/bracket`: the entry plus exactly one stop-loss or one
