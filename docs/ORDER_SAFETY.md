@@ -58,7 +58,7 @@ verified lot is a different sentence, also shown once, inline:
 `Not placed. The lot size for <name> isn't verified.`
 `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. The Practice sandbox returns
 that sentence as HTTP 400 with `status: error` and no `code` field, and
-it does not fill the order. NIFTY 1,800, BANKNIFTY 900, FINNIFTY 1,800,
+it does not fill the order. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200,
 MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order
 above the cap, with HTTP 400 and code `quantity_admission`. A broker
 `freeze_qty` on the order refuses the same way and is used ahead of that
