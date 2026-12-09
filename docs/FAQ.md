@@ -58,11 +58,9 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 
 ### Which brokers are available?
 
-The broker list offers Dhan and Kotak Neo. A native Dhan or Kotak Neo account
-shows Connected (read) after a read check succeeds. Connected (read) means the
-account was only read. A Live order is sent only after Live is unlocked and every
-safety check passes. Practice and
-example data work without a broker. See
+The broker list offers Dhan and Kotak Neo. Dhan and Kotak Neo connect as
+**Connected (read)**: the account is only read. Kotak Neo stays read only. A Live
+write returns 503. Practice and example data work without a broker. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
