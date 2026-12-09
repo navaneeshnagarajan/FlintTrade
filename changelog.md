@@ -31,7 +31,7 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 - **AI Centre tab renamed to Analysis.** The AI Centre tab and panel title that read Signals now read Analysis, and the panel no longer repeats a "Trading Signals" heading. The signal list and the signals API are unchanged.
 
-- **Mode, broker, and decision-model docs.** The Mode chip is taken from the JWT session claim (`explore`, `practice`, or `live`) and shows **Example**, **Practice**, **Live**, or **Unavailable**. An unconfirmed claim shows Unavailable, never Example. Connected (read) is a broker status, not a Mode and not a menu item. Choosing Practice as Guest opens Setup and does not call `POST /v1/auth/mode`. The Status row is labelled Decision model. Its value can be Downloading. `GET /api/v1/operator/status` reports that check under `decision_model`. The market chip reads Transition only from 7 December 2026. The Practice sandbox is no longer described as paper trading. A broker session still cannot be started from the terminal. Bug reports and the security policy list Practice and Live as Modes. The product modes page is published at `/docs/product-modes`, and `/product-modes` opens that same page.
+- **Mode, broker, and decision-model docs.** The Mode chip is taken from the JWT session claim (`explore`, `practice`, or `live`) and shows **Example**, **Practice**, **Live**, or **Unavailable**. An unconfirmed claim shows Unavailable, never Example. Connected (read) is a broker status, not a Mode and not a menu item. Choosing Practice as Guest opens Setup and does not call `POST /v1/auth/mode`. The Status row is labelled Decision model. Its value can be Downloading. `GET /api/v1/operator/status` reports that check under `decision_model`. The market chip reads Transition only from 7 December 2026. Practice is no longer described as paper trading. Bug reports and the security policy list Practice and Live as Modes. The product modes page is published at `/docs/product-modes`, and `/product-modes` opens that same page.
 
 - **Entry admission and the runner session are separate answers.** `accepts_new_entries` is true only when a new risk-increasing order would be admitted, and it matches order admission and market timings. `session_active` stays true through the runner's exit window, including MCX until 23:55 and NCDEX at the 17:00 gate. The practice strategy tick and the autonomous trader keep running through the exit window. A new risk-increasing order needs both the runner session and admission. An exit or square-off needs only the runner session, so cash auction entry does not open a new order after 15:30. Square-off times, NCDEX standard hours, and the timings payload are unchanged. The old scheduler open check remains as a deprecated alias of the runner session.
 
@@ -163,16 +163,17 @@ Versioning: [Semantic Versioning](https://semver.org/).
   `{error: broker_account_cutover_unavailable}`. Native HTTP account and
   market-data reads return `409` with zero provider calls. The terminal still
   calls those routes, so Setup → Brokers and Settings → Brokers show that
-  response rather than a working native session. Practice mode and example
-  data work without a broker. Live order placement stays disabled unless it
-  is explicitly unlocked and every safety layer passes. Service connections
+  response rather than a working native session. Example runs on sample data
+  without a broker. Practice fills market orders on stocks and futures at the
+  live price from a connected broker. Live order placement stays disabled
+  unless it is explicitly unlocked and every safety layer passes. Service connections
   remain inert only.
 
 - **Desk routes, one Practice place path, and desk polling.** `/positions`,
   `/holdings`, `/monitoring`, `/schedules`, and `/glossary` open the screen
   that owns that book. `/login` opens sign-in. Practice places go through
-  the admitted order route only; Settings does not place. A missing price
-  says so plainly, or fills at the last stored close. The Trade book starts
+  the admitted order route only; Settings does not place. A missing live
+  price refuses the order and says so plainly. The Trade book starts
   open. Desk reads pause while the tab is hidden and back off after HTTP 429.
 
 - **Laya chip, runtime key, and snapshot launch.** The desk polls

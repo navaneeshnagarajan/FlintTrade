@@ -1048,8 +1048,7 @@ The tab explains: “Example runs on sample data without a broker. Practice fill
 then use **Open Trade desk**. That link opens `/trade`, which opens Terminal, and preserves the selected
 Mode; it does not silently switch to Practice or Live. Use the Order Pad to
 place a simulated order, then review simulated orders, positions and P&L.
-Practice uses virtual funds, and simulated fills do not guarantee the same
-results in Live trading. Broker sandbox setup is not a prerequisite.
+Simulated fills do not guarantee the same results in Live trading.
 
 Under `/learn` → Glossary → Lot Size, the index-lot line follows the loaded
 instrument master, with contract expiry months where available. When a
