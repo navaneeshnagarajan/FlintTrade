@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { stopLossLimitPrice } from "@/lib/orderRules";
+import type { BrokerAccount } from "@/types/broker";
 import {
+  bestAsk,
+  bestBid,
+  chartLiveRefusal,
   chipQuote,
   exitCapRefusal,
   exitStage,
   freshnessBadge,
   indexChartReason,
+  limitFromDepth,
   nudgedPrice,
   oneClickBlockReason,
-  oneClickHeld,
+  optionStopMarketRefusal,
   orderNeedsTickCapture,
   orderTypeAtPrice,
   railMode,
@@ -18,6 +24,7 @@ import {
   stageMenuHeader,
   stageMenuItems,
   stagedChecks,
+  stopLineLabel,
   tradableContract,
   workingDragRefusal,
 } from "../chartOrderEntry";
@@ -105,26 +112,41 @@ describe("chart order entry", () => {
   });
 
   it("stages an exit one percent from LTP on the side that can rest", () => {
-    expect(exitStage("long", "SL", 100, 0.05)).toMatchObject({ side: "SELL", type: null, price: 99 });
+    expect(exitStage("long", "SL", 100, 0.05)).toMatchObject({ side: "SELL", type: "SL", price: 99 });
     expect(exitStage("long", "TGT", 100, 0.05)).toMatchObject({ side: "SELL", type: "LMT", price: 101 });
-    expect(exitStage("short", "SL", 100, 0.05)).toMatchObject({ side: "BUY", type: null, price: 101 });
+    expect(exitStage("short", "SL", 100, 0.05)).toMatchObject({ side: "BUY", type: "SL", price: 101 });
   });
 
   it("blocks One-click with the mode, stale, and replay sentences", () => {
-    expect(oneClickBlockReason({ mode: "explore", broker: "Zerodha", staleSeconds: null, replay: false, combined: false }))
+    expect(oneClickBlockReason({ mode: "explore", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: false }))
       .toBe("One-click is unavailable for Example");
-    expect(oneClickBlockReason({ mode: "unavailable", broker: "Zerodha", staleSeconds: null, replay: false, combined: false }))
+    expect(oneClickBlockReason({ mode: "unavailable", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: false }))
       .toBe("One-click is unavailable because the session mode couldn't be confirmed. Sign in again or reload.");
-    expect(oneClickBlockReason({ mode: "live", broker: "dhan", staleSeconds: null, replay: false, combined: false }))
+    expect(oneClickBlockReason({
+      mode: "live",
+      accounts: [nativeAccount("dhan", "dhan-1", true)],
+      activeAccountId: "native:dhan:dhan-1",
+      staleSeconds: null,
+      replay: false,
+      combined: false,
+    })).toBe("Not placed. Live orders can't be sent to Dhan. Use Practice.");
+    expect(oneClickBlockReason({
+      mode: "live",
+      accounts: [],
+      activeAccountId: null,
+      staleSeconds: null,
+      replay: false,
+      combined: false,
+    })).toBe("Not placed. No execution account set.");
+    expect(oneClickBlockReason({ mode: "practice", accounts: [], activeAccountId: null, staleSeconds: 8, replay: false, combined: false }))
       .toBeNull();
-    expect(oneClickHeld("live")).toBe(true);
-    expect(oneClickBlockReason({ mode: "practice", broker: "dhan", staleSeconds: 11, replay: false, combined: false }))
-      .toBeNull();
-    expect(oneClickBlockReason({ mode: "practice", broker: "Zerodha", staleSeconds: null, replay: true, combined: false }))
+    expect(oneClickBlockReason({ mode: "practice", accounts: [], activeAccountId: null, staleSeconds: 11, replay: false, combined: false }))
+      .toBe("One-click off. Price data is 11s old.");
+    expect(oneClickBlockReason({ mode: "practice", accounts: [], activeAccountId: null, staleSeconds: null, replay: true, combined: false }))
       .toBe("Replay is on. Orders are off until replay ends.");
-    expect(oneClickBlockReason({ mode: "practice", broker: "Zerodha", staleSeconds: null, replay: false, combined: true }))
+    expect(oneClickBlockReason({ mode: "practice", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: true }))
       .toBe("One-click is off for combined charts. Review each basket.");
-    expect(oneClickBlockReason({ mode: "practice", broker: "Zerodha", staleSeconds: null, replay: false, combined: false }))
+    expect(oneClickBlockReason({ mode: "practice", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: false }))
       .toBeNull();
   });
 
@@ -147,10 +169,15 @@ describe("chart order entry", () => {
     expect(stale.reviewEnabled).toBe(true);
     expect(stale.refusal).toBeNull();
 
-    const live = stageGuards({ ...staleInput(), mode: "live", broker: "dhan" });
+    const live = stageGuards({
+      ...staleInput(),
+      mode: "live",
+      accounts: [nativeAccount("dhan", "dhan-1", true)],
+      activeAccountId: "native:dhan:dhan-1",
+    });
     expect(live.reviewEnabled).toBe(false);
     expect(live.canStage).toBe(true);
-    expect(live.refusal).toBeNull();
+    expect(live.refusal).toBe("Not placed. Live orders can't be sent to Dhan. Use Practice.");
   });
 
   it("locks staging while the order status is unknown", () => {
@@ -167,8 +194,8 @@ describe("chart order entry", () => {
     });
     expect(chipQuote("BUY", null, null, 142.5)).toEqual({
       label: "BUY",
-      price: null,
-      tooltip: null,
+      price: 142.5,
+      tooltip: "No depth. Limit set at LTP 142.50.",
     });
   });
 
@@ -211,13 +238,13 @@ describe("chart order entry", () => {
       sessionOpen: true,
       lastTickAt: tick,
       now: tick + 1000,
-    }).label).toBeNull();
+    }).label).toBe("Live · 09:20:00 IST");
     expect(freshnessBadge({
       replay: false,
       sessionOpen: true,
       lastTickAt: tick,
       now: tick + 11_000,
-    }).label).toBeNull();
+    }).label).toBe("Stale · last tick 09:20:00 IST · 11s");
     expect(freshnessBadge({
       replay: true,
       sessionOpen: true,
@@ -238,6 +265,55 @@ describe("chart order entry", () => {
     }).label).toBe("—");
   });
 
+  it("names the active native account, then the primary, then the only one", () => {
+    const dhan = nativeAccount("dhan", "dhan-1", false);
+    const upstox = nativeAccount("upstox", "up-1", true);
+    expect(chartLiveRefusal([dhan, upstox], "native:dhan:dhan-1"))
+      .toBe("Not placed. Live orders can't be sent to Dhan. Use Practice.");
+    expect(chartLiveRefusal([dhan, upstox], null))
+      .toBe("Not placed. Live orders can't be sent to Upstox. Use Practice.");
+    expect(chartLiveRefusal([dhan], null))
+      .toBe("Not placed. Live orders can't be sent to Dhan. Use Practice.");
+    expect(chartLiveRefusal([dhan, { ...upstox, is_primary: false }], null))
+      .toBe("Not placed. No execution account set.");
+    expect(chartLiveRefusal([], null)).toBe("Not placed. No execution account set.");
+  });
+
+  it("takes the best bid and ask the way the order ladder does", () => {
+    const bids = [{ price: 120, quantity: 0 }, { price: 119.5, quantity: 10 }, { price: 121, quantity: 4 }];
+    const asks = [{ price: 122, quantity: 3 }, { price: 121.5, quantity: 0 }, { price: 123, quantity: 8 }];
+    expect(bestBid(bids)).toBe(121);
+    expect(bestAsk(asks)).toBe(122);
+    expect(bestBid([{ price: 10, quantity: 0 }])).toBeNull();
+  });
+
+  it("sets the limit at LTP when depth has no price", () => {
+    expect(limitFromDepth("BUY", 120, null, 142.5)).toEqual({
+      price: 142.5,
+      helper: "No depth. Limit set at LTP 142.50.",
+    });
+    expect(limitFromDepth("SELL", 120.5, 121, 142.5)).toEqual({ price: 120.5, helper: null });
+  });
+
+  it("prices a stop from the dragged trigger and the rules limit", () => {
+    const trigger = 137.5;
+    const limit = stopLossLimitPrice({
+      symbol: "NIFTY 25900 CE",
+      exchange: "NFO",
+      exitAction: "SELL",
+      trigger,
+    });
+    expect(limit).not.toBeNull();
+    expect(stopLineLabel(trigger, limit as number)).toBe(
+      `SL 137.50 · Lmt ${(limit as number).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+    );
+  });
+
+  it("blocks an option stop-market with the options rule", () => {
+    expect(optionStopMarketRefusal("NIFTY 25900 CE", "NFO"))
+      .toBe("FlintTrade · Stop-market orders aren't accepted on options. Use stop-limit.");
+  });
+
   it("keeps the multi-leg rollback line", () => {
     expect(ROLLBACK_STATUS_UNKNOWN).toBe("Rollback status unknown. Check Positions.");
   });
@@ -254,6 +330,19 @@ describe("chart order entry", () => {
     expect(railMode(1280)).toBe("sheet");
   });
 });
+
+function nativeAccount(broker: string, accountId: string, primary: boolean): BrokerAccount {
+  return {
+    account_id: accountId,
+    broker,
+    label: broker,
+    status: "connected",
+    connected_at: null,
+    error_message: null,
+    is_primary: primary,
+    source: "native",
+  };
+}
 
 function staleInput() {
   return {

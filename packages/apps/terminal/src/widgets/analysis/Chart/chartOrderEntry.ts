@@ -1,10 +1,14 @@
 import { UNAVAILABLE_ONE_CLICK_TITLE } from "@/widgets/trading/Scalper/exploreGate";
+import { FEED_STALE_AFTER_MS } from "@/lib/feedFreshness";
+import { resolveNativeDataAccount } from "@/lib/marketDataScope";
 import {
   formatIndianQuantity,
   lotSizeNotConfirmedReason,
   maxPlaceableQuantity,
   quantityAdmissionRefusal,
 } from "@/lib/orderGuards";
+import { brokerDisplayName, evaluateOrderRules, stopLossLimitPrice } from "@/lib/orderRules";
+import type { BrokerAccount } from "@/types/broker";
 
 export type ChartSide = "BUY" | "SELL";
 export type ChartOrderType = "LMT" | "SL" | "SL-M";
@@ -26,7 +30,23 @@ export function indexChartReason(symbol: string): string {
 
 export const TICK_CAPTURE_OFF = "Tick capture off. Limit and stop orders need it in Practice.";
 export const TICK_CAPTURE_NOT_PLACED = "Not placed. Tick capture off. Start it to place limit and stop orders.";
+export const NO_EXECUTION_ACCOUNT = "Not placed. No execution account set.";
+export const NO_DEPTH_HELPER = "No depth. Limit set at LTP {price}.";
 export const ROLLBACK_STATUS_UNKNOWN = "Rollback status unknown. Check Positions.";
+
+export function chartLiveRefusal(
+  accounts: readonly BrokerAccount[],
+  activeAccountId: string | null,
+): string {
+  const account = resolveNativeDataAccount([...accounts], activeAccountId);
+  const name = account ? brokerDisplayName(account.broker) : "";
+  if (!account || !name || name === "Broker") return NO_EXECUTION_ACCOUNT;
+  return `Not placed. Live orders can't be sent to ${name}. Use Practice.`;
+}
+
+export function feedIsStale(ageMs: number): boolean {
+  return ageMs > FEED_STALE_AFTER_MS;
+}
 
 export function orderNeedsTickCapture(orderType: "MARKET" | "LIMIT" | "SL" | "SL-M"): boolean {
   return orderType !== "MARKET";
@@ -110,6 +130,8 @@ export interface StageGuardInput {
   broker?: string;
   replay: boolean;
   statusUnknown: boolean;
+  accounts?: readonly BrokerAccount[];
+  activeAccountId?: string | null;
   exit: boolean;
   openQty: number;
   workingExitQty: number;
@@ -153,7 +175,12 @@ export function stageGuards(input: StageGuardInput): StageGuardResult {
     if (cap) return { refusal: cap, reviewEnabled: false, canStage: true, quantity };
   }
   if (input.mode === "live") {
-    return { refusal: null, reviewEnabled: false, canStage: true, quantity };
+    return {
+      refusal: chartLiveRefusal(input.accounts ?? [], input.activeAccountId ?? null),
+      reviewEnabled: false,
+      canStage: true,
+      quantity,
+    };
   }
   if (input.mode === "explore") {
     return { refusal: null, reviewEnabled: true, canStage: true, quantity };
@@ -206,23 +233,27 @@ export function exitStage(
   const raw = above ? ltp * 1.01 : ltp * 0.99;
   return {
     side: sell ? "SELL" : "BUY",
-    type: kind === "SL" ? null : "LMT",
+    type: kind === "SL" ? "SL" : "LMT",
     price: snapToTick(raw, tick),
   };
 }
 
 export function oneClickBlockReason(input: {
   mode: ChartSessionMode;
-  broker: string;
+  accounts: readonly BrokerAccount[];
+  activeAccountId: string | null;
   staleSeconds: number | null;
   replay: boolean;
   combined: boolean;
 }): string | null {
   if (input.mode === "explore") return "One-click is unavailable for Example";
   if (input.mode === "unavailable") return UNAVAILABLE_ONE_CLICK_TITLE;
-  if (input.mode === "live") return null;
+  if (input.mode === "live") return chartLiveRefusal(input.accounts, input.activeAccountId);
   if (input.replay) return REPLAY_ORDERS_OFF;
   if (input.combined) return "One-click is off for combined charts. Review each basket.";
+  if (input.staleSeconds != null && feedIsStale(input.staleSeconds * 1000)) {
+    return `One-click off. Price data is ${input.staleSeconds}s old.`;
+  }
   return null;
 }
 
@@ -234,13 +265,20 @@ export function chipQuote(
   side: ChartSide,
   bid: number | null,
   ask: number | null,
-  _ltp: number | null,
+  ltp: number | null,
 ): { label: string; price: number | null; tooltip: string | null } {
   const quote = side === "SELL" ? bid : ask;
   if (quote != null && Number.isFinite(quote) && quote > 0) {
     return { label: `${side} ${formatOrderPrice(quote)}`, price: quote, tooltip: null };
   }
-  return { label: side, price: null, tooltip: null };
+  if (ltp == null || !Number.isFinite(ltp) || ltp <= 0) {
+    return { label: side, price: null, tooltip: null };
+  }
+  return {
+    label: side,
+    price: ltp,
+    tooltip: NO_DEPTH_HELPER.replace("{price}", formatOrderPrice(ltp)),
+  };
 }
 
 export type LineNudge = "up" | "down" | "up-10" | "down-10" | "page-up" | "page-down";
@@ -328,11 +366,71 @@ export function freshnessBadge(input: {
     return { label: `Closed · last ${parts.day} ${parts.month} ${parts.hour}:${parts.minute} IST` };
   }
   if (input.lastTickAt == null) return { label: "—" };
-  return { label: null };
+  const ageMs = input.now - input.lastTickAt;
+  const age = Math.floor(ageMs / 1000);
+  const parts = istParts(input.lastTickAt);
+  const clock = `${parts.hour}:${parts.minute}:${parts.second} IST`;
+  if (feedIsStale(ageMs)) return { label: `Stale · last tick ${clock} · ${age}s` };
+  return { label: `Live · ${clock}` };
 }
 
 export function railMode(viewportWidth: number): RailMode {
   if (viewportWidth >= 2000) return "wide";
   if (viewportWidth >= 1400) return "medium";
   return "sheet";
+}
+
+export function bestBid(levels: readonly { price: number; quantity: number }[]): number | null {
+  const prices = levels.filter((level) => level.quantity > 0 && level.price > 0).map((level) => level.price);
+  return prices.length > 0 ? Math.max(...prices) : null;
+}
+
+export function bestAsk(levels: readonly { price: number; quantity: number }[]): number | null {
+  const prices = levels.filter((level) => level.quantity > 0 && level.price > 0).map((level) => level.price);
+  return prices.length > 0 ? Math.min(...prices) : null;
+}
+
+export function limitFromDepth(
+  side: ChartSide,
+  bid: number | null,
+  ask: number | null,
+  ltp: number | null,
+): { price: number | null; helper: string | null } {
+  const quote = side === "SELL" ? bid : ask;
+  if (quote != null && Number.isFinite(quote) && quote > 0) return { price: quote, helper: null };
+  if (ltp == null || !Number.isFinite(ltp) || ltp <= 0) return { price: null, helper: null };
+  return { price: ltp, helper: NO_DEPTH_HELPER.replace("{price}", formatOrderPrice(ltp)) };
+}
+
+export function stopLimitForTrigger(input: {
+  symbol: string;
+  exchange: string;
+  side: ChartSide;
+  trigger: number;
+  brokerType?: string | null;
+}): { trigger: number; limit: number } | null {
+  const limit = stopLossLimitPrice({
+    symbol: input.symbol,
+    exchange: input.exchange,
+    exitAction: input.side,
+    trigger: input.trigger,
+    broker: input.brokerType,
+    product: "MIS",
+  });
+  if (limit == null || !Number.isFinite(limit) || limit <= 0) return null;
+  return { trigger: input.trigger, limit };
+}
+
+export function stopLineLabel(trigger: number, limit: number): string {
+  return `SL ${formatOrderPrice(trigger)} · Lmt ${formatOrderPrice(limit)}`;
+}
+
+export function optionStopMarketRefusal(symbol: string, exchange: string): string | null {
+  const hit = evaluateOrderRules({
+    symbol,
+    exchange,
+    orderType: "SL-M",
+    action: "SELL",
+  }).find((row) => row.rule_id === "options-stop-market-not-sent" && row.level === "block");
+  return hit ? `${hit.source} · ${hit.message}` : null;
 }

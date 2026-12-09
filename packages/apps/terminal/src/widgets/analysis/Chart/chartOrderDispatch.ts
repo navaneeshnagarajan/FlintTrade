@@ -1,17 +1,23 @@
-import { placeOrder } from "@/services/api";
+import { cancelOrder, modifyOrder, placeOrder } from "@/services/api";
 import { extractBrokerOrderId } from "@/lib/orderGuards";
 import {
   instrumentOrderKey,
   readUnknownOrderSubmits,
   submitOrderOnce,
 } from "@/lib/orderSubmitGuard";
-import { presentSubmitError } from "@/lib/orderOutcome";
+import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
 import { orderReviewDescription, orderSuccessToast } from "@/lib/modeVocabulary";
 import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
-import type { PlaceOrderParams } from "@/types/api";
+import { addPendingCancels } from "@/lib/pendingOrderCancels";
+import type { AccountAuthorityIdentity } from "@/hooks/useDataScope";
+import type { ModifyOrderParams, PlaceOrderParams } from "@/types/api";
 import {
+  chartLiveRefusal,
+  formatOrderPrice,
+  optionStopMarketRefusal,
   orderNeedsTickCapture,
   stageGuards,
+  stopLimitForTrigger,
   TICK_CAPTURE_NOT_PLACED,
   type ChartOrderType,
   type StageGuardInput,
@@ -40,7 +46,17 @@ function apiOrderType(type: ChartOrderType): PlaceOrderParams["orderType"] {
 
 export function chartPlaceParams(input: StageGuardInput & { quantity: number }): PlaceOrderParams | null {
   const orderType = apiOrderType(input.type);
-  if (orderType !== "LIMIT") return null;
+  if (orderType === "SL-M") return null;
+  const stop = orderType === "SL"
+    ? stopLimitForTrigger({
+      symbol: input.symbol,
+      exchange: input.exchange,
+      side: input.side,
+      trigger: input.price,
+      brokerType: input.broker,
+    })
+    : null;
+  if (orderType === "SL" && stop == null) return null;
   return {
     symbol: input.symbol,
     exchange: input.exchange,
@@ -48,8 +64,8 @@ export function chartPlaceParams(input: StageGuardInput & { quantity: number }):
     orderType,
     product: "MIS",
     quantity: input.quantity,
-    price: input.price,
-    triggerPrice: 0,
+    price: orderType === "SL" ? stop?.limit ?? 0 : input.price,
+    triggerPrice: orderType === "SL" ? input.price : 0,
     strategy: CHART_ORDER_SOURCE,
     ...(input.lotVerified && input.lotSize != null ? { lotSize: input.lotSize } : {}),
     ...(input.exit ? { exitOnly: true } : {}),
@@ -73,8 +89,16 @@ export async function dispatchChartOrder(input: ChartDispatchInput): Promise<Cha
   if (input.mode === "explore") {
     return { outcome: "example", helper: orderReviewDescription("explore") };
   }
-  if (input.mode === "live") return { outcome: "refused", reason: null };
-  if (input.type === "SL" || input.type === "SL-M") return { outcome: "unbuilt" };
+  if (input.mode === "live") {
+    return {
+      outcome: "refused",
+      reason: chartLiveRefusal(input.accounts ?? [], input.activeAccountId ?? null),
+    };
+  }
+  if (input.type === "SL-M") {
+    const blocked = optionStopMarketRefusal(input.symbol, input.exchange);
+    if (blocked) return { outcome: "refused", reason: blocked };
+  }
   const guard = stageGuards(input);
   if (!guard.reviewEnabled || guard.refusal || guard.quantity == null) {
     return {
@@ -115,5 +139,83 @@ export async function dispatchChartOrder(input: ChartDispatchInput): Promise<Cha
     }
     return { outcome: "rejected", reason: presented.message };
   }
+}
+
+export async function dispatchChartModify(input: {
+  tickCaptureOff: boolean;
+  orderType: ModifyOrderParams["orderType"];
+  authority: AccountAuthorityIdentity;
+  params: ModifyOrderParams;
+}): Promise<ChartDispatchResult> {
+  if (input.tickCaptureOff && orderNeedsTickCapture(input.orderType)) {
+    return { outcome: "refused", reason: TICK_CAPTURE_NOT_PLACED };
+  }
+  try {
+    await modifyOrder(input.params, input.authority);
+    return { outcome: "accepted", toast: "Modify requested" };
+  } catch (error) {
+    const tickCapture = tickCaptureServerRefusal(error);
+    if (tickCapture) return { outcome: "rejected", reason: tickCapture };
+    const presented = presentSubmitError(error);
+    if (presented.kind === "unknown") return { outcome: "unknown", reason: ORDER_STATUS_UNKNOWN };
+    return { outcome: "rejected", reason: `Not modified. ${presented.message}.` };
+  }
+}
+
+export async function dispatchChartCancel(input: {
+  scope: string;
+  orderId: string;
+  strategy: string;
+  authority: AccountAuthorityIdentity;
+  listUpdatedAt: number;
+}): Promise<ChartDispatchResult> {
+  try {
+    const result = await cancelOrder(input.orderId, input.strategy, input.authority);
+    const presented = presentCancelResult(result);
+    if (presented.kind === "cancelled") return { outcome: "accepted", toast: "Order cancelled" };
+    if (presented.kind === "rejected") {
+      return { outcome: "rejected", reason: `Not cancelled. ${presented.message}. Check Orders.` };
+    }
+    addPendingCancels(input.scope, [input.orderId], Date.now(), input.listUpdatedAt);
+    return { outcome: "accepted", toast: "Cancellation requested" };
+  } catch (error) {
+    const presented = presentCancelResult(undefined, error);
+    if (presented.kind === "unknown" || presented.kind === "cancel_requested") {
+      addPendingCancels(input.scope, [input.orderId], Date.now(), input.listUpdatedAt);
+      return { outcome: "unknown", reason: ORDER_STATUS_UNKNOWN };
+    }
+    return { outcome: "rejected", reason: `Not cancelled. ${presented.message}. Check Orders.` };
+  }
+}
+
+const ALERTS_KEY = "flinttrade:alerts";
+
+export function addChartPriceAlert(input: {
+  symbol: string;
+  exchange: string;
+  price: number;
+  ltp: number | null;
+}): string {
+  const raw = localStorage.getItem(ALERTS_KEY);
+  let current: unknown[] = [];
+  if (raw) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) current = parsed;
+    } catch {
+      current = [];
+    }
+  }
+  const alert = {
+    id: `chart-${crypto.randomUUID()}`,
+    symbol: input.symbol,
+    exchange: input.exchange,
+    condition: input.ltp != null && input.price < input.ltp ? "below" as const : "above" as const,
+    targetPrice: input.price,
+    createdAt: new Date().toISOString(),
+    status: "armed" as const,
+  };
+  localStorage.setItem(ALERTS_KEY, JSON.stringify([alert, ...current]));
+  return `Alert at ${formatOrderPrice(input.price)} added.`;
 }
 
