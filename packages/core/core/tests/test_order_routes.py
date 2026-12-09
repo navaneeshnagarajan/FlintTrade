@@ -1254,7 +1254,7 @@ class TestPracticeMode:
         )
         recorder.add_symbols.assert_not_called()
 
-    def test_practice_place_closes_long_and_short_and_squares_off(self, flask_app, client):
+    def test_practice_place_closes_long_and_short_and_squares_off(self, flask_app, client, monkeypatch):
         """Opposite /place orders flatten a long and a short and book net P&L.
 
         Square-off of two open positions is the same place route, once per row.
@@ -1265,7 +1265,7 @@ class TestPracticeMode:
 
         engine = SandboxEngine(db_path=":memory:")
         flask_app.config["DATA_SANDBOX_ENGINE"] = engine
-        flask_app.config["REGISTRY"] = _practice_registry(connected=True)
+        monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=True))
         headers = _auth_headers(mode="practice")
 
         def place(symbol: str, action: str, quantity: int, price: float) -> None:
@@ -1698,9 +1698,10 @@ def _place_practice_ltp(client, **overrides):
     )
 
 
-def test_marked_live_price_without_a_broker_is_refused(flask_app, client):
+def test_marked_live_price_without_a_broker_is_refused(flask_app, client, monkeypatch):
     sandbox = _practice_sandbox()
     flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=False))
 
     resp = _place_practice_ltp(client)
 
@@ -1731,6 +1732,23 @@ def test_marked_live_price_with_a_connected_broker_fills(flask_app, client, monk
     assert resp.status_code == 200
     assert sandbox.place_order.call_args.kwargs["price"] == 812.4
     assert sandbox.place_order.call_args.kwargs["price_source"] == "ltp"
+
+
+def test_practice_agent_live_price_without_a_broker_is_refused(flask_app, client, monkeypatch):
+    sandbox = _practice_sandbox()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=False))
+
+    resp = client.post(
+        "/api/v1/orders/place",
+        json={**_SAMPLE_ORDER_BODY, "price": 812.4, "price_basis": "ltp"},
+        headers=_auth_headers(mode="practice"),
+        environ_overrides={"flinttrade.practice_agent_guard": lambda body, positions, orders: None},
+    )
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    sandbox.place_order.assert_not_called()
 
 
 def test_practice_limit_order_marked_live_price_is_not_refused(flask_app, client):

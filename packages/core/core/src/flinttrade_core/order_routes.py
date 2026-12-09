@@ -31,10 +31,8 @@ Blueprint prefix: ``/v1/orders``
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import math
-import os
 import re
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -61,6 +59,7 @@ from .order_outcome import (
     cancel_acknowledgement,
     single_leg_outcomes,
 )
+from .order_rules import table_messages
 from .rate_limiter import rate_limit
 
 logger = logging.getLogger("flinttrade.order_routes")
@@ -3020,13 +3019,7 @@ def _resolve_practice_exit_fill(
 _PRACTICE_MARKET_TYPES = frozenset({"MARKET", "SL-M"})
 
 
-def _practice_messages() -> Mapping[str, str]:
-    table = os.path.join(os.path.dirname(__file__), "data", "order_rules.json")
-    with open(table, encoding="utf-8") as handle:
-        return json.load(handle)["messages"]
-
-
-PRACTICE_NO_LIVE_PRICE: str = _practice_messages()["practice_no_live_price"]
+PRACTICE_NO_LIVE_PRICE: str = table_messages()["practice_no_live_price"]
 
 
 def _broker_connected() -> bool:
@@ -3042,8 +3035,6 @@ def _unverified_practice_ltp(body: Mapping[str, Any], order_type: str) -> bool:
     if order_type not in _PRACTICE_MARKET_TYPES:
         return False
     if str(body.get("price_basis") or "").strip().lower() != "ltp":
-        return False
-    if callable(request.environ.get("flinttrade.practice_agent_guard")):
         return False
     return not _broker_connected()
 
