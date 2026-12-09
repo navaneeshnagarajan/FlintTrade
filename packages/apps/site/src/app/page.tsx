@@ -1,4 +1,4 @@
-import { BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_VALUE_LINE, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
+import { BRAND_MODES_LINE, BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_VALUE_LINE, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
 import { ArrowRight, Bot, ExternalLink, ShieldCheck, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
 
@@ -15,7 +15,7 @@ const featureCards = [
   {
     icon: TerminalSquare,
     title: 'A self-hosted workflow workspace',
-    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace. Practice mode works without a broker.',
+    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace.',
   },
   {
     icon: ShieldCheck,
@@ -164,7 +164,7 @@ export default async function HomePage() {
         <div className="metric-rail" aria-label="Project facts">
           <div>
             <strong>Gateway</strong>
-            <span>Broker connections use the native gateway. Practice mode works without a broker. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+            <span>Broker connections use the native gateway. {BRAND_MODES_LINE} Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
           </div>
           <div>
             <strong>18</strong>
