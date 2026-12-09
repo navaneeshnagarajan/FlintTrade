@@ -462,7 +462,7 @@ Upstox adapter code exists but is not offered in the UI. A saved account for a b
 ### Design notes and the changelog
 
 Write the intended behaviour down before changing it. The public roadmap
-is [ROADMAP.md](../ROADMAP.md). [changelog.md](../changelog.md) records
+is [ROADMAP.md](../ROADMAP.md). [CHANGELOG.md](../CHANGELOG.md) records
 shipped behaviour only, not in-flight design.
 
 ---

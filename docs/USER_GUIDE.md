@@ -2465,7 +2465,7 @@ broker snapshot. Change it on the broker platform, not in FlintTrade.
 - **Question issue template:** for focused usage questions and setup help.
 - **GitHub Issues:** for bugs and feature requests (use the templates in
   `.github/ISSUE_TEMPLATE/`).
-- **security.md:** for security issues (private disclosure via GitHub
+- **SECURITY.md:** for security issues (private disclosure via GitHub
   Security Advisories).
 
 If your issue requires a backend log, attach the relevant lines from the

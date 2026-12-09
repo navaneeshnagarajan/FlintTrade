@@ -60,7 +60,7 @@ SITE_URL_FILES = [
     "packages/apps/site/src/lib/site-origin.test.ts",
     "packages/apps/site/src/lib/site-origin.ts",
     "packages/apps/site/src/lib/web-install-commands.ts",
-    "readme.md",
+    "README.md",
     "scripts/install/flinttrade-install.ps1",
     "scripts/install/flinttrade-install.sh",
     "scripts/install/flinttrade-uninstall.sh",

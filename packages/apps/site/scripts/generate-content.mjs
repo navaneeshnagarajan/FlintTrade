@@ -130,8 +130,8 @@ function githubFallbackUrl(kind, repoPath) {
 }
 
 const repositoryFileUrls = new Map([
-  ['changelog.md', githubFallbackUrl('blob', 'changelog.md')],
-  ['contributing.md', githubFallbackUrl('blob', 'contributing.md')],
+  ['CHANGELOG.md', githubFallbackUrl('blob', 'CHANGELOG.md')],
+  ['CONTRIBUTING.md', githubFallbackUrl('blob', 'CONTRIBUTING.md')],
   ['docs/releases/', githubFallbackUrl('tree', 'docs/releases')],
   ['docs/screenshots/', githubFallbackUrl('tree', 'docs/screenshots')],
   ['docs/setup/', githubFallbackUrl('tree', 'docs/setup')],
@@ -140,8 +140,8 @@ const repositoryFileUrls = new Map([
   ['disclaimer.md', githubFallbackUrl('blob', 'disclaimer.md')],
   ['flint.toml', githubFallbackUrl('blob', 'flint.toml')],
   ['LICENSE', githubFallbackUrl('blob', 'LICENSE')],
-  ['readme.md', githubFallbackUrl('blob', 'readme.md')],
-  ['security.md', githubFallbackUrl('blob', 'security.md')],
+  ['README.md', githubFallbackUrl('blob', 'README.md')],
+  ['SECURITY.md', githubFallbackUrl('blob', 'SECURITY.md')],
 ]);
 
 /**

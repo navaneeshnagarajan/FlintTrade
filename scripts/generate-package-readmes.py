@@ -113,7 +113,7 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     developer_guide = link_from_package(pkg_name, "docs/DEVELOPER_GUIDE.md")
     architecture = link_from_package(pkg_name, "docs/ARCHITECTURE.md")
     user_guide = link_from_package(pkg_name, "docs/USER_GUIDE.md")
-    contributing = link_from_package(pkg_name, "contributing.md")
+    contributing = link_from_package(pkg_name, "CONTRIBUTING.md")
     license_path = link_from_package(pkg_name, "LICENSE")
 
     entry_lines = "\n".join(f"- `{ep}`" for ep in entry_points)
@@ -164,7 +164,7 @@ This package's role in the wider FlintTrade architecture is documented in
 
 ## Contributing
 
-Contributions welcome. Please read [`contributing.md`]({contributing}) at the repo root before opening a pull request.
+Contributions welcome. Please read [`CONTRIBUTING.md`]({contributing}) at the repo root before opening a pull request.
 
 ## License
 

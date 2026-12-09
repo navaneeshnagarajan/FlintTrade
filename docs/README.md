@@ -18,7 +18,7 @@ in the repository notice and source headers.
 
 | File | Audience | One-line description |
 |---|---|---|
-| [readme.md](../readme.md) | Everyone | Repository landing page. |
+| [README.md](../README.md) | Everyone | Repository landing page. |
 | [disclaimer.md](../disclaimer.md) | Everyone | Beta-stage, no-advice, trading-risk, and user-responsibility notice. |
 | [INVENTORY.md](INVENTORY.md) | Everyone / Contributor | Build-status inventory — what is (a) built & working, (b) built but untested, (c) referenced but not built. |
 | [DESKTOP.md](DESKTOP.md) | User / Operator | End-user desktop app install, uninstall, configuration, and local build guide. |

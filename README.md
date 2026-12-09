@@ -309,7 +309,7 @@ each dependency does, exact-version sources, and the terminal's About screen.
 
 - **Try it locally:** run the [self-hosted web app or a desktop convenience install](#quickstart) and open Practice.
 - **Build with it:** read the [Developer Guide](docs/DEVELOPER_GUIDE.md) for repo layout, adding widgets, and adding broker adapters.
-- **Contribute:** see [contributing.md](contributing.md) for branch strategy, commit conventions, and good-first-issues.
+- **Contribute:** see [CONTRIBUTING.md](CONTRIBUTING.md) for branch strategy, commit conventions, and good-first-issues.
 
 ---
 
@@ -324,13 +324,13 @@ each dependency does, exact-version sources, and the terminal's About screen.
 | [Technology stack](docs/TECH_STACK.md) | Dependency purposes, version sources, and app build information |
 | [API Reference](docs/API.md) | First-party HTTP routes, authentication, Practice trading and native HTTP freeze |
 | [Disclaimer](disclaimer.md) | Beta-stage, no-advice, trading-risk, and user-responsibility notice |
-| [Changelog](changelog.md) | Release notes by version |
-| [Security](security.md) | Disclosure policy, supported versions, threat model |
+| [Changelog](CHANGELOG.md) | Release notes by version |
+| [Security](SECURITY.md) | Disclosure policy, supported versions, threat model |
 
 ## Community
 
 - [GitHub Issues](https://github.com/navaneeshnagarajan/FlintTrade/issues): bug reports, feature requests, and usage questions via the repository templates.
-- [contributing.md](contributing.md): how to propose changes, run tests, and open a PR.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to propose changes, run tests, and open a PR.
 
 ## Independence & attribution
 
@@ -344,8 +344,8 @@ FlintTrade as a network service, you must publish your modified source.
 
 ## Code of Conduct
 
-This project follows the Contributor Covenant. By participating you agree to abide by [code-of-conduct.md](code-of-conduct.md). Report unacceptable behaviour via GitHub.
+This project follows the Contributor Covenant. By participating you agree to abide by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Report unacceptable behaviour via GitHub.
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [contributing.md](contributing.md) before opening a PR. It covers branch naming, commit conventions, testing, and the documentation expectations for every change.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR. It covers branch naming, commit conventions, testing, and the documentation expectations for every change.

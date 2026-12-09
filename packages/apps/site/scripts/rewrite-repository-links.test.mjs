@@ -106,13 +106,13 @@ describe('rewriteRepositoryLink', () => {
   it('falls back to the allowlist when the path is absent from the working tree', () => {
     const isolatedRoot = mkdtempSync(join(tmpdir(), 'flinttrade-site-links-'));
     expect(
-      rewriteRepositoryLink('../changelog.md', 'docs/README.md', {
+      rewriteRepositoryLink('../CHANGELOG.md', 'docs/README.md', {
         ...rewriteOptions({ repoRoot: isolatedRoot }),
         repositoryFileUrls: new Map([
-          ['changelog.md', 'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/changelog.md'],
+          ['CHANGELOG.md', 'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/CHANGELOG.md'],
         ]),
       }),
-    ).toBe('https://github.com/navaneeshnagarajan/FlintTrade/blob/main/changelog.md');
+    ).toBe('https://github.com/navaneeshnagarajan/FlintTrade/blob/main/CHANGELOG.md');
   });
 
   it('infers well-known repo roots when generation has no local checkout', () => {

@@ -58,7 +58,7 @@ The mode system (Practice and Live; Connected (read) is a broker status, not a M
 
 ## Recognition
 
-If you'd like to be credited, we'll add your name (or chosen handle) to the next release's `changelog.md` under a "Security" subheading. If you'd rather stay anonymous, we'll respect that — just tell us in the report.
+If you'd like to be credited, we'll add your name (or chosen handle) to the next release's `CHANGELOG.md` under a "Security" subheading. If you'd rather stay anonymous, we'll respect that — just tell us in the report.
 
 ## Safe-harbour for researchers
 

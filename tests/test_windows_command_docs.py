@@ -16,7 +16,7 @@ identically to a tagged one, so ```` ``` ```` + ``make setup && make start`` was
 complete bypass of both rules; an untagged fence is now scanned line by line and
 every line that looks like a shell command is held to the same contract.
 
-It also pins the canonical one-line install/uninstall contract into readme.md and
+It also pins the canonical one-line install/uninstall contract into README.md and
 requires every per-OS setup page to tell the reader how to remove FlintTrade.
 
 The scan walks tracked files via ``git ls-files`` (not a filesystem glob) so that
@@ -391,10 +391,10 @@ def test_allowlist_globs_still_match_tracked_files() -> None:
     ],
 )
 def test_readme_carries_the_canonical_one_line_commands(label: str, command: str) -> None:
-    readme = _REPO_ROOT / "readme.md"
-    assert readme.is_file(), "root docs stay lowercase — readme.md must exist (never README.md)"
+    readme = _REPO_ROOT / "README.md"
+    assert readme.is_file(), "README.md must exist at the repo root"
     text = readme.read_text(encoding="utf-8")
-    assert command in text, f"readme.md is missing the verbatim {label} command: {command}"
+    assert command in text, f"README.md is missing the verbatim {label} command: {command}"
 
 
 @pytest.mark.unit
@@ -423,7 +423,7 @@ def test_every_per_os_setup_page_documents_uninstall(page: str, command: str) ->
 # markdown autolink syntax: `<http://127.0.0.1:5100>` is parsed as a JSX tag
 # named `http` with a namespace separator, and the compiler fails the whole
 # site build with "Unexpected character `/` (U+002F) before local name". This
-# broke the first Vercel deploy of the Windows-install branch — readme.md may
+# broke the first Vercel deploy of the Windows-install branch — README.md may
 # keep autolinks (GitHub renders them; it is not MDX-compiled), but every doc
 # the generator maps must spell URLs bare or as [text](url) links.
 # ---------------------------------------------------------------------------
