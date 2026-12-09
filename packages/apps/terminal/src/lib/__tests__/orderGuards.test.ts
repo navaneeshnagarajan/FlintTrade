@@ -13,6 +13,7 @@ import {
   checkFreezeQuantity,
   maxPlaceableQuantity,
   quantityAdmissionRefusal,
+  lotMultipleRefusal,
   quantityCapLabel,
   sliceOrderQuantities,
   NSE_INDEX_FREEZE_QUANTITY,
@@ -215,6 +216,8 @@ describe("checkFreezeQuantity", () => {
     expect(maxPlaceableQuantity("NIFTY", 65)).toBe(1755);
     expect(maxPlaceableQuantity("NIFTY-OCT2026-FUT", 65)).toBe(1755);
     expect(quantityCapLabel(65, 1755)).toBe("Lot 65 · Max 1,755 per order");
+    expect(quantityCapLabel(1100, 7700)).toBe("Lot 1,100 · Max 7,700 per order");
+    expect(lotMultipleRefusal(1100)).toBe("Quantity must be a multiple of the lot size (1,100).");
     expect(checkFreezeQuantity("NIFTY", 1755, null, 65)).toBeNull();
     expect(1755 % 65).toBe(0);
   });

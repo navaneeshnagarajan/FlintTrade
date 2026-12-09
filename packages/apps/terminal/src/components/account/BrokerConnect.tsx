@@ -41,7 +41,7 @@ import { BROKER_ACCOUNTS_QUERY_KEY, useBrokerAccounts } from "@/hooks/useBrokerA
 import { useAccountResultFence } from "@/hooks/useAccountResultFence";
 import { clearBrokerFault } from "@/stores/operatorSignalStore";
 import { canPromotePrimaryAccount, reconnectCooldownSeconds, signInNotice } from "@/lib/brokerAccountRules";
-import { CooldownLine, ReconnectButton } from "@/components/account/ReconnectButton";
+import { ReconnectButton, RowLine } from "@/components/account/ReconnectButton";
 import { brokerAccountKey, useBrokerStore } from "@/stores/brokerStore";
 import {
   captureAuthSessionFence,
@@ -942,7 +942,9 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                 && honest !== "Connected"
                 && honest !== "Connected (read)";
               const detail = !connectedReadBroker
-                ? ` · ${CONNECTED_READ_LABEL}`
+                ? connected
+                  ? ` · ${CONNECTED_READ_LABEL}`
+                  : " · No live session"
                 : moneyPathChrome
                   ? ` · ${honest}`
                   : notice
@@ -983,23 +985,27 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       {connectedReadBroker && a.read_only ? " · read-only" : ""}
                       {detail}
                     </div>
-                    {notice && (
-                      <div className={`text-xs mt-0.5 ${a.sign_in === "rejected" ? "text-loss" : "text-warning"}`}>
-                        {notice.line}
-                      </div>
-                    )}
-                    {!connected && !notice && (needsFreshLogin || retryLater) && a.error_message && (
-                      <div className="text-xxs text-warning mt-0.5">{a.error_message}</div>
-                    )}
-                    <CooldownLine until={cooldownUntil} />
+                    <RowLine
+                      until={cooldownUntil}
+                      fallback={
+                        notice
+                          ? {
+                              text: notice.line,
+                              className: `text-xs mt-0.5 ${a.sign_in === "rejected" ? "text-loss" : "text-warning"}`,
+                            }
+                          : !connected && (needsFreshLogin || retryLater) && a.error_message
+                            ? { text: a.error_message, className: "text-xxs text-warning mt-0.5" }
+                            : null
+                      }
+                    />
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  {canSetPrimary && (
+                  {canSetPrimary && connectedReadBroker && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Set ${a.broker} ${a.account_id} as primary`}
+                      aria-label={`Set ${brokerName} ${a.account_id} as primary`}
                       onClick={() => setPrimaryMutation.mutate({ adapter: a.broker, account: a.account_id })}
                       disabled={setPrimaryMutation.isPending}
                     >
@@ -1045,9 +1051,9 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Disconnect ${a.broker} ${a.account_id}`}
+                            aria-label={`Disconnect ${brokerName} ${a.account_id}`}
                             aria-disabled="true"
-                            className="cursor-not-allowed opacity-70"
+                            className="cursor-not-allowed text-text-muted"
                           >
                             <Trash2 className="size-4" aria-hidden="true" />
                           </Button>
@@ -1061,9 +1067,13 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Disconnect ${a.broker} ${a.account_id}`}
-                      onClick={() => removeMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                      disabled={removeMutation.isPending}
+                      aria-label={`Disconnect ${brokerName} ${a.account_id}`}
+                      aria-disabled={removeMutation.isPending ? "true" : undefined}
+                      className={removeMutation.isPending ? "cursor-not-allowed text-text-muted" : undefined}
+                      onClick={() => {
+                        if (removeMutation.isPending) return;
+                        removeMutation.mutate({ adapter: a.broker, account: a.account_id });
+                      }}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </Button>

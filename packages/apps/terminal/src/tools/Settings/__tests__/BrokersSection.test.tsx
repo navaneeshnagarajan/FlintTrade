@@ -1513,8 +1513,8 @@ describe("BrokersSection — re-authentication (G5/G7)", () => {
 describe("BrokersSection — primary account selection", () => {
   const CONNECTED_NON_PRIMARY = makeNativeAccount({
     account_id: "UPX1",
-    broker: "upstox",
-    label: "Upstox",
+    broker: "dhan",
+    label: "Dhan",
     status: "connected",
     is_primary: false,
   });
@@ -1530,13 +1530,13 @@ describe("BrokersSection — primary account selection", () => {
   it("can set a connected native account as primary", async () => {
     (setPrimaryBrokerAccount as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
     renderSection();
-    await waitFor(() => expect(screen.getByLabelText(/set upstox UPX1 as primary/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/set dhan UPX1 as primary/i)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByLabelText(/set upstox UPX1 as primary/i));
+    fireEvent.click(screen.getByLabelText(/set dhan UPX1 as primary/i));
 
     await waitFor(() =>
       expect(setPrimaryBrokerAccount).toHaveBeenCalledWith(
-        expect.objectContaining({ source: "native", broker: "upstox", account_id: "UPX1" }),
+        expect.objectContaining({ source: "native", broker: "dhan", account_id: "UPX1" }),
         expect.any(String),
       ),
     );
@@ -1620,7 +1620,7 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     renderSection();
 
     expect(await screen.findByText("Upstox swing · UPX1")).toBeInTheDocument();
-    expect(screen.getByText("Upstox · Connected (read)")).toBeInTheDocument();
+    expect(screen.getByText("Upstox · No live session")).toBeInTheDocument();
     expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
   });
 
@@ -1632,7 +1632,7 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     );
     renderSection();
 
-    expect(await screen.findByText("Upstox Pro · Connected (read)")).toBeInTheDocument();
+    expect(await screen.findByText("Upstox Pro · No live session")).toBeInTheDocument();
   });
 
   it("offers Disconnect and nothing else for the row", async () => {
@@ -1769,7 +1769,7 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     }));
     renderSection();
 
-    expect(await screen.findByText("Upstox · Connected (read)")).toBeInTheDocument();
+    expect(await screen.findByText("Upstox · No live session")).toBeInTheDocument();
     expect(screen.queryByText(/No reply from/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /reconnect upstox|connect again upstox/i })).not.toBeInTheDocument();
     const disconnect = screen.getByLabelText(/disconnect upstox UPX1/i);
@@ -1795,10 +1795,10 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     expect(counting).toHaveAttribute("aria-disabled", "true");
     expect(counting).not.toBeDisabled();
     expect(counting).toHaveClass("tabular-nums");
-    expect(screen.getByText(/^Not sent\. Reconnect available in [12]s\.$/)).toHaveClass("text-warning");
+    expect(screen.getByText(/^Not sent\. Retry in [12]s\.$/)).toHaveClass("text-warning");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     counting.focus();
-    expect((await screen.findAllByText(/^Reconnect available in [12]s\.$/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/^Not sent\. Retry in [12]s\.$/)).length).toBeGreaterThan(0);
     fireEvent.click(counting);
     expect(reconnectBrokerAccount).toHaveBeenCalledTimes(1);
 
@@ -1816,7 +1816,7 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
 
     fireEvent.click(await screen.findByLabelText(/re-authenticate dhan D1/i));
 
-    expect(await screen.findByText(/^Not sent\. Reconnect available in (30|29)s\.$/)).toHaveClass("text-warning");
+    expect(await screen.findByText(/^Not sent\. Retry in (30|29)s\.$/)).toHaveClass("text-warning");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -1842,5 +1842,64 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     const button = await screen.findByRole("button", { name: action });
     expect(button).toBeEnabled();
     expect(button).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("shows Connected (read) on a driverless row only while it is connected", async () => {
+    listed(
+      makeNativeAccount({ account_id: "GRW-1", broker: "groww", status: "connected" }),
+      makeNativeAccount({ account_id: "UP-DOWN", broker: "upstox", status: "token_expired" }),
+    );
+    renderSection();
+
+    expect(await screen.findByText("Groww · Connected (read)")).toBeInTheDocument();
+    expect(screen.getByText("Upstox · No live session")).toBeInTheDocument();
+    expect(screen.queryByText("Upstox · Connected (read)")).not.toBeInTheDocument();
+  });
+
+  it("does not offer Set primary on a driverless row", async () => {
+    listed(makeNativeAccount({ account_id: "GRW-1", broker: "groww", status: "connected", is_primary: false }));
+    renderSection();
+
+    await screen.findByText("Groww · Connected (read)");
+    expect(screen.queryByLabelText(/as primary/i)).not.toBeInTheDocument();
+  });
+
+  it("names the broker by its display name on the Disconnect button", async () => {
+    listed(makeNativeAccount({ status: "connected" }));
+    renderSection();
+
+    expect(await screen.findByRole("button", { name: "Disconnect Dhan D1" })).toBeInTheDocument();
+  });
+
+  it("keeps the Reconnect button width fixed and names the retry wait while counting", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
+    (reconnectBrokerAccount as ReturnType<typeof vi.fn>).mockRejectedValue(cooldownRefusal(5));
+    renderSection();
+
+    const before = await screen.findByRole("button", { name: "Reconnect Dhan D1" });
+    expect(before).toHaveClass("min-w-40");
+    fireEvent.click(before);
+
+    const counting = await screen.findByRole("button", { name: /^Reconnect Dhan D1, retry in [1-5]s$/ });
+    expect(counting).toHaveClass("min-w-40");
+    expect(counting).toHaveClass("text-text-muted");
+    expect(counting).not.toHaveClass("opacity-70");
+    expect(counting).toHaveAttribute("aria-disabled", "true");
+    const lines = screen.getAllByText(/^Not sent\. Retry in [1-5]s\.$/);
+    expect(lines).toHaveLength(1);
+    expect(screen.queryByText("No reply from Dhan. Reconnect to retry.")).not.toBeInTheDocument();
+    counting.focus();
+    await waitFor(() => expect(screen.getAllByText(/^Not sent\. Retry in [1-5]s\.$/).length).toBeGreaterThan(1));
+  });
+
+  it("keeps a held Disconnect focusable and muted without dimming", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
+    renderSection();
+
+    const disconnect = await screen.findByRole("button", { name: "Disconnect Dhan D1" });
+    expect(disconnect).toHaveAttribute("aria-disabled", "true");
+    expect(disconnect).toHaveClass("text-text-muted");
+    expect(disconnect).not.toHaveClass("opacity-70");
+    expect(disconnect).not.toBeDisabled();
   });
 });

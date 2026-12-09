@@ -224,13 +224,13 @@ def over_max_refusal(symbol: str, placeable: int) -> str:
 
 def lot_multiple_refusal(lot_size: int) -> str:
     """Refusal when the quantity is under the cap but not a whole number of lots."""
-    return LOT_MULTIPLE_REFUSAL.format(lot=lot_size)
+    return LOT_MULTIPLE_REFUSAL.format(lot=format_indian_quantity(lot_size))
 
 
 def quantity_cap_label(lot_size: int, placeable: int) -> str:
     """Muted helper under Quantity. Never names the raw freeze."""
     return QUANTITY_CAP_LABEL.format(
-        lot=lot_size,
+        lot=format_indian_quantity(lot_size),
         cap=format_indian_quantity(placeable),
     )
 

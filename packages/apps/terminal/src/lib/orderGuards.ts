@@ -342,7 +342,7 @@ export function formatIndianQuantity(value: number): string {
 
 /** Same lot sentence as order admission. Shown under Quantity in Practice and Live. */
 export function lotMultipleRefusal(lotSize: number): string {
-  return LOT_MULTIPLE_REFUSAL.replace("{lot}", String(lotSize));
+  return LOT_MULTIPLE_REFUSAL.replace("{lot}", formatIndianQuantity(lotSize));
 }
 
 /**
@@ -359,7 +359,7 @@ export function freezeQuantityRefusal(symbol: string, placeable: number): string
 /** Muted helper under Quantity. Never names the raw freeze. */
 export function quantityCapLabel(lotSize: number, placeable: number): string {
   return QUANTITY_CAP_LABEL
-    .replace("{lot}", String(lotSize))
+    .replace("{lot}", formatIndianQuantity(lotSize))
     .replace("{cap}", formatIndianQuantity(placeable));
 }
 

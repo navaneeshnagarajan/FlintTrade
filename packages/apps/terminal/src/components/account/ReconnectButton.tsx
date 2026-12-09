@@ -15,6 +15,10 @@ export function useSecondsUntil(until: number | undefined): number {
   return until === undefined ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
 }
 
+export function retryInLine(seconds: number): string {
+  return `Not sent. Retry in ${seconds}s.`;
+}
+
 interface ReconnectButtonProps {
   label: string;
   /** Epoch ms when the server cooldown ends, from its retry-after value. */
@@ -23,35 +27,44 @@ interface ReconnectButtonProps {
   onReconnect: () => void;
 }
 
-export function CooldownLine({ until }: { until: number | undefined }) {
+interface RowLineProps {
+  until: number | undefined;
+  /** The row's own notice line, shown while no cooldown runs. */
+  fallback: { text: string; className: string } | null;
+}
+
+export function RowLine({ until, fallback }: RowLineProps) {
   const seconds = useSecondsUntil(until);
-  if (seconds === 0) return null;
-  return <div className="text-xs mt-0.5 text-warning">Not sent. Reconnect available in {seconds}s.</div>;
+  if (seconds > 0) {
+    return <div className="text-xs mt-0.5 text-warning">{retryInLine(seconds)}</div>;
+  }
+  if (fallback === null) return null;
+  return <div className={fallback.className}>{fallback.text}</div>;
 }
 
 export function ReconnectButton({ label, until, pending, onReconnect }: ReconnectButtonProps) {
   const seconds = useSecondsUntil(until);
   const counting = seconds > 0;
-  const button = (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-label={label}
-      aria-disabled={counting ? "true" : undefined}
-      className={`min-w-[7.5rem] tabular-nums ${counting ? "cursor-not-allowed opacity-70" : ""}`}
-      onClick={counting ? undefined : onReconnect}
-      disabled={pending}
-    >
-      <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
-      {counting ? `Reconnect ${seconds}s` : "Reconnect"}
-    </Button>
-  );
+  const blocked = counting || pending;
+  const [tipOpen, setTipOpen] = useState(false);
   return (
     <TooltipProvider delayDuration={200}>
-      <Tooltip open={counting ? undefined : false}>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <Tooltip open={counting && tipOpen} onOpenChange={setTipOpen}>
+        <TooltipTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={counting ? `${label}, retry in ${seconds}s` : label}
+            aria-disabled={blocked ? "true" : undefined}
+            className={`min-w-40 tabular-nums ${blocked ? "cursor-not-allowed text-text-muted" : ""}`}
+            onClick={blocked ? undefined : onReconnect}
+          >
+            <RefreshCw className={`size-4 ${pending ? "animate-spin" : ""}`} aria-hidden="true" />
+            {counting ? `Reconnect ${seconds}s` : "Reconnect"}
+          </Button>
+        </TooltipTrigger>
         <TooltipContent side="top" className="max-w-60 text-xs">
-          Reconnect available in {seconds}s.
+          {retryInLine(seconds)}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
