@@ -11,18 +11,8 @@ reuses the verified tools, rebuilds FlintTrade and rewrites the launcher.
    flinttrade-web stop
    ```
 
-2. Run the install command for your system.
-
-   ```bash
-   # macOS / Linux
-   curl -fsSL https://flinttrade.vercel.app/web-install.sh | bash
-   ```
-
-   ```powershell
-   # Windows 10/11
-   # Run in a normal (non-Administrator) PowerShell window
-   irm https://flinttrade.vercel.app/web-install.ps1 | iex
-   ```
+2. Run the install command for your system. The macOS, Linux and Windows
+   commands are in [Quickstart](QUICKSTART.md#1-install-flinttrade).
 
 3. Start FlintTrade and check the version.
 
@@ -62,15 +52,12 @@ directory that no install receipt names. Use a separate clone for development. S
 The default version is `main`. Pass a branch, tag or commit to install that
 version instead.
 
-```bash
-# macOS / Linux
-curl -fsSL https://flinttrade.vercel.app/web-install.sh | bash -s -- --ref <branch-tag-or-commit>
-```
+On macOS and Linux, add `--ref <branch-tag-or-commit>` after `bash -s --` on the
+install command in [Quickstart](QUICKSTART.md#1-install-flinttrade). On Windows,
+set the variable before the Windows install command:
 
 ```powershell
-# Windows 10/11
 $env:FLINTTRADE_REF = "<branch-tag-or-commit>"
-irm https://flinttrade.vercel.app/web-install.ps1 | iex
 ```
 
 After a git-less install, the installer prints the commit it installed. Pass that
@@ -84,8 +71,8 @@ commit as `--ref` to repeat the same install.
 | Answer yes to every prompt | `--yes` | `FLINTTRADE_YES` |
 | Do not offer to start FlintTrade | `--no-launch` | `FLINTTRADE_NO_LAUNCH` |
 
-On macOS and Linux, add the flag after `bash -s --`, for example
-`curl -fsSL https://flinttrade.vercel.app/web-install.sh | bash -s -- --dry-run`.
+On macOS and Linux, add the flag after `bash -s --` on the install command in
+[Quickstart](QUICKSTART.md#1-install-flinttrade), for example `--dry-run`.
 On Windows, set the variable to `1` in the same window before the `irm` command,
 for example `$env:FLINTTRADE_DRY_RUN = "1"`. A non-interactive macOS or Linux
 session needs `--yes`, or the installer stops and says so.

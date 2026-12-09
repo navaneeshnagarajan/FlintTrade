@@ -8,16 +8,8 @@ Answers on install, upgrade, Practice, brokers, static IP, the API and the licen
 
 Run one command. It needs no Python, Node, git or make.
 
-```bash
-# macOS / Linux
-curl -fsSL https://flinttrade.vercel.app/web-install.sh | bash
-```
-
-```powershell
-# Windows 10/11
-# Run in a normal (non-Administrator) PowerShell window
-irm https://flinttrade.vercel.app/web-install.ps1 | iex
-```
+The macOS, Linux and Windows commands are in
+[Quickstart](setup/QUICKSTART.md#1-install-flinttrade).
 
 Open http://127.0.0.1:5100 and complete Setup. No `.env` file is required. See
 [Quickstart](setup/QUICKSTART.md) and [Installation](USER_GUIDE.md#1-installation).
