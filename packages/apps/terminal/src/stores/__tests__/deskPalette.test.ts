@@ -41,6 +41,7 @@ describe("desk palette source", () => {
       text: "#e7eaee",
       textSecondary: "#aab2bb",
       textMuted: "#8a939d",
+      textDisabled: "#8a939d",
       accent: "#5aa9ff",
     });
     expect(graphite?.dark.colors.elevated).toBe("#161a1f");
@@ -68,6 +69,7 @@ describe("desk palette source", () => {
       text: "#111418",
       textSecondary: "#3d4550",
       textMuted: "#5b6470",
+      textDisabled: "#5b6470",
       accent: "#1a62bd",
     });
     expect(graphite?.light.colors.elevated).toBe("#f7f8fa");
@@ -171,6 +173,7 @@ describe("desk palette runtime", () => {
     expect(cssVar("--color-text-primary")).toBe("#e7eaee");
     expect(cssVar("--color-text-secondary")).toBe("#aab2bb");
     expect(cssVar("--color-text-muted")).toBe("#8a939d");
+    expect(cssVar("--color-text-disabled")).toBe("#8a939d");
     expect(cssVar("--color-accent")).toBe("#5aa9ff");
     expect(cssVar("--color-profit")).toBe("#3ecf8e");
     expect(cssVar("--color-loss")).toBe("#ff6b6b");
@@ -207,6 +210,7 @@ describe("desk palette runtime", () => {
     expect(cssVar("--color-text-primary")).toBe("#111418");
     expect(cssVar("--color-text-secondary")).toBe("#3d4550");
     expect(cssVar("--color-text-muted")).toBe("#5b6470");
+    expect(cssVar("--color-text-disabled")).toBe("#5b6470");
     expect(cssVar("--color-accent")).toBe("#1a62bd");
     expect(cssVar("--color-profit")).toBe("#0f7a43");
     expect(cssVar("--color-loss")).toBe("#c62828");

@@ -120,7 +120,7 @@
     --color-text-primary: #e7eaee;
     --color-text-secondary: #aab2bb;
     --color-text-muted: #8a939d;
-    --color-text-disabled: #55556e;
+    --color-text-disabled: #8a939d;
     --color-ticker-venue: #f4f4f8;
     --color-mode-example: #aab2bb;
     --color-mode-practice: #f5b041;
@@ -224,7 +224,7 @@
       --color-text-primary: #111418;
       --color-text-secondary: #3d4550;
       --color-text-muted: #5b6470;
-      --color-text-disabled: #a1a1aa;
+      --color-text-disabled: #5b6470;
       --color-ticker-venue: #1a1a1e;
       --color-mode-example: #3d4550;
       --color-mode-practice: #8a5a00;
@@ -282,6 +282,7 @@
     --color-practice-chip: var(--color-mode-practice);
     --color-live-chip: var(--color-mode-live);
     --color-border-control: #858e99;
+    --color-text-disabled: #5b6470;
     --color-atm-bg: #eaf1fb;
     --color-itm-bg: #f6f8fb;
     --chart-grid: #eef0f3;
@@ -552,3 +553,31 @@ html.theme-light .text-blue-500 {
 
 /* ---------- Balanced headings ---------- */
 h1, h2, h3 { text-wrap: balance; }
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+button[aria-disabled="true"],
+input[aria-disabled="true"],
+select[aria-disabled="true"],
+textarea[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 1;
+  background-color: var(--color-surface-card);
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-default);
+}
+
+button:disabled:hover,
+input:disabled:hover,
+select:disabled:hover,
+textarea:disabled:hover,
+button[aria-disabled="true"]:hover,
+input[aria-disabled="true"]:hover,
+select[aria-disabled="true"]:hover,
+textarea[aria-disabled="true"]:hover {
+  background-color: var(--color-surface-card);
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-default);
+}
