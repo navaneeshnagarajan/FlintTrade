@@ -59,9 +59,8 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 ### Which brokers are available?
 
 The broker list offers Dhan and Kotak Neo. Live orders can't be sent to the
-broker. Broker-account writes return 503.
-Example runs on sample data without a broker. Practice fills at a connected
-broker's live price during market hours. See
+broker. Example runs on sample data without a broker. Practice fills at a
+connected broker's live price during market hours. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
