@@ -1825,7 +1825,7 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     expect(qtyInput).toHaveValue(1755);
   });
 
-  it("refuses BANKNIFTY 901 with the lot-aligned cap and keeps a non-lot under the cap", async () => {
+  it("refuses BANKNIFTY 601 with the lot-aligned cap and keeps a non-lot under the cap", async () => {
     mockGetSymbol.mockResolvedValue({
       symbol: "BANKNIFTY-OCT2026-FUT", name: "BANKNIFTY", exchange: "NFO",
       instrumenttype: "FUTIDX", lotsize: 30, tick_size: 0.05,
@@ -1833,12 +1833,12 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     render(<OrderPadWidget {...makeWidgetPanelProps({
       params: { symbol: "BANKNIFTY-OCT2026-FUT", exchange: "NFO" },
     })} />);
-    await screen.findByText("Lot 30 · Max 900 per order");
+    await screen.findByText("Lot 30 · Max 600 per order");
     const qtyInput = document.getElementById("orderpad-qty") as HTMLInputElement;
-    fireEvent.change(qtyInput, { target: { value: "901" } });
+    fireEvent.change(qtyInput, { target: { value: "601" } });
     fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Max 900 per order for BANKNIFTY. Place smaller orders.",
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
     );
     expect(screen.queryByText("Quantity must be a multiple of the lot size (30).")).not.toBeInTheDocument();
 
@@ -1848,7 +1848,7 @@ describe("OrderPadWidget F&O lot-size validation", () => {
       "Quantity must be a multiple of the lot size (30).",
     );
     expect(screen.queryByText(
-      "Max 900 per order for BANKNIFTY. Place smaller orders.",
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
     )).not.toBeInTheDocument();
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });

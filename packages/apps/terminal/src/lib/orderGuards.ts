@@ -237,7 +237,7 @@ export function checkOrderQuantityLimit(exchange: string, quantity: number): str
 /**
  * NSE index quantity freeze limits.
  *
- * NSE/FAOP/77189, effective 2 November 2026. These apply when the broker
+ * NSE/FAOP/77683, effective 1 December 2026. These apply when the broker
  * does not send `freeze_qty`. The circular does not publish lot sizes. An
  * order above the limit is refused whole. It is not split.
  * `sliceOrderQuantities` only proposes the slices a caller may send as
@@ -245,8 +245,8 @@ export function checkOrderQuantityLimit(exchange: string, quantity: number): str
  */
 export const NSE_INDEX_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
   NIFTY: 1800,
-  BANKNIFTY: 900,
-  FINNIFTY: 1800,
+  BANKNIFTY: 600,
+  FINNIFTY: 1200,
   MIDCPNIFTY: 2800,
   NIFTYNXT50: 600,
   NIFTYFPI: 8500,

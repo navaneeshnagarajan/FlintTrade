@@ -3,7 +3,7 @@
 
 NSE and BSE publish quantity freeze limits (QF limits) that cap the
 maximum quantity allowed in a single order for F&O instruments.
-NSE/FAOP/77189 (effective 2 November 2026) sets the index limits used
+NSE/FAOP/77683 (effective 1 December 2026) sets the index limits used
 when a broker does not supply ``freeze_qty``. An order above that limit
 is refused. It is not split. ``slice_order_quantities`` only proposes
 the slices a caller may send as separate orders.
@@ -19,8 +19,8 @@ CSV format (NSE freeze CSV)::
 
     SYMBOL,EXCHANGE,MAX_QTY
     NIFTY,NFO,1800
-    BANKNIFTY,NFO,900
-    FINNIFTY,NFO,1800
+    BANKNIFTY,NFO,600
+    FINNIFTY,NFO,1200
 
 Usage::
 
@@ -106,14 +106,14 @@ def _default_db_path() -> Path:
     return target
 
 
-# Index quantity freeze limits from NSE/FAOP/77189, effective 2 November 2026.
+# Index quantity freeze limits from NSE/FAOP/77683, effective 1 December 2026.
 # The circular does not publish lot sizes. A placeable order is this ceiling
 # rounded down to a whole number of lots. SENSEX and BANKEX are BSE names
 # and are not in that circular.
 _NSE_INDEX_FREEZE: dict[str, int] = {
     "NIFTY": 1_800,
-    "BANKNIFTY": 900,
-    "FINNIFTY": 1_800,
+    "BANKNIFTY": 600,
+    "FINNIFTY": 1_200,
     "MIDCPNIFTY": 2_800,
     "NIFTYNXT50": 600,
     "NIFTYFPI": 8_500,
@@ -597,7 +597,7 @@ class QuantityFreezeManager:
 
             SYMBOL,EXCHANGE,MAX_QTY
             NIFTY,NFO,1800
-            BANKNIFTY,NFO,900
+            BANKNIFTY,NFO,600
 
         Rows with missing or non-numeric MAX_QTY are skipped with a warning.
 

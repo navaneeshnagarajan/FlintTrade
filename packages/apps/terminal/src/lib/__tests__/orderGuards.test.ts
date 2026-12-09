@@ -197,7 +197,7 @@ describe("checkOrderQuantityLimit", () => {
 });
 
 describe("checkFreezeQuantity", () => {
-  it("uses NSE/FAOP/77189 when the broker does not send a freeze quantity", () => {
+  it("uses NSE/FAOP/77683 when the broker does not send a freeze quantity", () => {
     expect(checkFreezeQuantity("NIFTY 24500 CE", 1800)).toBeNull();
     expect(checkFreezeQuantity("NIFTY 24500 CE", 1820)).toBe(
       "Max 1,800 per order for NIFTY. Place smaller orders.",
@@ -205,7 +205,10 @@ describe("checkFreezeQuantity", () => {
     expect(checkFreezeQuantity("NIFTYNXT50-OCT2026-FUT", 601)).toBe(
       "Max 600 per order for NIFTYNXT50. Place smaller orders.",
     );
-    expect(checkFreezeQuantity("BANKNIFTY", 900)).toBeNull();
+    expect(checkFreezeQuantity("BANKNIFTY", 600)).toBeNull();
+    expect(checkFreezeQuantity("BANKNIFTY", 601)).toBe(
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
+    );
     expect(checkFreezeQuantity("SBIN", 100)).toBeNull();
   });
 
@@ -224,8 +227,8 @@ describe("checkFreezeQuantity", () => {
     expect(quantityAdmissionRefusal("NIFTY 24500 CE", 1800, 65)).toBe(
       "Max 1,755 per order for NIFTY. Place smaller orders.",
     );
-    expect(quantityAdmissionRefusal("BANKNIFTY", 901, 30)).toBe(
-      "Max 900 per order for BANKNIFTY. Place smaller orders.",
+    expect(quantityAdmissionRefusal("BANKNIFTY", 601, 30)).toBe(
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
     );
     expect(quantityAdmissionRefusal("NIFTY", 100, 65)).toBe(
       "Quantity must be a multiple of the lot size (65).",
@@ -233,11 +236,11 @@ describe("checkFreezeQuantity", () => {
     expect(quantityAdmissionRefusal("NIFTY", 1755, 65)).toBeNull();
   });
 
-  it("slices each index at its NSE/FAOP/77189 freeze quantity", () => {
+  it("slices each index at its NSE/FAOP/77683 freeze quantity", () => {
     const published: Readonly<Record<string, number>> = {
       NIFTY: 1800,
-      BANKNIFTY: 900,
-      FINNIFTY: 1800,
+      BANKNIFTY: 600,
+      FINNIFTY: 1200,
       MIDCPNIFTY: 2800,
       NIFTYNXT50: 600,
       NIFTYFPI: 8500,
@@ -254,6 +257,18 @@ describe("checkFreezeQuantity", () => {
     }
     expect(sliceOrderQuantities("NIFTY", 1755 * 2 + 65, 65)).toEqual([1755, 1755, 65]);
     expect(sliceOrderQuantities("NIFTYNXT50-OCT2026-FUT", 1200, lot)).toEqual([600, 600]);
+  });
+
+  it.each([
+    ["NIFTY", 1800],
+    ["BANKNIFTY", 600],
+    ["FINNIFTY", 1200],
+    ["MIDCPNIFTY", 2800],
+    ["NIFTYNXT50", 600],
+    ["NIFTYFPI", 8500],
+  ])("keeps %s at its freeze in one slice and splits one more", (symbol, freeze) => {
+    expect(sliceOrderQuantities(symbol, freeze, 1)).toEqual([freeze]);
+    expect(sliceOrderQuantities(symbol, freeze + 1, 1)).toEqual([freeze, 1]);
   });
 
   it("uses the broker freeze quantity ahead of the circular", () => {

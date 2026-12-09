@@ -51,7 +51,7 @@ def test_admit_place_accepts_a_quantity_at_the_freeze_limit(app_context: None) -
         {
             "symbol": "BANKNIFTY",
             "exchange": "NFO",
-            "quantity": 900,
+            "quantity": 600,
             "lot_size": 30,
         }
     ) is None
