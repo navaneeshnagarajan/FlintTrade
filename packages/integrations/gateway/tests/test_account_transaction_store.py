@@ -461,6 +461,21 @@ def test_authentication_unknown_and_abandonment_never_reopen(owned):
         store.settle(req.operation_id, state=c.AccountOperationStage.REJECTED, reason="changed")
 
 
+def test_only_an_unconfirmed_reconnect_can_be_released_for_retry(owned):
+    c, _, store, head = enrolled(owned)
+    req = request(owned, c, head)
+    store.admit(req)
+    with pytest.raises(vault.CredentialError):
+        store.permit_unknown_release(req.operation_id)
+    store.mark_authentication_started(req.operation_id)
+    store.settle(req.operation_id, state=c.AccountOperationStage.AUTHENTICATION_UNKNOWN, reason="outcome_unknown")
+    with pytest.raises(vault.CredentialError):
+        store.permit_unknown_release(req.operation_id)
+    with pytest.raises(vault.CredentialError):
+        store.release_claim(req.operation_id)
+    assert store.active_operation(store.owner_capability(owned[1].proof)).operation_id == req.operation_id
+
+
 def test_wrong_workspace_and_revoked_backend_refuse(owned):
     _, m = modules()
     with pytest.raises((ValueError, RuntimeError, vault.CredentialError)):

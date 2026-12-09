@@ -199,6 +199,73 @@ def test_unconfirmed_sign_in_stays_held_and_blocks_disconnect(workspace: Path, r
     assert disconnect["credential_present"] and disconnect["held"]
 
 
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_unconfirmed_sign_in_can_be_retried_by_reconnect(workspace: Path, restart: bool) -> None:
+    """Reconnect re-runs sign-in from a held unconfirmed state, and only sign-in."""
+    _run(workspace, "managed", "connect")
+    reports = _split(workspace, restart, "reopen", ["reconnect:timeout"], ["reconnect:ok"])
+    unconfirmed, retry = reports
+    assert unconfirmed["held"]
+    assert retry["status"] == 200
+    assert retry["body"]["receipt"]["state"] == "committed"
+    assert retry["body"]["receipt"]["credentialGeneration"] == 2
+    assert retry["body"]["runtimeStatus"] == "session_present"
+    assert retry["provider_calls"] == 1
+    assert retry["credential_present"] and not retry["held"]
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+@pytest.mark.parametrize(
+    "outcome,state,held",
+    [("timeout", "authentication_unknown", True), ("rejected", "rejected", False)],
+)
+def test_failed_retry_follows_the_normal_rules(
+    workspace: Path, restart: bool, outcome: str, state: str, held: bool
+) -> None:
+    """A retry with no reply stays held, and a rejected retry releases the hold."""
+    _run(workspace, "managed", "connect")
+    reports = _split(workspace, restart, "reopen", ["reconnect:timeout"], [f"reconnect:{outcome}", "disconnect"])
+    retry, disconnect = reports[1:]
+    assert retry["body"]["receipt"]["state"] == state
+    assert retry["provider_calls"] == 1
+    assert retry["held"] is held
+    if held:
+        assert disconnect["status"] in (409, 503)
+        assert disconnect["credential_present"]
+    else:
+        assert disconnect["status"] == 200
+        assert disconnect["body"]["runtimeStatus"] == "removed"
+
+
+_STATES = {
+    "healthy": ("managed", ["connect"]),
+    "rejected": ("managed", ["connect", "reconnect:rejected"]),
+    "unconfirmed": ("managed", ["connect", "reconnect:timeout"]),
+    "legacy": ("legacy", []),
+}
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+@pytest.mark.parametrize("state", list(_STATES))
+def test_every_account_state_has_an_action_that_succeeds(workspace: Path, state: str, restart: bool) -> None:
+    """No account state, before or after a restart, leaves the operator without a way forward."""
+    phase, prepare = _STATES[state]
+    actions = ["reconnect:ok"] if state == "healthy" else ["disconnect"]
+    if state == "unconfirmed":
+        actions = ["disconnect", "reconnect:ok"]
+    if restart:
+        _run(workspace, phase, *prepare)
+        reports = _run(workspace, "reopen", *actions)
+    else:
+        reports = _run(workspace, phase, *prepare, *actions)[len(prepare) :]
+    assert len(reports) == len(actions)
+    assert any(report["status"] == 200 for report in reports), reports
+    if state == "unconfirmed":
+        blocked, retried = reports
+        assert blocked["status"] in (409, 503)
+        assert retried["status"] == 200 and retried["body"]["receipt"]["state"] == "committed"
+
+
 @pytest.mark.unit
 def test_only_unambiguous_replies_count_as_rejection() -> None:
     """Dhan DH-901 and a Kotak Neo HTTP 401 reject; every other failure stays unconfirmed."""

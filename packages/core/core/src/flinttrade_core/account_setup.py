@@ -33,6 +33,7 @@ from .account_lifecycle_contracts import (
     AccountMutationKind,
     AccountMutationOutcome,
     AccountMutationRequest,
+    AccountOperationStage,
     canonical_account_json,
 )
 from .backend_instance import require_backend_lease_proof
@@ -503,6 +504,25 @@ class AccountSetup:
             self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
 
 
+    def _release_unconfirmed_reconnect(self, selector: BrokerSelector) -> None:
+        """Let a new reconnect replace this account's held unconfirmed sign-in.
+
+        The retry only re-runs sign-in. Any other held operation stays held.
+        """
+        held = self.store.active_operation(self.store.owner_capability(self.proof))
+        if (
+            held is None
+            or held.selector != selector
+            or held.kind is not AccountMutationKind.RECONNECT
+            or held.state is not AccountOperationStage.AUTHENTICATION_UNKNOWN
+        ):
+            return
+        coordinator = self._coordinators.get(held.operation_id) or self._recovery_coordinator
+        if coordinator is None:
+            raise AccountOperationConflict
+        coordinator.release_unconfirmed_reconnect(held.operation_id)
+        self._coordinators.pop(held.operation_id, None)
+
     def connect(
         self,
         body: dict[str, Any],
@@ -600,6 +620,8 @@ class AccountSetup:
                 body.get("credentials"),
             )
             self.store.existing_request(action)  # Conflict before creating a new volatile owner.
+            if original is None and kind is AccountMutationKind.RECONNECT:
+                self._release_unconfirmed_reconnect(selector)
             def admission() -> None:
                 """Recheck actual owners and coherent storage; recovery is fenced by phase."""
                 self._require_mutation_owners(empty_custody=kind is not AccountMutationKind.RECONNECT)
@@ -625,6 +647,11 @@ class AccountSetup:
                 self._coordinators[operation_id] = coordinator
             try:
                 return asyncio.run(coordinator.mutate(action, timeout=30.0))
+            except BaseException:
+                # A refused request that never reached the ledger owns nothing.
+                if self.store.existing_request(action) is None:
+                    self._coordinators.pop(operation_id, None)
+                raise
             finally:
                 # Only an unsettled attempt needs volatile callback custody.
                 # Terminal replay uses the durable original revisions/MAC;
