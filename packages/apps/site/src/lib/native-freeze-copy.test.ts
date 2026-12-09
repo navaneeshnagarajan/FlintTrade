@@ -1,7 +1,6 @@
 /**
  * Marketing-only copy must not sell native brokers as a working path.
- * Broker sessions are not available in the terminal today. Generated docs
- * are out of scope here.
+ * Generated docs are out of scope here.
  */
 
 import { readFileSync } from 'node:fs';
@@ -32,9 +31,8 @@ describe('site marketing copy after the native HTTP freeze', () => {
     expect(marketing).not.toContain('currently verified native');
   });
 
-  it('presents native adapters as evidence-gated, with no working session', () => {
+  it('presents native adapters as evidence-gated', () => {
     expect(homepage).toMatch(/Supported native brokers/);
-    expect(homepage).toContain('Broker sessions are not available in the terminal yet.');
     expect(homepage).toMatch(/evidence-gated/);
   });
 
