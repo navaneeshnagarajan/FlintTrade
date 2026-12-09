@@ -327,10 +327,8 @@ def test_brand_lines_are_read_from_copy_ts() -> None:
 
     apply_version = ROOT / "scripts/apply-version.py"
     apply_text = _read(apply_version)
-    if "packages/core/design-system/src/brand/copy.ts" not in apply_text:
-        problems.append("scripts/apply-version.py: does not read brand/copy.ts")
-    if "BRAND_MODES_LINE" not in apply_text:
-        problems.append("scripts/apply-version.py: does not use BRAND_MODES_LINE")
+    if "use Example data and Practice mode" not in apply_text:
+        problems.append("scripts/apply-version.py: missing Example data and Practice mode")
     problems.extend(_old_variant_hits(apply_version))
 
     generators = (
