@@ -85,6 +85,14 @@ def install_command(pkg_path: str, language: str) -> str:
     return f"uv pip install -e packages/{pkg_path}"
 
 
+def _entry_line(entry: str) -> str:
+    """Render one public-surface entry as a list item: path in code, then its role."""
+    path, sep, role = entry.partition(" — ")
+    if not sep:
+        return f"- `{entry}`"
+    return f"- `{path}`: {role}"
+
+
 def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     purpose = info["purpose"]
     language = info["language"]
@@ -116,13 +124,13 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     contributing = link_from_package(pkg_name, "CONTRIBUTING.md")
     license_path = link_from_package(pkg_name, "LICENSE")
 
-    entry_lines = "\n".join(f"- `{ep}`" for ep in entry_points)
+    entry_lines = "\n".join(_entry_line(str(ep)) for ep in entry_points)
 
     return f"""# {title}
 
 > {purpose}
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade)** — the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
 
 **Language:** {language}
 
@@ -151,7 +159,7 @@ root workspace.
 ```
 
 Run one command per line. They work unchanged in bash, zsh and Windows
-PowerShell — do not join them with `&&`, which Windows PowerShell 5.1 does not
+PowerShell. Do not join them with `&&`, which Windows PowerShell 5.1 does not
 support.
 
 For the full test matrix, see the contributor guide at [docs/DEVELOPER_GUIDE.md]({developer_guide}).
@@ -159,16 +167,16 @@ For the full test matrix, see the contributor guide at [docs/DEVELOPER_GUIDE.md]
 ## How this fits in
 
 This package's role in the wider FlintTrade architecture is documented in
-[docs/ARCHITECTURE.md]({architecture}). For end-user features it powers, see
+[docs/ARCHITECTURE.md]({architecture}). For the end-user features it provides, see
 [docs/USER_GUIDE.md]({user_guide}).
 
 ## Contributing
 
-Contributions welcome. Please read [`CONTRIBUTING.md`]({contributing}) at the repo root before opening a pull request.
+Contributions are welcome. Read [`CONTRIBUTING.md`]({contributing}) at the repo root before opening a pull request.
 
 ## License
 
-AGPL-3.0 — same as the parent repository. See [`LICENSE`]({license_path}) for the full text.
+AGPL-3.0. Same as the parent repository. See [`LICENSE`]({license_path}) for the full text.
 """
 
 
