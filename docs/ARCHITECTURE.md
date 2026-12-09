@@ -389,9 +389,7 @@ not go through the write router.
 
 The native account foundation provides immutable transaction contracts, an
 encrypted vault participant, a workspace commit witness and one app-lifetime
-runtime owner. Its coordinator is exercised with synthetic drivers. Production
-native account mutations still return `503` and native HTTP reads still return
-`409`; this foundation does not install a provider driver or complete broker sessions in the terminal.
+runtime owner. Its coordinator is exercised with synthetic drivers. This foundation does not install a provider driver or complete broker sessions in the terminal.
 
 Vault schema 4 retains credential incarnation and operation evidence while
 anchoring the current ledger and audit outbox in an authenticated head digest.

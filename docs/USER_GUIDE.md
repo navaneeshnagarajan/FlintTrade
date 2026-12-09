@@ -281,7 +281,6 @@ label plus `mode. Open the mode menu.` Choose **Practice** for simulated
 fills. Choosing **Practice** opens Setup and does not
 call `POST /v1/auth/mode` while the signed-in name is **Guest**.
 A Live session downgrades with that route. **Connected (read)** is not in the Mode menu.
-Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409.
 Choose **Live** only when the item is enabled. Opening the menu
 does not open the Live dialog. The first eligible Live choice opens
 **Turn on Live** with the line `Orders will be sent from this computer through your broker account. Losses from your own strategy or automation aren't covered by the exchange grievance process.`
