@@ -89,8 +89,8 @@ import { writePersistedAuthSession } from "@/lib/homeEntry";
 import { useAuthStore } from "@/stores/authStore";
 import { useModeStore } from "@/stores/modeStore";
 
-// Far in the future so a session in these tests never reads as expired, whatever the date.
-const SESSION_EXPIRES_AT = "2099-01-01T00:00:00+00:00";
+// One day ahead of the current time, so a session in these tests never reads as expired.
+const SESSION_EXPIRES_AT = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const PROGRESS_KEY = "flinttrade:setup-progress";
 
 /** Seed persisted progress on the Practice desk, after the vault is open. */
