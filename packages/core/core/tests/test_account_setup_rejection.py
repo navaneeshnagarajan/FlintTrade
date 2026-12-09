@@ -123,12 +123,16 @@ def _child(workspace: str, phase: str, actions: str) -> None:
         else:
             continue
         state = setup.credentials.selector_state(selector)
+        listed = client.get("/api/v1/native/accounts", headers=headers()).json["data"]["accounts"]
+        row = next((item for item in listed if item["account_id"] == "Synthetic"), None)
         report.append(
             {
                 "action": name,
                 "status": response.status_code,
                 "body": response.json,
                 "provider_calls": len(calls),
+                "listed": row is not None,
+                "sign_in": None if row is None else row.get("sign_in"),
                 "credential_present": state.present,
                 "held": setup.store.active_operation(setup.store.owner_capability(lease.proof)) is not None,
             }
@@ -174,10 +178,11 @@ def test_rejected_token_allows_disconnect_then_connect(workspace: Path, restart:
     assert rejected["body"]["runtimeStatus"] == "session_unavailable"
     assert rejected["provider_calls"] == 1
     assert rejected["credential_present"] and not rejected["held"]
+    assert rejected["sign_in"] == "rejected"
     assert disconnect["status"] == 200
     assert disconnect["body"]["runtimeStatus"] == "removed"
     assert disconnect["provider_calls"] == 0
-    assert not disconnect["credential_present"]
+    assert not disconnect["credential_present"] and not disconnect["listed"]
     assert connect["status"] == 200
     assert connect["body"]["receipt"]["state"] == "committed"
     assert connect["credential_present"] and not connect["held"]
@@ -197,6 +202,7 @@ def test_unconfirmed_sign_in_stays_held_and_blocks_disconnect(workspace: Path, r
     assert disconnect["body"]["error"] in {"account_setup_conflict", "broker_account_cutover_unavailable"}
     assert disconnect["provider_calls"] == 0
     assert disconnect["credential_present"] and disconnect["held"]
+    assert unconfirmed["sign_in"] == disconnect["sign_in"] == "unconfirmed"
 
 
 @pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
@@ -212,6 +218,7 @@ def test_unconfirmed_sign_in_can_be_retried_by_reconnect(workspace: Path, restar
     assert retry["body"]["runtimeStatus"] == "session_present"
     assert retry["provider_calls"] == 1
     assert retry["credential_present"] and not retry["held"]
+    assert retry["sign_in"] is None
 
 
 @pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])

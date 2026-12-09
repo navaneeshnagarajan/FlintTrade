@@ -1091,6 +1091,27 @@ class AccountTransactionStore:
             self._save(conn, row, body)
             return receipt
 
+    def sign_in_outcome(self, selector: BrokerSelector) -> str | None:
+        """Report the latest durable sign-in result for one account, for display only.
+
+        Returns "unconfirmed" while an unknown outcome is the latest operation,
+        "rejected" after a definite broker rejection, and None otherwise. Only
+        the newest operations are read, so the cost stays bounded.
+        """
+        self._require_owner()
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT body FROM account_operations ORDER BY rowid DESC LIMIT 200").fetchall()
+        for row in rows:
+            snapshot = _operation_snapshot(parse_account_json(row["body"]))
+            if snapshot.selector != selector:
+                continue
+            if snapshot.state is AccountOperationStage.AUTHENTICATION_UNKNOWN:
+                return "unconfirmed"
+            if snapshot.state is AccountOperationStage.REJECTED and snapshot.receipt.reason == "authentication_rejected":
+                return "rejected"
+            return None
+        return None
+
     def permit_unknown_release(self, operation_id: UUID) -> None:
         """Allow the next release of one unconfirmed reconnect claim, for a sign-in retry.
 
