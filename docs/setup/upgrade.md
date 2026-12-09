@@ -45,7 +45,7 @@ If the site is unreachable, use the repo-direct commands in
 | Toolchain | `~/.flinttrade/tools` | A verified tool at the pinned version is reused. A different version is downloaded and checked against its SHA-256 digest. |
 | Build | Inside the managed source | Rebuilt. |
 | Launcher | `~/.local/bin/flinttrade-web` on macOS and Linux, `flinttrade-web.cmd` on Windows | Rewritten. |
-| Install receipt | `~/.local/state/flinttrade-web/web-install.receipt` on macOS and Linux | Rewritten. The uninstaller removes only what the receipt names. |
+| Install receipt | `~/.local/state/flinttrade-web/web-install.receipt` on macOS and Linux, `%LOCALAPPDATA%\flinttrade-web\web-install.receipt` on Windows | Rewritten. The uninstaller removes only what the receipt names. |
 | Workspace and data | The `Workspace and data` path the installer prints | Not modified. |
 | Desktop shell | Its own launcher and source checkout | Not modified. |
 

@@ -41,11 +41,11 @@ the [disclaimer](../disclaimer.md).
 
 ### What is Practice?
 
-Practice is a Mode with simulated fills and no real money. Orders run in a local
-sandbox and never reach a broker. A fresh login opens in Practice. Practice and
+Practice is a Mode with simulated fills and no real money. Practice fills orders
+locally. Orders never reach a broker. A fresh login opens in Practice. Practice and
 example data work without a broker.
 
-An order is admitted by the decision model first. Then the sandbox fills it at a
+An order is admitted by the decision model first. Then Practice fills it at a
 live price or at the last stored close, or rests it until a live tick matches.
 See [Exercise the practice order path](API.md#61-exercise-the-practice-order-path).
 
@@ -66,8 +66,7 @@ example data work without a broker. See
 
 ### Do I need a static IP?
 
-You register a static IP with your broker before API orders are sent. FlintTrade
-does not apply for it. You add the IP in your broker's developer console. See
+You register a static IP with your broker before API orders are sent. You add the IP in your broker's developer console. See
 [Broker static IP](USER_GUIDE.md#broker-static-ip) and
 [Static IP setup](setup/static-ip-setup.md).
 
@@ -75,7 +74,7 @@ does not apply for it. You add the IP in your broker's developer console. See
 
 ### Is there a client SDK?
 
-No client SDK is published. Call the HTTP routes directly. The API reference has
+Call the HTTP routes directly. The API reference has
 a Python `requests` example. See [API reference](API.md#6-example-request--response).
 
 ### How are option and futures symbols written?
@@ -87,7 +86,7 @@ option, or `FUT` for a future. For example `NIFTY29DEC2626000CE`. See
 ### Can a script send FlintTrade a signal?
 
 Yes. A signed JSON request to a webhook endpoint logs a `signal` or `alert`.
-Webhooks do not place orders. See [Webhooks](WEBHOOKS.md).
+See [Webhooks](WEBHOOKS.md).
 
 ## Licence
 

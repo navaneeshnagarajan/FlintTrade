@@ -800,7 +800,7 @@ Request fields:
 | `variety` | string | no | `gtt` is refused with HTTP 422 `gtt_unsupported`. |
 
 A `MARKET` order with no live price fills at the last stored close. `LIMIT`, `SL` and
-`SL-M` orders rest in the sandbox until a live tick matches them.
+`SL-M` orders rest in Practice until a live tick matches them.
 
 Responses. The response values below are illustrative.
 
@@ -809,14 +809,14 @@ Responses. The response values below are illustrative.
 | Filled at the last stored close | 200 | `status` `COMPLETE`, `order_id`, `message` `Simulated at last close ₹24510.00 (12 min old)`, `price`, `price_source` `last_close`, `price_age_s`. |
 | Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: BUY 50 NIFTY @ 24510.00`. |
 | Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
-| Refused by the sandbox | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
-| No price | 400 | The sandbox refusal fields, with `message` `No price for NIFTY right now. Practice needs a live price or a recent close.` |
+| Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
+| No price | 400 | The Practice refusal fields, with `message` `No price for NIFTY right now. Practice needs a live price or a recent close.` |
 | Option outside market hours | 400 | `message` `Option prices go stale outside market hours. Try again when the market opens.` |
 | LIMIT or stop order, tick capture off | 503 | `message` `Practice LIMIT and stop orders require tick capture to be running`. |
 | No JWT with a `mode` claim | 401 | `message` `Authentication required — provide a valid JWT with a mode claim`. |
 | Example session | 403 | `code` `mode_blocked`. See [Error responses](#7-error-responses). |
 
-An order that passes the sandbox can carry `rule_results` (warnings and notes).
+An order that passes Practice can carry `rule_results` (warnings and notes).
 A refusal by the decision model is described under [Order submission](#order-submission).
 
 ```json
@@ -830,13 +830,11 @@ A refusal by the decision model is described under [Order submission](#order-sub
 }
 ```
 
-The handler returns the sandbox dict as-is. There is no `status: "success"`
-envelope on this path.
+The response is the Practice fill result, with no `status: "success"` envelope.
 
 #### Python (`requests`)
 
-No client SDK is published for FlintTrade. Call the HTTP routes directly. This
-example signs in, then places a Practice order. Sign-in returns a Practice
+This example signs in, then places a Practice order. Sign-in returns a Practice
 session token (`data.mode` is `practice`). Add `totp_code` to the sign-in body
 after the authenticator is enrolled. Sign-in is limited to 5 requests per
 minute, and the token expires at the next 08:00 IST.

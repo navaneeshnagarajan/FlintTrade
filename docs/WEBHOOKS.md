@@ -13,7 +13,7 @@ in the URL is always `custom`. Any other source returns HTTP 404.
 | `cancel_order` | HTTP 422, same `message`. |
 | Any other value | HTTP 422, `No handler registered for action '<action>'`. |
 
-No webhook places or cancels an order. Use `signal` and `alert` to record an event.
+Use `signal` and `alert` to record an event.
 
 ## 1. Create an endpoint
 
@@ -130,7 +130,7 @@ Success:
 
 ## 6. Example
 
-Python with `requests`. No client SDK is published.
+Python with `requests`.
 
 ```python
 import hashlib
