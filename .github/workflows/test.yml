@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '0 4 * * 0'
   workflow_dispatch:
+  # Merge queue groups test the combined result before it lands on main.
+  merge_group:
+    types: [checks_requested]
 
 # Cancel earlier in-flight pull request runs when a new commit lands on the
 # same branch: only the newest matrix matters there. Protected-branch pushes
