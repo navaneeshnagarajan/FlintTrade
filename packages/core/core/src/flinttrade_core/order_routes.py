@@ -793,7 +793,7 @@ def _quantity_admission_response(body: Mapping[str, Any]) -> tuple[Any, int] | N
     """Refuse a lot-size or freeze-quantity breach before Laya or a write.
 
     The broker's ``freeze_qty`` is used when the body carries one. Otherwise
-    the NSE index limits in ``qty_freeze`` apply. An unverified BSE value only
+    the NSE index limits in ``qty_freeze`` apply. A BSE value only
     logs a warning. The order is not split.
     """
     from flinttrade_engine.qty_freeze import (  # noqa: PLC0415

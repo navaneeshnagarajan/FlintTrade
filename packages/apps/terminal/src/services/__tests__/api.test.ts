@@ -2446,8 +2446,8 @@ describe("Native FlintTrade API client (api.ts)", () => {
       exchange: "NFO",
       instrumenttype: "OPTIDX",
       lotsize: 30,
-      freezeQty: 900,
-      freeze_qty: 900,
+      freezeQty: 600,
+      freeze_qty: 600,
     }));
     const searched = await searchSymbol("BANKNIFTY", "NFO");
     expect(searched).toEqual(expect.arrayContaining([
