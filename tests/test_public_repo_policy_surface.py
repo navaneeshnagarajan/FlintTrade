@@ -263,6 +263,7 @@ _MODES_SURFACES = (
     ROOT / "ROADMAP.md",
     ROOT / "contributing.md",
 )
+_SITE_HOME = ROOT / "packages/apps/site/src/app/page.tsx"
 
 
 def _brand_lines() -> dict[str, str]:
@@ -320,6 +321,8 @@ def test_brand_lines_are_read_from_copy_ts() -> None:
         if path in _MODES_SURFACES and modes not in text:
             problems.append(f"{relative}: missing BRAND_MODES_LINE")
         problems.extend(_old_variant_hits(path))
+
+    problems.extend(_old_variant_hits(_SITE_HOME))
 
     generators = (
         ROOT / "scripts/generate-package-readmes.py",
