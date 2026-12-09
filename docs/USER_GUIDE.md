@@ -1046,8 +1046,7 @@ A Bracket can show each leg on its own. In Orders, a Bracket whose entry was pla
 
 ### Learn → Practice Trading
 
-The tab explains: “Practice is built in. Open the Trade desk and place a
-simulated order, no broker needed.” Choose **Practice** from the Mode menu,
+The tab explains: “Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.” Choose **Practice** from the Mode menu,
 then use **Open Trade desk**. That link opens `/trade`, which opens Terminal, and preserves the selected
 Mode; it does not silently switch to Practice or Live. Use the Order Pad to
 place a simulated order, then review simulated orders, positions and P&L.

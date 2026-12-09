@@ -848,7 +848,7 @@ kbd {
 
 .metric-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--site-line);
@@ -867,6 +867,15 @@ kbd {
 
 .metric-rail div {
   padding: 22px;
+}
+
+/* Six-column rail: 18, 71 and AGPL span 2 each; Gateway and Modes span 3. */
+.metric-rail > div {
+  grid-column: span 2;
+}
+
+.metric-rail > .metric-wide {
+  grid-column: span 3;
 }
 
 .metric-rail strong {
@@ -1241,6 +1250,14 @@ kbd {
   .metric-rail {
     grid-template-columns: 1fr 1fr;
   }
+
+  .metric-rail > div {
+    grid-column: auto;
+  }
+
+  .metric-rail > .metric-full-md {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 620px) {
@@ -1278,6 +1295,12 @@ kbd {
   .metric-rail,
   .package-row {
     grid-template-columns: 1fr;
+  }
+
+  .metric-rail > div,
+  .metric-rail > .metric-wide,
+  .metric-rail > .metric-full-md {
+    grid-column: auto;
   }
 
   /* Graphite Continuity A1 mobile: essential hero content immediately useful (no opacity:0 or cinematic delay on small viewports) */

@@ -2,7 +2,7 @@
 
 Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows. FlintTrade is AGPL-3.0 licensed and built in the open so developers can inspect, test, and improve the code together. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
 
-Contributions range from typo fixes to new broker adapters, Hindi translations of the UI and widget rewrites. This guide covers what you need to start.
+Contributions range from typo fixes to new broker adapters, i18n setup and widget rewrites. This guide covers what you need to start.
 
 ## Before you start
 
