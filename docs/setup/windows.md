@@ -1,7 +1,17 @@
 # FlintTrade on Windows
 
+> [!WARNING]
 > FlintTrade `v0.0.1` is not production ready; use Practice and example data
 > before connecting any live broker workflow.
+
+## Contents
+
+- [One-line install (recommended — no prerequisites)](#one-line-install-recommended--no-prerequisites)
+- [Uninstall](#uninstall)
+- [Electron installer status](#electron-installer-status)
+- [Manual `.exe` download (after release availability)](#manual-exe-download-after-release-availability)
+- [WSL2 (native performance)](#wsl2-native-performance)
+- [Source development (advanced)](#source-development-advanced)
 
 Everything below runs in stock **Windows PowerShell 5.1** — no WSL, no Git
 Bash, no make. Two Windows notes that apply to every command on this page:

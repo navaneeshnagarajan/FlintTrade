@@ -1,7 +1,17 @@
 # FlintTrade on macOS
 
+> [!WARNING]
 > FlintTrade `v0.0.1` is not production ready; use Practice and example data
 > before connecting any live broker workflow.
+
+## Contents
+
+- [One-line install (recommended — no prerequisites)](#one-line-install-recommended--no-prerequisites)
+- [Uninstall](#uninstall)
+- [Electron installer status](#electron-installer-status)
+- [Manual `.dmg` download (after release availability)](#manual-dmg-download-after-release-availability)
+- [Source development](#source-development)
+- [Docker/server deployment (advanced)](#dockerserver-deployment-advanced)
 
 ## One-line install (recommended — no prerequisites)
 

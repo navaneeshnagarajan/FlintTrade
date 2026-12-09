@@ -1,5 +1,14 @@
 # FlintTrade on Linux (Ubuntu/Debian)
 
+## Contents
+
+- [One-line install (recommended — no prerequisites)](#one-line-install-recommended--no-prerequisites)
+- [Uninstall](#uninstall)
+- [Electron installer status](#electron-installer-status)
+- [Manual `.AppImage` download](#manual-appimage-download)
+- [Source development](#source-development)
+- [Server services (advanced)](#server-services-advanced)
+
 ## One-line install (recommended — no prerequisites)
 
 The web-app installer needs nothing pre-installed: no Python, no Node, no git
