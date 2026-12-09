@@ -40,7 +40,8 @@ import { brokerDisplayName } from "@/lib/orderRules";
 import { BROKER_ACCOUNTS_QUERY_KEY, useBrokerAccounts } from "@/hooks/useBrokerAccounts";
 import { useAccountResultFence } from "@/hooks/useAccountResultFence";
 import { clearBrokerFault } from "@/stores/operatorSignalStore";
-import { canPromotePrimaryAccount, signInNotice } from "@/lib/brokerAccountRules";
+import { canPromotePrimaryAccount, reconnectCooldownSeconds, signInNotice } from "@/lib/brokerAccountRules";
+import { CooldownLine, ReconnectButton } from "@/components/account/ReconnectButton";
 import { brokerAccountKey, useBrokerStore } from "@/stores/brokerStore";
 import {
   captureAuthSessionFence,
@@ -231,8 +232,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
   const operatorIncident = useOperatorIncident();
 
   const catalogue = brokersQuery.data ?? [];
-  const [connectOverride, setConnectOverride] = useState<string>("");
-  const brokers = catalogue.filter((b) => isConnectedReadBroker(b.adapter_id) || b.adapter_id === connectOverride);
+  const brokers = catalogue.filter((b) => isConnectedReadBroker(b.adapter_id));
+  const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
   const mcpBrokers = mcpQuery.data ?? [];
   const accounts = brokerAccounts.filter((a) => a.source === "native");
   const [selectedBroker, setSelectedBroker] = useState<string>("");
@@ -305,7 +306,6 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
   }
 
   function openConnectForm(adapter: string, account: string, message = "") {
-    setConnectOverride(adapter);
     setSelectedBroker(adapter);
     setSelectedMethodId(catalogue.find((b) => b.adapter_id === adapter)?.auth_methods[0]?.id ?? "");
     setFields({});
@@ -711,6 +711,16 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
         openConnectForm(sel.adapter, sel.account, `${e.message} Enter your credentials again below.`);
         return;
       }
+      const wait = reconnectCooldownSeconds(e);
+      if (wait !== null) {
+        setCooldowns((current) => ({
+          ...current,
+          [brokerAccountKey({ source: "native", broker: sel.adapter, account_id: sel.account })]: Date.now() + wait * 1000,
+        }));
+        setError("");
+        setNotice("");
+        return;
+      }
       setNotice("");
       setError(e instanceof Error ? e.message : "Sign-in failed. Enter your credentials again.");
     },
@@ -919,8 +929,9 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               const knownName = brokerDisplayName(a.broker);
               const brokerName = catalogue.find((b) => b.adapter_id === a.broker)?.display_name
                 ?? (knownName === "Broker" ? a.broker : knownName);
-              const notice = signInNotice(a, brokerName, connectedReadBroker);
+              const notice = connectedReadBroker ? signInNotice(a, brokerName) : null;
               const canRetrySignIn = a.sign_in === "unconfirmed" && connectedReadBroker;
+              const cooldownUntil = cooldowns[brokerAccountKey(a)];
               const honest = honestBrokerStatus({
                 connected,
                 connectedRead: connected && connectedReadChrome(a) !== null,
@@ -930,6 +941,23 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               const moneyPathChrome = honest !== null
                 && honest !== "Connected"
                 && honest !== "Connected (read)";
+              const detail = !connectedReadBroker
+                ? ` · ${CONNECTED_READ_LABEL}`
+                : moneyPathChrome
+                  ? ` · ${honest}`
+                  : notice
+                    ? ` · ${notice.status}`
+                    : connected && connectedReadChrome(a)
+                      ? ` · ${CONNECTED_READ_LABEL}${
+                          a.broker === "kotakneo" ? ` · ${NEO_OPERATOR_COPY}` : ""
+                        }${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
+                      : connected
+                        ? ` · connected${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
+                        : needsFreshLogin
+                          ? " · needs fresh login"
+                          : retryLater
+                            ? " · retry later"
+                            : " · no live session";
               return (
               <li
                 key={brokerAccountKey(a)}
@@ -951,23 +979,9 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     </div>
                     <div className="text-xs text-text-muted">
                       {brokerName}
-                      {a.is_primary ? " · primary" : ""}
-                      {a.read_only ? " · read-only" : ""}
-                      {moneyPathChrome
-                        ? ` · ${honest}`
-                        : notice
-                        ? ` · ${notice.status}`
-                        : connected && connectedReadChrome(a)
-                        ? ` · ${CONNECTED_READ_LABEL}${
-                            a.broker === "kotakneo" ? ` · ${NEO_OPERATOR_COPY}` : ""
-                          }${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
-                        : connected
-                          ? ` · connected${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
-                        : needsFreshLogin
-                          ? " · needs fresh login"
-                          : retryLater
-                            ? " · retry later"
-                          : " · no live session"}
+                      {connectedReadBroker && a.is_primary ? " · primary" : ""}
+                      {connectedReadBroker && a.read_only ? " · read-only" : ""}
+                      {detail}
                     </div>
                     {notice && (
                       <div className={`text-xs mt-0.5 ${a.sign_in === "rejected" ? "text-loss" : "text-warning"}`}>
@@ -977,11 +991,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     {!connected && !notice && (needsFreshLogin || retryLater) && a.error_message && (
                       <div className="text-xxs text-warning mt-0.5">{a.error_message}</div>
                     )}
-                    {!connectedReadBroker && !notice && (
-                      <div className="text-xxs text-warning mt-0.5">
-                        {brokerName} can't be reconnected. Disconnect to remove it.
-                      </div>
-                    )}
+                    <CooldownLine until={cooldownUntil} />
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -997,19 +1007,12 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     </Button>
                   )}
                   {canRetrySignIn && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Reconnect ${brokerName} ${a.account_id}`}
-                      onClick={() => reloginMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                      disabled={reloginMutation.isPending}
-                    >
-                      <RefreshCw
-                        className={`size-4 ${reloginMutation.isPending ? "animate-spin" : ""}`}
-                        aria-hidden="true"
-                      />
-                      Reconnect
-                    </Button>
+                    <ReconnectButton
+                      label={`Reconnect ${brokerName} ${a.account_id}`}
+                      until={cooldownUntil}
+                      pending={reloginMutation.isPending}
+                      onReconnect={() => reloginMutation.mutate({ adapter: a.broker, account: a.account_id })}
+                    />
                   )}
                   {notice && !canRetrySignIn && (
                     <Button
@@ -1086,7 +1089,6 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               onValueChange={(v) => {
                 if (connectMutation.isPending) return;
                 resetForm();
-                setConnectOverride("");
                 setSelectedBroker(v);
                 const first = brokers.find((b) => b.adapter_id === v)?.auth_methods[0]?.id ?? "";
                 setSelectedMethodId(first);

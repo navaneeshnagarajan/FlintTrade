@@ -40,6 +40,7 @@ import { useBrokerStore } from "@/stores/brokerStore";
 import { useAuthStore } from "@/stores/authStore";
 import { BrokersSection } from "../BrokersSection";
 import { NativeCredentialsRequired } from "@/services/nativeAccountResult";
+import { FtApiError } from "@/services/ftApi.helpers";
 
 const BROKERS = [
   {
@@ -771,9 +772,9 @@ describe("BrokersSection", () => {
   it("shows retry-later broker login failures without asking for fresh login", async () => {
     (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
       makeNativeAccount({
-        account_id: "UPX1",
-        broker: "upstox",
-        label: "Upstox",
+        account_id: "D1",
+        broker: "dhan",
+        label: "Dhan",
         status: "disconnected",
         login_retryable: true,
         error_message: "Broker login is temporarily unavailable; retry later.",
@@ -782,7 +783,7 @@ describe("BrokersSection", () => {
 
     renderSection();
 
-    await waitFor(() => expect(screen.getByText(/upstox.*retry later/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/dhan.*retry later/i)).toBeInTheDocument());
     expect(screen.getByText(/temporarily unavailable/i)).toBeInTheDocument();
     expect(screen.queryByText(/needs fresh login/i)).not.toBeInTheDocument();
   });
@@ -790,16 +791,16 @@ describe("BrokersSection", () => {
   it("labels connected read-only native sessions", async () => {
     (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
       makeNativeAccount({
-        account_id: "UPXRO",
-        broker: "upstox",
-        label: "Upstox Analytics",
+        account_id: "DHRO",
+        broker: "dhan",
+        label: "Dhan Analytics",
         read_only: true,
       }),
     ]);
 
     renderSection();
 
-    await waitFor(() => expect(screen.getByText(/upstox.*read-only.*connected/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/dhan.*read-only.*connected/i)).toBeInTheDocument());
   });
 
   it("connects a direct-credential account (Dhan access token)", async () => {
@@ -1544,13 +1545,13 @@ describe("BrokersSection — primary account selection", () => {
 
   it("does not offer primary selection for read-only native sessions", async () => {
     (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
-      { ...CONNECTED_NON_PRIMARY, read_only: true },
+      { ...CONNECTED_NON_PRIMARY, broker: "dhan", read_only: true },
     ]);
     renderSection();
 
-    await waitFor(() => expect(screen.getByText(/upstox.*read-only.*connected/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/dhan.*read-only.*connected/i)).toBeInTheDocument());
 
-    expect(screen.queryByLabelText(/set upstox UPX1 as primary/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/set dhan UPX1 as primary/i)).not.toBeInTheDocument();
     expect(setPrimaryBrokerAccount).not.toHaveBeenCalled();
   });
 });
@@ -1615,11 +1616,12 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     useBrokerStore.setState({ accounts: [], activeAccountId: null });
   });
 
-  it("keeps the account row and names the broker from the catalogue", async () => {
+  it("keeps the account row with the broker name and Connected (read) only", async () => {
     renderSection();
 
     expect(await screen.findByText("Upstox swing · UPX1")).toBeInTheDocument();
-    expect(screen.getByText("Upstox can't be reconnected. Disconnect to remove it.")).toBeInTheDocument();
+    expect(screen.getByText("Upstox · Connected (read)")).toBeInTheDocument();
+    expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
   });
 
   it("uses the catalogue display name rather than a fixed broker name", async () => {
@@ -1630,16 +1632,19 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     );
     renderSection();
 
-    expect(
-      await screen.findByText("Upstox Pro can't be reconnected. Disconnect to remove it."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Upstox Pro · Connected (read)")).toBeInTheDocument();
   });
 
-  it("offers no reconnect action for the row", async () => {
+  it("offers Disconnect and nothing else for the row", async () => {
     renderSection();
-    await screen.findByText(/can't be reconnected/);
+    await screen.findByText("Upstox swing · UPX1");
 
     expect(screen.queryByLabelText(/re-authenticate upstox/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reconnect upstox/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /connect again upstox/i })).not.toBeInTheDocument();
+    const disconnect = screen.getByLabelText(/disconnect upstox UPX1/i);
+    expect(disconnect).toBeEnabled();
+    expect(disconnect).not.toHaveAttribute("aria-disabled");
   });
 
   it("keeps Disconnect working for the row", async () => {
@@ -1656,20 +1661,19 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     );
   });
 
-  it("does not add the note to accounts that can still connect", async () => {
+  it("keeps the normal sub-line on accounts that can still connect", async () => {
     (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
       makeNativeAccount({ account_id: "D1", broker: "dhan", status: "token_expired" }),
     ]);
     renderSection();
 
     expect(await screen.findByLabelText(/re-authenticate dhan/i)).toBeInTheDocument();
-    expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Connected \(read\)/)).not.toBeInTheDocument();
   });
 });
 
 describe("BrokersSection — rejected and unconfirmed sign-in", () => {
   const UNCONFIRMED = "Disconnect unavailable until sign-in is confirmed. Reconnect first.";
-  const UNCONFIRMED_FRESH = "Disconnect unavailable until sign-in is confirmed. Connect again first.";
 
   function listed(...accounts: BrokerAccount[]) {
     (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue(accounts);
@@ -1759,25 +1763,61 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     expect(screen.getByText(/Sign-in rejected/)).toBeInTheDocument();
   });
 
-  it("asks for a fresh sign-in on an unconfirmed broker that cannot be reconnected", async () => {
+  it("shows a driverless broker as Disconnect only, whatever its sign-in state", async () => {
     listed(makeNativeAccount({
       account_id: "UPX1", broker: "upstox", label: "Upstox swing", status: "token_expired", sign_in: "unconfirmed",
     }));
     renderSection();
 
-    expect(await screen.findByText("No reply from Upstox. Connect again.")).toBeInTheDocument();
-    expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /reconnect upstox/i })).not.toBeInTheDocument();
+    expect(await screen.findByText("Upstox · Connected (read)")).toBeInTheDocument();
+    expect(screen.queryByText(/No reply from/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reconnect upstox|connect again upstox/i })).not.toBeInTheDocument();
     const disconnect = screen.getByLabelText(/disconnect upstox UPX1/i);
-    expect(disconnect).toHaveAttribute("aria-disabled", "true");
-    disconnect.focus();
-    expect((await screen.findAllByText(UNCONFIRMED_FRESH)).length).toBeGreaterThan(0);
+    expect(disconnect).not.toHaveAttribute("aria-disabled");
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /connect again upstox UPX1/i }));
-    expect(await screen.findByLabelText("Account ID / client code")).toHaveValue("UPX1");
-    expect(screen.getByLabelText("API key")).toHaveValue("");
-    expect(reconnectBrokerAccount).not.toHaveBeenCalled();
-    expect(connectNativeAccount).not.toHaveBeenCalled();
+  function cooldownRefusal(seconds: number) {
+    return new FtApiError("account_reconnect_cooldown", 429, undefined, {
+      error: "account_reconnect_cooldown",
+      retry_after: seconds,
+    });
+  }
+
+  it("counts down a server cooldown on the Reconnect button and says so in a tooltip", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
+    (reconnectBrokerAccount as ReturnType<typeof vi.fn>).mockRejectedValue(cooldownRefusal(2));
+    renderSection();
+
+    fireEvent.click(await screen.findByRole("button", { name: /reconnect dhan D1/i }));
+
+    const counting = await screen.findByRole("button", { name: /reconnect dhan D1/i });
+    await waitFor(() => expect(counting).toHaveTextContent(/^Reconnect [12]s$/));
+    expect(counting).toHaveAttribute("aria-disabled", "true");
+    expect(counting).not.toBeDisabled();
+    expect(counting).toHaveClass("tabular-nums");
+    expect(screen.getByText(/^Not sent\. Reconnect available in [12]s\.$/)).toHaveClass("text-warning");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    counting.focus();
+    expect((await screen.findAllByText(/^Reconnect available in [12]s\.$/)).length).toBeGreaterThan(0);
+    fireEvent.click(counting);
+    expect(reconnectBrokerAccount).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /reconnect dhan D1/i })).toHaveTextContent(/^Reconnect$/), {
+      timeout: 4000,
+    });
+    expect(screen.getByRole("button", { name: /reconnect dhan D1/i })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByText(/Not sent\./)).not.toBeInTheDocument();
+  });
+
+  it("shows the cooldown line on a row that has no Reconnect button", async () => {
+    listed(makeNativeAccount({ status: "token_expired" }));
+    (reconnectBrokerAccount as ReturnType<typeof vi.fn>).mockRejectedValue(cooldownRefusal(30));
+    renderSection();
+
+    fireEvent.click(await screen.findByLabelText(/re-authenticate dhan D1/i));
+
+    expect(await screen.findByText(/^Not sent\. Reconnect available in (30|29)s\.$/)).toHaveClass("text-warning");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("names the broker on the row, not its id", async () => {
@@ -1794,10 +1834,11 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     ["needs a fresh login", makeNativeAccount({ status: "token_expired" }), /re-authenticate dhan D1/i],
     ["rejected", makeNativeAccount({ status: "disconnected", sign_in: "rejected" }), /connect again dhan D1/i],
     ["unconfirmed", makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }), /reconnect dhan D1/i],
+    ["driverless", makeNativeAccount({ account_id: "UPX1", broker: "upstox", status: "token_expired" }), /disconnect upstox UPX1/i],
     [
-      "unconfirmed without reconnect",
+      "driverless and unconfirmed",
       makeNativeAccount({ account_id: "UPX1", broker: "upstox", status: "token_expired", sign_in: "unconfirmed" }),
-      /connect again upstox UPX1/i,
+      /disconnect upstox UPX1/i,
     ],
   ])("leaves a %s row with an enabled action", async (_state, account, action) => {
     listed(account);
