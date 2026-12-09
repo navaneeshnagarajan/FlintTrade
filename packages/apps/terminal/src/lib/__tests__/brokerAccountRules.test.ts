@@ -33,6 +33,14 @@ describe("signInNotice", () => {
     });
   });
 
+  it("asks for a fresh sign-in when the broker cannot be reconnected", () => {
+    expect(signInNotice(account("unconfirmed"), "Upstox", false)).toEqual({
+      status: "Sign-in unconfirmed",
+      line: "No reply from Upstox. Connect again.",
+      disconnectBlocked: "Disconnect unavailable until sign-in is confirmed. Connect again first.",
+    });
+  });
+
   it("adds nothing to an account with no sign-in problem", () => {
     expect(signInNotice(account(), "Dhan")).toBeNull();
   });

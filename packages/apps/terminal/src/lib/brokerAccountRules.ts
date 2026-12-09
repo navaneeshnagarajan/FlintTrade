@@ -7,10 +7,7 @@
  * row promoted to write default is the exact silent-retarget failure class
  * the "native write-target fail-closed" rule exists to prevent.
  *
- * Consumed by both the Settings surface (`components/account/BrokerConnect`)
- * and the setup wizard (`routes/setup/ConnectedAccounts`) so the two can
- * never drift again (commit 5ae55537 unified Settings; the setup route had
- * kept its own divergent predicate).
+ * Consumed by the Settings surface (`components/account/BrokerConnect`).
  */
 
 import type { BrokerAccount } from "@/types/broker";
@@ -28,7 +25,11 @@ export interface SignInNotice {
 }
 
 /** Operator copy for a rejected or unconfirmed sign-in; null when the account has neither. */
-export function signInNotice(account: BrokerAccount, brokerName: string): SignInNotice | null {
+export function signInNotice(
+  account: BrokerAccount,
+  brokerName: string,
+  canReconnect = true,
+): SignInNotice | null {
   if (account.sign_in === "rejected") {
     return {
       status: "Sign-in rejected",
@@ -39,8 +40,12 @@ export function signInNotice(account: BrokerAccount, brokerName: string): SignIn
   if (account.sign_in === "unconfirmed") {
     return {
       status: "Sign-in unconfirmed",
-      line: `No reply from ${brokerName}. Reconnect to retry.`,
-      disconnectBlocked: "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+      line: canReconnect
+        ? `No reply from ${brokerName}. Reconnect to retry.`
+        : `No reply from ${brokerName}. Connect again.`,
+      disconnectBlocked: canReconnect
+        ? "Disconnect unavailable until sign-in is confirmed. Reconnect first."
+        : "Disconnect unavailable until sign-in is confirmed. Connect again first.",
     };
   }
   return null;

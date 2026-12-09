@@ -571,10 +571,10 @@ describe("BrokersSection", () => {
     });
     renderSection(false);
     expect(await screen.findAllByText(/Connected \(read\)/)).not.toHaveLength(0);
-    expect(screen.getByText("dhan · Connected (read)")).toBeInTheDocument();
-    expect(screen.getByText(/kotakneo · Connected \(read\)/)).not.toHaveTextContent(/API smoke/i);
-    expect(screen.getByText("kotakneo · Connected (read) · Read only. Live orders can't be sent to the broker.")).toBeInTheDocument();
-    expect(screen.getByText("dhan · Connected (read)")).toBeInTheDocument();
+    expect(screen.getByText("Dhan · Connected (read)")).toBeInTheDocument();
+    expect(screen.getByText(/Kotak Neo · Connected \(read\)/)).not.toHaveTextContent(/API smoke/i);
+    expect(screen.getByText("Kotak Neo · Connected (read) · Read only. Live orders can't be sent to the broker.")).toBeInTheDocument();
+    expect(screen.getByText("Dhan · Connected (read)")).toBeInTheDocument();
     expect(screen.queryByText(/ · connected$/)).not.toBeInTheDocument();
   });
 
@@ -1668,6 +1668,13 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
 });
 
 describe("BrokersSection — rejected and unconfirmed sign-in", () => {
+  const UNCONFIRMED = "Disconnect unavailable until sign-in is confirmed. Reconnect first.";
+  const UNCONFIRMED_FRESH = "Disconnect unavailable until sign-in is confirmed. Connect again first.";
+
+  function listed(...accounts: BrokerAccount[]) {
+    (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue(accounts);
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     (listNativeBrokers as ReturnType<typeof vi.fn>).mockResolvedValue(BROKERS);
@@ -1675,33 +1682,129 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     useBrokerStore.setState({ accounts: [], activeAccountId: null });
   });
 
-  it("names a rejected token and keeps Disconnect working", async () => {
-    (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
-      makeNativeAccount({ account_id: "D1", broker: "dhan", status: "disconnected", sign_in: "rejected" }),
-    ]);
+  it("names a rejected token in red, offers Connect again and keeps Disconnect working", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "rejected" }));
     (removeBrokerAccount as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
     renderSection();
 
     expect(await screen.findByText(/Sign-in rejected/)).toBeInTheDocument();
-    expect(screen.getByText("Dhan rejected the token. Connect again.")).toBeInTheDocument();
+    const line = screen.getByText("Dhan rejected the token. Connect again.");
+    expect(line).toHaveClass("text-loss");
+    expect(screen.queryByLabelText(/re-authenticate dhan/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /connect again dhan D1/i })).toHaveTextContent("Connect again");
     fireEvent.click(screen.getByLabelText(/disconnect dhan D1/i));
     await waitFor(() => expect(removeBrokerAccount).toHaveBeenCalled());
   });
 
-  it("asks for a retry and disables Disconnect while the sign-in is unconfirmed", async () => {
-    (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
-      makeNativeAccount({ account_id: "D1", broker: "dhan", status: "disconnected", sign_in: "unconfirmed" }),
-    ]);
+  it("opens the connect form for a rejected account without replaying the token", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "rejected" }));
+    renderSection();
+
+    fireEvent.click(await screen.findByRole("button", { name: /connect again dhan D1/i }));
+
+    expect(await screen.findByLabelText("Account ID / client code")).toHaveValue("D1");
+    expect(screen.getByLabelText("App ID")).toHaveValue("");
+    expect(screen.getByLabelText("App secret")).toHaveValue("");
+    expect(reconnectBrokerAccount).not.toHaveBeenCalled();
+    expect(connectNativeAccount).not.toHaveBeenCalled();
+  });
+
+  it("shows an unconfirmed sign-in in amber with a visible Reconnect button", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
+    (reconnectBrokerAccount as ReturnType<typeof vi.fn>).mockResolvedValue({ has_session: true });
     renderSection();
 
     expect(await screen.findByText(/Sign-in unconfirmed/)).toBeInTheDocument();
-    expect(screen.getByText("No reply from Dhan. Reconnect to retry.")).toBeInTheDocument();
-    const disconnect = screen.getByLabelText(/disconnect dhan D1/i);
-    expect(disconnect).toBeDisabled();
-    expect(disconnect).toHaveAttribute(
-      "title",
-      "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+    expect(screen.getByText("No reply from Dhan. Reconnect to retry.")).toHaveClass("text-warning");
+    const reconnect = screen.getByRole("button", { name: /reconnect dhan D1/i });
+    expect(reconnect).toHaveTextContent("Reconnect");
+    fireEvent.click(reconnect);
+    await waitFor(() =>
+      expect(reconnectBrokerAccount).toHaveBeenCalledWith(
+        { source: "native", broker: "dhan", account_id: "D1" },
+        expect.any(String),
+      ),
     );
-    expect(screen.getByLabelText(/re-authenticate dhan/i)).toBeEnabled();
+  });
+
+  it("keeps Disconnect focusable while an unconfirmed sign-in blocks it, and says why on focus", async () => {
+    listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
+    renderSection();
+
+    const disconnect = await screen.findByLabelText(/disconnect dhan D1/i);
+    expect(disconnect).toHaveAttribute("aria-disabled", "true");
+    expect(disconnect).not.toBeDisabled();
+    expect(disconnect).not.toHaveAttribute("title");
+    disconnect.focus();
+    expect(disconnect).toHaveFocus();
+    expect((await screen.findAllByText(UNCONFIRMED)).length).toBeGreaterThan(0);
+    fireEvent.click(disconnect);
+    expect(removeBrokerAccount).not.toHaveBeenCalled();
+  });
+
+  it("shows the Reconnect action on a connected row whose latest sign-in is unconfirmed", async () => {
+    listed(makeNativeAccount({ status: "connected", sign_in: "unconfirmed" }));
+    renderSection();
+
+    expect(await screen.findByRole("button", { name: /reconnect dhan D1/i })).toBeInTheDocument();
+    expect(screen.getByText(/Sign-in unconfirmed/)).toBeInTheDocument();
+    expect(screen.queryByText(/ · connected/)).not.toBeInTheDocument();
+  });
+
+  it("shows Connect again on a connected row whose latest sign-in was rejected", async () => {
+    listed(makeNativeAccount({ status: "connected", sign_in: "rejected" }));
+    renderSection();
+
+    expect(await screen.findByRole("button", { name: /connect again dhan D1/i })).toBeInTheDocument();
+    expect(screen.getByText(/Sign-in rejected/)).toBeInTheDocument();
+  });
+
+  it("asks for a fresh sign-in on an unconfirmed broker that cannot be reconnected", async () => {
+    listed(makeNativeAccount({
+      account_id: "UPX1", broker: "upstox", label: "Upstox swing", status: "token_expired", sign_in: "unconfirmed",
+    }));
+    renderSection();
+
+    expect(await screen.findByText("No reply from Upstox. Connect again.")).toBeInTheDocument();
+    expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reconnect upstox/i })).not.toBeInTheDocument();
+    const disconnect = screen.getByLabelText(/disconnect upstox UPX1/i);
+    expect(disconnect).toHaveAttribute("aria-disabled", "true");
+    disconnect.focus();
+    expect((await screen.findAllByText(UNCONFIRMED_FRESH)).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /connect again upstox UPX1/i }));
+    expect(await screen.findByLabelText("Account ID / client code")).toHaveValue("UPX1");
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+    expect(reconnectBrokerAccount).not.toHaveBeenCalled();
+    expect(connectNativeAccount).not.toHaveBeenCalled();
+  });
+
+  it("names the broker on the row, not its id", async () => {
+    listed(makeNativeAccount({ account_id: "KN1", broker: "kotakneo", label: "Kotak main", status: "disconnected" }));
+    renderSection();
+
+    expect(await screen.findByText("Kotak main · KN1")).toBeInTheDocument();
+    expect(screen.getByText(/^Kotak Neo · /)).toBeInTheDocument();
+    expect(screen.queryByText(/kotakneo/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["healthy", makeNativeAccount({ status: "connected" }), /disconnect dhan D1/i],
+    ["needs a fresh login", makeNativeAccount({ status: "token_expired" }), /re-authenticate dhan D1/i],
+    ["rejected", makeNativeAccount({ status: "disconnected", sign_in: "rejected" }), /connect again dhan D1/i],
+    ["unconfirmed", makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }), /reconnect dhan D1/i],
+    [
+      "unconfirmed without reconnect",
+      makeNativeAccount({ account_id: "UPX1", broker: "upstox", status: "token_expired", sign_in: "unconfirmed" }),
+      /connect again upstox UPX1/i,
+    ],
+  ])("leaves a %s row with an enabled action", async (_state, account, action) => {
+    listed(account);
+    renderSection();
+
+    const button = await screen.findByRole("button", { name: action });
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
   });
 });

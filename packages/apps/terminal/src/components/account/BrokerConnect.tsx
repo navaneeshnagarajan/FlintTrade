@@ -35,6 +35,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { brokerDisplayName } from "@/lib/orderRules";
 import { BROKER_ACCOUNTS_QUERY_KEY, useBrokerAccounts } from "@/hooks/useBrokerAccounts";
 import { useAccountResultFence } from "@/hooks/useAccountResultFence";
 import { clearBrokerFault } from "@/stores/operatorSignalStore";
@@ -229,7 +231,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
   const operatorIncident = useOperatorIncident();
 
   const catalogue = brokersQuery.data ?? [];
-  const brokers = catalogue.filter((b) => isConnectedReadBroker(b.adapter_id));
+  const [connectOverride, setConnectOverride] = useState<string>("");
+  const brokers = catalogue.filter((b) => isConnectedReadBroker(b.adapter_id) || b.adapter_id === connectOverride);
   const mcpBrokers = mcpQuery.data ?? [];
   const accounts = brokerAccounts.filter((a) => a.source === "native");
   const [selectedBroker, setSelectedBroker] = useState<string>("");
@@ -239,6 +242,15 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>("");
   const [notice, setNotice] = useState<string>("");
+  const [connectFocus, setConnectFocus] = useState(0);
+  const connectFormRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (connectFocus === 0) return;
+    const field = connectFormRef.current?.querySelector<HTMLElement>("[id^='field-']");
+    field?.scrollIntoView?.({ block: "nearest" });
+    field?.focus();
+  }, [connectFocus]);
 
   useLayoutEffect(() => {
     setFields({});
@@ -290,6 +302,18 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
     setAccountLabel("");
     setError("");
     setNotice("");
+  }
+
+  function openConnectForm(adapter: string, account: string, message = "") {
+    setConnectOverride(adapter);
+    setSelectedBroker(adapter);
+    setSelectedMethodId(catalogue.find((b) => b.adapter_id === adapter)?.auth_methods[0]?.id ?? "");
+    setFields({});
+    setAccountId(account);
+    setAccountLabel("");
+    setNotice("");
+    setError(message);
+    setConnectFocus((count) => count + 1);
   }
 
   function scheduleTrackedRefresh(refresh: () => void, delay: number) {
@@ -684,14 +708,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
     },
     onError: (e: unknown, sel) => {
       if (e instanceof NativeCredentialsRequired) {
-        setSelectedBroker(sel.adapter);
-        const first = brokers.find((b) => b.adapter_id === sel.adapter)?.auth_methods[0]?.id ?? "";
-        setSelectedMethodId(first);
-        setFields({});
-        setAccountId(sel.account);
-        setAccountLabel("");
-        setNotice("");
-        setError(`${e.message} Enter your credentials again below.`);
+        openConnectForm(sel.adapter, sel.account, `${e.message} Enter your credentials again below.`);
         return;
       }
       setNotice("");
@@ -899,8 +916,11 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               const retryLater = !!a.login_retryable;
               const canSetPrimary = canPromotePrimaryAccount(a);
               const connectedReadBroker = isConnectedReadBroker(a.broker);
-              const brokerName = catalogue.find((b) => b.adapter_id === a.broker)?.display_name ?? a.broker;
-              const notice = signInNotice(a, brokerName);
+              const knownName = brokerDisplayName(a.broker);
+              const brokerName = catalogue.find((b) => b.adapter_id === a.broker)?.display_name
+                ?? (knownName === "Broker" ? a.broker : knownName);
+              const notice = signInNotice(a, brokerName, connectedReadBroker);
+              const canRetrySignIn = a.sign_in === "unconfirmed" && connectedReadBroker;
               const honest = honestBrokerStatus({
                 connected,
                 connectedRead: connected && connectedReadChrome(a) !== null,
@@ -916,7 +936,9 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                 className="flex items-center justify-between rounded-lg border border-border-default bg-surface-card p-3"
               >
                 <div className="flex items-center gap-3">
-                  {connected && !moneyPathChrome ? (
+                  {a.sign_in === "rejected" ? (
+                    <XCircle className="size-4 text-loss" aria-hidden="true" />
+                  ) : connected && !moneyPathChrome && !notice ? (
                     <CheckCircle2 className="size-4 text-profit" aria-hidden="true" />
                   ) : needsFreshLogin || retryLater || moneyPathChrome || notice ? (
                     <AlertTriangle className="size-4 text-warning" aria-hidden="true" />
@@ -928,30 +950,34 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       {a.label || a.broker} · {a.account_id}
                     </div>
                     <div className="text-xs text-text-muted">
-                      {a.broker}
+                      {brokerName}
                       {a.is_primary ? " · primary" : ""}
                       {a.read_only ? " · read-only" : ""}
                       {moneyPathChrome
                         ? ` · ${honest}`
+                        : notice
+                        ? ` · ${notice.status}`
                         : connected && connectedReadChrome(a)
                         ? ` · ${CONNECTED_READ_LABEL}${
                             a.broker === "kotakneo" ? ` · ${NEO_OPERATOR_COPY}` : ""
                           }${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
                         : connected
                           ? ` · connected${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
-                        : notice
-                          ? ` · ${notice.status}`
                         : needsFreshLogin
                           ? " · needs fresh login"
                           : retryLater
                             ? " · retry later"
                           : " · no live session"}
                     </div>
-                    {notice && <div className="text-xs text-warning mt-0.5">{notice.line}</div>}
+                    {notice && (
+                      <div className={`text-xs mt-0.5 ${a.sign_in === "rejected" ? "text-loss" : "text-warning"}`}>
+                        {notice.line}
+                      </div>
+                    )}
                     {!connected && !notice && (needsFreshLogin || retryLater) && a.error_message && (
                       <div className="text-xxs text-warning mt-0.5">{a.error_message}</div>
                     )}
-                    {!connectedReadBroker && (
+                    {!connectedReadBroker && !notice && (
                       <div className="text-xxs text-warning mt-0.5">
                         {brokerName} can't be reconnected. Disconnect to remove it.
                       </div>
@@ -970,7 +996,32 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       <Star className="size-4" aria-hidden="true" />
                     </Button>
                   )}
-                  {!connected && connectedReadBroker && (
+                  {canRetrySignIn && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Reconnect ${brokerName} ${a.account_id}`}
+                      onClick={() => reloginMutation.mutate({ adapter: a.broker, account: a.account_id })}
+                      disabled={reloginMutation.isPending}
+                    >
+                      <RefreshCw
+                        className={`size-4 ${reloginMutation.isPending ? "animate-spin" : ""}`}
+                        aria-hidden="true"
+                      />
+                      Reconnect
+                    </Button>
+                  )}
+                  {notice && !canRetrySignIn && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Connect again ${brokerName} ${a.account_id}`}
+                      onClick={() => openConnectForm(a.broker, a.account_id)}
+                    >
+                      Connect again
+                    </Button>
+                  )}
+                  {!connected && connectedReadBroker && !notice && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -984,16 +1035,36 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       />
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Disconnect ${a.broker} ${a.account_id}`}
-                    onClick={() => removeMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                    disabled={removeMutation.isPending || notice?.disconnectBlocked != null}
-                    title={notice?.disconnectBlocked ?? undefined}
-                  >
-                    <Trash2 className="size-4" aria-hidden="true" />
-                  </Button>
+                  {notice?.disconnectBlocked ? (
+                    <TooltipProvider delayDuration={200}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Disconnect ${a.broker} ${a.account_id}`}
+                            aria-disabled="true"
+                            className="cursor-not-allowed opacity-70"
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="max-w-60 text-xs">
+                          {notice.disconnectBlocked}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Disconnect ${a.broker} ${a.account_id}`}
+                      onClick={() => removeMutation.mutate({ adapter: a.broker, account: a.account_id })}
+                      disabled={removeMutation.isPending}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  )}
                 </div>
               </li>
               );
@@ -1003,7 +1074,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
       </div>
 
       {/* Connect a new account */}
-      <div className="space-y-4 rounded-lg border border-border-default bg-surface-card/60 p-4">
+      <div ref={connectFormRef} className="space-y-4 rounded-lg border border-border-default bg-surface-card/60 p-4">
         <h3 className="text-sm font-medium text-text-secondary">Connect a broker</h3>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1015,6 +1086,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               onValueChange={(v) => {
                 if (connectMutation.isPending) return;
                 resetForm();
+                setConnectOverride("");
                 setSelectedBroker(v);
                 const first = brokers.find((b) => b.adapter_id === v)?.auth_methods[0]?.id ?? "";
                 setSelectedMethodId(first);

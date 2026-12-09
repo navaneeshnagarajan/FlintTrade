@@ -476,6 +476,23 @@ def test_only_an_unconfirmed_reconnect_can_be_released_for_retry(owned):
     assert store.active_operation(store.owner_capability(owned[1].proof)).operation_id == req.operation_id
 
 
+def test_unconfirmed_sign_in_for_a_broker_without_reconnect_stays_held_and_reported(owned):
+    c, _, store, head = enrolled(owned)
+    selector = BrokerSelector("upstox", "U1")
+    req = request(owned, c, head, selector=selector)
+    store.admit(req)
+    store.mark_authentication_started(req.operation_id)
+    store.settle(req.operation_id, state=c.AccountOperationStage.AUTHENTICATION_UNKNOWN, reason="outcome_unknown")
+    assert store.sign_in_outcome(selector) == "unconfirmed"
+    assert store.sign_in_outcome(BrokerSelector("dhan", "Synthetic")) is None
+    remove = request(owned, c, head, selector=selector, kind=c.AccountMutationKind.REMOVE, credentials=None)
+    with pytest.raises(vault.CredentialError):
+        store.admit(remove)
+    with pytest.raises(vault.CredentialError):
+        store.permit_unknown_release(req.operation_id)
+    assert store.sign_in_outcome(selector) == "unconfirmed"
+
+
 def test_wrong_workspace_and_revoked_backend_refuse(owned):
     _, m = modules()
     with pytest.raises((ValueError, RuntimeError, vault.CredentialError)):

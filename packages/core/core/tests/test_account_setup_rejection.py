@@ -118,6 +118,12 @@ def _child(workspace: str, phase: str, actions: str) -> None:
         elif name == "relogin":
             fresh = {"client_id": "Synthetic", "access_token": "new-synthetic"}
             response = client.post(f"{_ROUTE}/login", json={"credentials": fresh}, headers=headers())
+        elif name == "connect_upstox":
+            response = client.post(
+                "/api/v1/native/accounts",
+                json={"adapter_id": "upstox", "account_id": "U1", "credentials": {"access_token": "synthetic"}},
+                headers=headers(),
+            )
         elif name == "disconnect":
             response = client.delete(_ROUTE, json={}, headers=headers())
         else:
@@ -271,6 +277,19 @@ def test_every_account_state_has_an_action_that_succeeds(workspace: Path, state:
         blocked, retried = reports
         assert blocked["status"] in (409, 503)
         assert retried["status"] == 200 and retried["body"]["receipt"]["state"] == "committed"
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_a_broker_without_a_setup_driver_cannot_reach_an_unconfirmed_state(workspace: Path, restart: bool) -> None:
+    """Sign-in for a broker with no driver is refused before the ledger, so nothing is held."""
+    if restart:
+        _run(workspace, "managed", "connect")
+        (refused,) = _run(workspace, "reopen", "connect_upstox")
+    else:
+        refused = _run(workspace, "managed", "connect", "connect_upstox")[-1]
+    assert refused["status"] in (400, 409, 503), refused
+    assert refused["provider_calls"] == 0
+    assert not refused["held"]
 
 
 @pytest.mark.unit
