@@ -11,7 +11,8 @@ import { useAccountResultFence } from "@/hooks/useAccountResultFence";
 import { accountResultPresentation } from "@/services/nativeAccountResult";
 import { Trash2, RefreshCw, Star } from "lucide-react";
 import { useBrokerAccounts } from "@/hooks/useBrokerAccounts";
-import { canPromotePrimaryAccount } from "@/lib/brokerAccountRules";
+import { canPromotePrimaryAccount, signInNotice } from "@/lib/brokerAccountRules";
+import { brokerDisplayName } from "@/lib/orderRules";
 import { brokerAccountKey, useBrokerStore } from "@/stores/brokerStore";
 import {
   reconnectBrokerAccount,
@@ -128,6 +129,7 @@ export function ConnectedAccounts() {
         // read-only account must not offer "Set primary" here
         // either, or setup can point the execution default at a dead account.
         const canSetPrimary = canPromotePrimaryAccount(acct);
+        const notice = signInNotice(acct, brokerDisplayName(acct.broker));
         return (
           <div
             key={brokerAccountKey(acct)}
@@ -145,7 +147,8 @@ export function ConnectedAccounts() {
                 <p className="text-xs text-text-secondary capitalize">
                   {acct.broker}{acct.read_only ? " · read-only" : ""}
                 </p>
-                {acct.error_message && (
+                {notice && <p className="text-xs text-warning mt-0.5">{notice.line}</p>}
+                {!notice && acct.error_message && (
                   <p className="text-xs text-red-400 mt-0.5 truncate" title={acct.error_message}>
                     {acct.error_message}
                   </p>
@@ -154,7 +157,9 @@ export function ConnectedAccounts() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0 ml-3">
-              <Badge className={statusColor(acct.status)}>{statusLabel(acct.status)}</Badge>
+              <Badge className={notice ? statusColor("token_expired") : statusColor(acct.status)}>
+                {notice ? notice.status : statusLabel(acct.status)}
+              </Badge>
 
               {canSetPrimary && (
                 <Button
@@ -183,7 +188,8 @@ export function ConnectedAccounts() {
                 size="sm"
                 onClick={() => void handleRemove(acct)}
                 aria-label={`Remove ${acct.label}`}
-                title="Remove account"
+                title={notice?.disconnectBlocked ?? "Remove account"}
+                disabled={notice?.disconnectBlocked != null}
               >
                 <Trash2 className="w-3.5 h-3.5 text-red-400" />
               </Button>

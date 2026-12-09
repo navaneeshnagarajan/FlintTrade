@@ -38,6 +38,7 @@ export function nativeToBrokerAccount(account: NativeAccount): BrokerAccount {
     read_smoke_ok: account.read_smoke_ok === true,
     needs_relogin: !!account.needs_relogin,
     login_retryable: !!account.login_retryable,
+    ...(account.sign_in ? { sign_in: account.sign_in } : {}),
   };
 }
 

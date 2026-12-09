@@ -19,3 +19,29 @@ import type { BrokerAccount } from "@/types/broker";
 export function canPromotePrimaryAccount(account: BrokerAccount): boolean {
   return account.status === "connected" && !account.is_primary && account.read_only !== true;
 }
+
+export interface SignInNotice {
+  status: string;
+  line: string;
+  /** Why Disconnect is unavailable, or null when it works. */
+  disconnectBlocked: string | null;
+}
+
+/** Operator copy for a rejected or unconfirmed sign-in; null when the account has neither. */
+export function signInNotice(account: BrokerAccount, brokerName: string): SignInNotice | null {
+  if (account.sign_in === "rejected") {
+    return {
+      status: "Sign-in rejected",
+      line: `${brokerName} rejected the token. Connect again.`,
+      disconnectBlocked: null,
+    };
+  }
+  if (account.sign_in === "unconfirmed") {
+    return {
+      status: "Sign-in unconfirmed",
+      line: `No reply from ${brokerName}. Reconnect to retry.`,
+      disconnectBlocked: "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+    };
+  }
+  return null;
+}

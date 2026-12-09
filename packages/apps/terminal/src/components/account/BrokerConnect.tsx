@@ -38,7 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import { BROKER_ACCOUNTS_QUERY_KEY, useBrokerAccounts } from "@/hooks/useBrokerAccounts";
 import { useAccountResultFence } from "@/hooks/useAccountResultFence";
 import { clearBrokerFault } from "@/stores/operatorSignalStore";
-import { canPromotePrimaryAccount } from "@/lib/brokerAccountRules";
+import { canPromotePrimaryAccount, signInNotice } from "@/lib/brokerAccountRules";
 import { brokerAccountKey, useBrokerStore } from "@/stores/brokerStore";
 import {
   captureAuthSessionFence,
@@ -900,6 +900,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               const canSetPrimary = canPromotePrimaryAccount(a);
               const connectedReadBroker = isConnectedReadBroker(a.broker);
               const brokerName = catalogue.find((b) => b.adapter_id === a.broker)?.display_name ?? a.broker;
+              const notice = signInNotice(a, brokerName);
               const honest = honestBrokerStatus({
                 connected,
                 connectedRead: connected && connectedReadChrome(a) !== null,
@@ -917,7 +918,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                 <div className="flex items-center gap-3">
                   {connected && !moneyPathChrome ? (
                     <CheckCircle2 className="size-4 text-profit" aria-hidden="true" />
-                  ) : needsFreshLogin || retryLater || moneyPathChrome ? (
+                  ) : needsFreshLogin || retryLater || moneyPathChrome || notice ? (
                     <AlertTriangle className="size-4 text-warning" aria-hidden="true" />
                   ) : (
                     <XCircle className="size-4 text-loss" aria-hidden="true" />
@@ -938,13 +939,16 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                           }${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
                         : connected
                           ? ` · connected${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
+                        : notice
+                          ? ` · ${notice.status}`
                         : needsFreshLogin
                           ? " · needs fresh login"
                           : retryLater
                             ? " · retry later"
                           : " · no live session"}
                     </div>
-                    {!connected && (needsFreshLogin || retryLater) && a.error_message && (
+                    {notice && <div className="text-xs text-warning mt-0.5">{notice.line}</div>}
+                    {!connected && !notice && (needsFreshLogin || retryLater) && a.error_message && (
                       <div className="text-xxs text-warning mt-0.5">{a.error_message}</div>
                     )}
                     {!connectedReadBroker && (
@@ -985,7 +989,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     size="sm"
                     aria-label={`Disconnect ${a.broker} ${a.account_id}`}
                     onClick={() => removeMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                    disabled={removeMutation.isPending}
+                    disabled={removeMutation.isPending || notice?.disconnectBlocked != null}
+                    title={notice?.disconnectBlocked ?? undefined}
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </Button>

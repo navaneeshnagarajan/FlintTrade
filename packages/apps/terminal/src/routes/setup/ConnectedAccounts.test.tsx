@@ -157,4 +157,52 @@ describe("ConnectedAccounts", () => {
     expect(screen.queryByLabelText(/Set Upstox analytics as primary account/i)).not.toBeInTheDocument();
     expect(mocks.setPrimaryBroker).not.toHaveBeenCalled();
   });
+
+  it("shows a rejected sign-in and keeps Remove available", async () => {
+    mocks.accounts = [{
+      account_id: "D1",
+      broker: "dhan",
+      label: "Dhan main",
+      status: "disconnected",
+      connected_at: null,
+      error_message: null,
+      is_primary: false,
+      source: "native",
+      sign_in: "rejected",
+    }];
+
+    useBrokerStore.setState({ accounts: mocks.accounts, activeAccountId: null });
+    render(<ConnectedAccounts />);
+
+    expect(screen.getByText("Sign-in rejected")).toBeInTheDocument();
+    expect(screen.getByText("Dhan rejected the token. Connect again.")).toBeInTheDocument();
+    const remove = screen.getByLabelText(/Remove Dhan main/i);
+    expect(remove).toBeEnabled();
+    fireEvent.click(remove);
+    await waitFor(() => expect(mocks.removeBroker).toHaveBeenCalledWith(mocks.accounts[0], expect.any(String)));
+  });
+
+  it("shows an unconfirmed sign-in and disables Remove with the reason", () => {
+    mocks.accounts = [{
+      account_id: "KN1",
+      broker: "kotakneo",
+      label: "Kotak main",
+      status: "disconnected",
+      connected_at: null,
+      error_message: null,
+      is_primary: false,
+      source: "native",
+      sign_in: "unconfirmed",
+    }];
+
+    useBrokerStore.setState({ accounts: mocks.accounts, activeAccountId: null });
+    render(<ConnectedAccounts />);
+
+    expect(screen.getByText("Sign-in unconfirmed")).toBeInTheDocument();
+    expect(screen.getByText("No reply from Kotak Neo. Reconnect to retry.")).toBeInTheDocument();
+    const remove = screen.getByLabelText(/Remove Kotak main/i);
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("title", "Disconnect unavailable until sign-in is confirmed. Reconnect first.");
+    expect(screen.getByLabelText(/Reconnect Kotak main/i)).toBeEnabled();
+  });
 });

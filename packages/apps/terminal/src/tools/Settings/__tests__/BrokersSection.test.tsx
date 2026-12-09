@@ -1666,3 +1666,42 @@ describe("BrokersSection — brokers that can no longer be connected", () => {
     expect(screen.queryByText(/can't be reconnected/)).not.toBeInTheDocument();
   });
 });
+
+describe("BrokersSection — rejected and unconfirmed sign-in", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (listNativeBrokers as ReturnType<typeof vi.fn>).mockResolvedValue(BROKERS);
+    (listBrokerMcpCatalogue as ReturnType<typeof vi.fn>).mockResolvedValue(MCP_BROKERS);
+    useBrokerStore.setState({ accounts: [], activeAccountId: null });
+  });
+
+  it("names a rejected token and keeps Disconnect working", async () => {
+    (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
+      makeNativeAccount({ account_id: "D1", broker: "dhan", status: "disconnected", sign_in: "rejected" }),
+    ]);
+    (removeBrokerAccount as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    renderSection();
+
+    expect(await screen.findByText(/Sign-in rejected/)).toBeInTheDocument();
+    expect(screen.getByText("Dhan rejected the token. Connect again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/disconnect dhan D1/i));
+    await waitFor(() => expect(removeBrokerAccount).toHaveBeenCalled());
+  });
+
+  it("asks for a retry and disables Disconnect while the sign-in is unconfirmed", async () => {
+    (listBrokerAccounts as ReturnType<typeof vi.fn>).mockResolvedValue([
+      makeNativeAccount({ account_id: "D1", broker: "dhan", status: "disconnected", sign_in: "unconfirmed" }),
+    ]);
+    renderSection();
+
+    expect(await screen.findByText(/Sign-in unconfirmed/)).toBeInTheDocument();
+    expect(screen.getByText("No reply from Dhan. Reconnect to retry.")).toBeInTheDocument();
+    const disconnect = screen.getByLabelText(/disconnect dhan D1/i);
+    expect(disconnect).toBeDisabled();
+    expect(disconnect).toHaveAttribute(
+      "title",
+      "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+    );
+    expect(screen.getByLabelText(/re-authenticate dhan/i)).toBeEnabled();
+  });
+});
