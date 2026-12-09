@@ -323,7 +323,7 @@ const midnight: CinematicTheme = {
       text:          "#d8eeff",
       textMuted:     "#7494b4",
       textSecondary: "#93b0cc",
-      textDisabled:  "#40597c",
+      textDisabled:  "#7494b4",
       accent:        "#38bdf8",   // sky-400 — vibrant on dark navy
       accentText:    "#060a14",
     },
@@ -357,7 +357,7 @@ const midnight: CinematicTheme = {
       text:          "#071828",
       textMuted:     "#4a7090",
       textSecondary: "#2a5070",
-      textDisabled:  "#8ab0c8",
+      textDisabled:  "#4a7090",
       accent:        "#075985",   // sky-800 — readable on a 20% accent tint
       accentText:    "#ffffff",
     },
@@ -412,7 +412,7 @@ const ember: CinematicTheme = {
       text:          "#f5e8d0",
       textMuted:     "#a88858",
       textSecondary: "#c8a878",
-      textDisabled:  "#64502f",
+      textDisabled:  "#a88858",
       accent:        "#f59e0b",   // amber-400 — vibrant warm on dark
       accentText:    "#0d0a07",
     },
@@ -446,7 +446,7 @@ const ember: CinematicTheme = {
       text:          "#1a1005",
       textMuted:     "#8a6030",
       textSecondary: "#604010",
-      textDisabled:  "#c0a060",
+      textDisabled:  "#8a6030",
       accent:        "#9a3412",   // orange-800 — readable on a 20% accent tint
       accentText:    "#ffffff",
     },

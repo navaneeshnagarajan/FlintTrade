@@ -36,12 +36,16 @@ describe("cinematic theme contrast", () => {
   });
 
   it("keeps disabled text, the muted ink, at 4.5:1 on the desk surfaces", () => {
-    const graphite = CINEMATIC_THEMES.find((theme) => theme.id === "graphite");
-    for (const mode of MODES) {
-      const colors = graphite?.[mode].colors;
-      expect(colors?.textDisabled).toBe(colors?.textMuted);
-      for (const surface of [colors?.base, colors?.card, colors?.elevated, colors?.cardHover]) {
-        expect(contrastRatio(colors?.textDisabled ?? "", surface ?? "")).toBeGreaterThanOrEqual(4.5);
+    for (const theme of CINEMATIC_THEMES) {
+      for (const mode of MODES) {
+        const colors = theme[mode].colors;
+        expect(colors.textDisabled).toBe(colors.textMuted);
+        const surfaces = theme.id === "graphite"
+          ? [colors.base, colors.card, colors.elevated, colors.cardHover]
+          : [colors.card, colors.cardHover];
+        for (const surface of surfaces) {
+          expect(contrastRatio(colors.textDisabled, surface ?? "")).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   });
