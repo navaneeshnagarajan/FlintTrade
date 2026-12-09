@@ -90,6 +90,8 @@ import { useAuthStore } from "@/stores/authStore";
 import { useModeStore } from "@/stores/modeStore";
 import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 
+// One day ahead of the current time, so a session in these tests never reads as expired.
+const SESSION_EXPIRES_AT = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const PROGRESS_KEY = "flinttrade:setup-progress";
 
 /** Seed persisted progress on the Practice desk, after the vault is open. */
