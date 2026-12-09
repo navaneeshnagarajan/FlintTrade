@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { BRAND_MODES_LINE } from "@flinttrade/design-system/brand";
 import { buildHeaders } from "@/services/ftApi.helpers";
 import { Link, useLocation } from "react-router";
 import { useSkillLevel } from "@/hooks/useSkillLevel";
@@ -605,7 +606,7 @@ function PracticeTradingTab() {
           What is Practice Trading?
         </h3>
         <p className="text-sm text-text-secondary leading-relaxed mb-4 break-words">
-          Practice is built in. Open the Trade desk and place a simulated order, no broker needed.
+          {BRAND_MODES_LINE}
         </p>
         <h4 className="font-heading font-semibold text-sm text-text-primary mb-2 break-words">
           How to start Practice Trading:

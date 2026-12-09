@@ -1,4 +1,4 @@
-import { BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
+import { BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_VALUE_LINE, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
 import { ArrowRight, Bot, ExternalLink, ShieldCheck, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
 
@@ -15,7 +15,7 @@ const featureCards = [
   {
     icon: TerminalSquare,
     title: 'A self-hosted workflow workspace',
-    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace. A broker session cannot be started from the terminal today. Practice mode works without a broker.',
+    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace. Practice mode works without a broker.',
   },
   {
     icon: ShieldCheck,
@@ -106,9 +106,7 @@ export default async function HomePage() {
             ))}
           </div>
           <p>
-            Research, practise and review Indian markets. Open-source self-hosted trading software for
-            manual orders, automation, and AI-assisted workflows. Practice mode and
-            example data work without a broker. It runs in
+            Research, practise and review Indian markets. {BRAND_VALUE_LINE} It runs in
             the browser from your own machine. A desktop shell comes after a checksummed
             Electron release.
           </p>
@@ -166,7 +164,7 @@ export default async function HomePage() {
         <div className="metric-rail" aria-label="Project facts">
           <div>
             <strong>Gateway</strong>
-            <span>Broker connections use the native gateway. A broker session cannot be started from the terminal today. Practice mode works without a broker. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+            <span>Broker connections use the native gateway. Practice mode works without a broker. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
           </div>
           <div>
             <strong>18</strong>

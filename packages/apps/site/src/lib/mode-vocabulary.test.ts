@@ -44,7 +44,6 @@ describe('public mode vocabulary', () => {
   });
 
   it('states the broker freeze instead of offering a connect step', () => {
-    expect(modes).toContain('A broker session cannot be started from the terminal today');
     expect(modes).toContain('Broker-account writes return HTTP 503');
     expect(modes).toContain('native HTTP reads return HTTP 409');
     expect(modes).toContain('not in the Mode menu');

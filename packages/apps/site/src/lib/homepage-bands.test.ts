@@ -57,6 +57,8 @@ describe('product-led homepage with the preserved signature', () => {
     expect(pageSource).toContain('WEB_INSTALL_COMMANDS');
     expect(pageSource).toContain('className="install-commands"');
     expect(pageSource).toContain('Electron installer pending');
+    expect(pageSource).toContain('{BRAND_VALUE_LINE}');
+    expect(pageSource).not.toContain('manual orders, automation, and AI-assisted workflows');
     expect(pageSource).toContain('href="/docs/desktop"');
     expect(pageSource).toContain('hostedMcpUrl');
     expect(pageSource).toContain('resolveSiteOrigin');

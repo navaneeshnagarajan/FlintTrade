@@ -38,9 +38,9 @@ describe('site marketing copy after the native HTTP freeze', () => {
     expect(homepage).toMatch(/evidence-gated/);
   });
 
-  it('states that a broker session cannot be started from the terminal today', () => {
-    expect(homepage).toContain('A broker session cannot be started from the terminal today');
-    expect(homepage).toContain('Practice mode works without a broker');
+  it('does not say a broker session cannot be started from the terminal today', () => {
+    expect(homepage).not.toContain('A broker session cannot be started from the terminal today');
+    expect(homepage).toContain('{BRAND_VALUE_LINE}');
     expect(homepage).not.toContain('Task 9D');
     expect(homepage).not.toContain('Task 7C.2');
     expect(homepage).toMatch(/evidence-gated/);

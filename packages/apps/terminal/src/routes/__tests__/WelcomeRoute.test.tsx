@@ -527,9 +527,18 @@ describe("WelcomeRoute brand parity", () => {
     }
   });
 
-  it("describes public testing as simulated, not sandbox", () => {
+  it("renders the core value line and modes line", () => {
     render(<WelcomeRoute />);
-    expect(screen.getByText(/simulated testing/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Example runs on sample data without a broker\. Practice fills market orders on stocks and futures at the live price from a connected broker\./,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/sandbox testing/i)).not.toBeInTheDocument();
   });
 

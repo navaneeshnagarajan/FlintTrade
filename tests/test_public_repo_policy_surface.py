@@ -193,7 +193,12 @@ def test_public_descriptions_preserve_trading_software_identity() -> None:
     assert "market workflow software" not in combined
     assert "self-hosted trading software" in combined
     assert "manual, automated, algorithmic, and AI-assisted workflows" in _read(surfaces["README"])
-    assert "manual orders, automation, and AI-assisted workflows" in _read(surfaces["site home"])
+    home = _read(surfaces["site home"])
+    layout = _read(surfaces["site metadata"])
+    assert "{BRAND_VALUE_LINE}" in home
+    assert "manual orders, automation, and AI-assisted workflows" not in home
+    assert "description: BRAND_VALUE_LINE" in layout
+    assert "built with Python, React, TypeScript, and Rust" not in layout
 
 
 def test_current_electron_guidance_describes_the_stable_release_gate() -> None:
@@ -236,3 +241,97 @@ def test_current_electron_guidance_describes_the_stable_release_gate() -> None:
         violations[ELECTRON_CI_GUIDANCE.as_posix()] = ci_issues
 
     assert violations == {}
+
+
+_COPY_TS = ROOT / "packages/core/design-system/src/brand/copy.ts"
+_BRAND_LINE_NAMES = ("BRAND_VALUE_LINE", "BRAND_MODES_LINE")
+_OLD_BRAND_VARIANTS = (
+    "built with Python, React, TypeScript, and Rust",
+    "with native backend",
+    "manual orders, automation, and AI-assisted workflows",
+    "Practice mode and example data work without a broker",
+    "Practice mode works without a broker",
+    "for local research, simulated",
+    "the open-source self-hosted trading software monorepo",
+    "Practice and Live use a connected broker's market data.",
+    "Practice fills at a live price or the last stored close.",
+    "Practice fills at a connected broker's live price during market hours.",
+    "Practice fills at the live price from a connected broker.",
+)
+_MODES_SURFACES = (
+    ROOT / "readme.md",
+    ROOT / "ROADMAP.md",
+    ROOT / "contributing.md",
+)
+
+
+def _brand_lines() -> dict[str, str]:
+    """Read the product lines from design-system copy, the only copy of them."""
+    found = dict(
+        re.findall(
+            r'^export const (BRAND_(?:VALUE|MODES)_LINE) = "([^"]*)";$',
+            _read(_COPY_TS),
+            re.MULTILINE,
+        )
+    )
+    missing = [name for name in _BRAND_LINE_NAMES if name not in found]
+    assert missing == [], f"copy.ts is missing {missing}"
+    return found
+
+
+def _old_variant_hits(path: Path) -> list[str]:
+    relative = path.relative_to(ROOT).as_posix()
+    hits: list[str] = []
+    for number, line in enumerate(_read(path).splitlines(), start=1):
+        for variant in _OLD_BRAND_VARIANTS:
+            if variant in line:
+                hits.append(f"{relative}:{number}: {variant}")
+    return hits
+
+
+def _generated_package_readmes() -> list[Path]:
+    return sorted(
+        path
+        for path in (ROOT / "packages").rglob("README.md")
+        if "Part of [FlintTrade]" in _read(path)
+    )
+
+
+def test_brand_lines_are_read_from_copy_ts() -> None:
+    """Product lines live in copy.ts. Docs and generated blurbs must match them."""
+    lines = _brand_lines()
+    value = lines["BRAND_VALUE_LINE"]
+    modes = lines["BRAND_MODES_LINE"]
+    problems: list[str] = []
+
+    flint_line = _read(ROOT / "flint.toml").splitlines()[7]
+    if flint_line != f'description = "{value}"':
+        problems.append(f"flint.toml:8: {flint_line}")
+    html_line = _read(ROOT / "packages/apps/terminal/index.html").splitlines()[19]
+    if f'content="{value}"' not in html_line:
+        problems.append(f"packages/apps/terminal/index.html:20: {html_line.strip()}")
+
+    prose = [*_MODES_SURFACES, *_generated_package_readmes()]
+    for path in prose:
+        relative = path.relative_to(ROOT).as_posix()
+        text = _read(path)
+        if value not in text:
+            problems.append(f"{relative}: missing BRAND_VALUE_LINE")
+        if path in _MODES_SURFACES and modes not in text:
+            problems.append(f"{relative}: missing BRAND_MODES_LINE")
+        problems.extend(_old_variant_hits(path))
+
+    generators = (
+        ROOT / "scripts/generate-package-readmes.py",
+        ROOT / "packages/apps/site/scripts/generate-content.mjs",
+    )
+    for path in generators:
+        relative = path.relative_to(ROOT).as_posix()
+        text = _read(path)
+        if "packages/core/design-system/src/brand/copy.ts" not in text:
+            problems.append(f"{relative}: does not read brand/copy.ts")
+        if "BRAND_VALUE_LINE" not in text:
+            problems.append(f"{relative}: does not use BRAND_VALUE_LINE")
+        problems.extend(_old_variant_hits(path))
+
+    assert problems == []

@@ -9,6 +9,7 @@ Idempotent — overwrites existing READMEs.
 from __future__ import annotations
 
 import posixpath
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,19 @@ except ImportError:
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PURPOSES_FILE = REPO_ROOT / "templates" / "package-purposes.yml"
 PACKAGES_DIR = REPO_ROOT / "packages"
+_COPY_TS = REPO_ROOT / "packages/core/design-system/src/brand/copy.ts"
+
+
+def brand_value_line() -> str:
+    """Read BRAND_VALUE_LINE from the design-system copy source."""
+    match = re.search(
+        r'^export const BRAND_VALUE_LINE = "([^"]*)";$',
+        _COPY_TS.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit(f"BRAND_VALUE_LINE missing from {_COPY_TS}")
+    return match.group(1)
 
 
 def link_from_package(pkg_path: str, target: str) -> str:
@@ -117,12 +131,13 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     license_path = link_from_package(pkg_name, "LICENSE")
 
     entry_lines = "\n".join(f"- `{ep}`" for ep in entry_points)
+    value_line = brand_value_line()
 
     return f"""# {title}
 
 > {purpose}
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade)** — the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** {value_line}
 
 **Language:** {language}
 
