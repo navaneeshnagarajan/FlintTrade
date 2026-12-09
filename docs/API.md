@@ -1,6 +1,6 @@
 # FlintTrade API Reference
 
-FlintTrade owns the terminal’s authenticated HTTP transport. A broker session cannot be started from the terminal today. Practice mode uses the local sandbox. Broker writes return 503 and broker reads return 409.
+FlintTrade owns the terminal’s authenticated HTTP transport. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
 
 | Surface | Base URL (production) | Base URL (Vite dev proxy) | Purpose |
 |---|---|---|---|
