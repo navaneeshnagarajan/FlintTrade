@@ -15,8 +15,10 @@
 
 set -euo pipefail
 
-REPO_SLUG="navaneeshnagarajan/FlintTrade"
-REPO_URL="https://github.com/$REPO_SLUG.git"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_SLUG="${REPO_OWNER}/${REPO_NAME}"
+REPO_URL="https://github.com/${REPO_SLUG}.git"
 GITHUB_API_BASE="https://api.github.com/repos/$REPO_SLUG"
 RELEASE_DOWNLOAD_BASE="https://github.com/$REPO_SLUG/releases/download"
 RELEASE_API_OVERRIDE="${FLINTTRADE_GITHUB_RELEASES_API:-}"

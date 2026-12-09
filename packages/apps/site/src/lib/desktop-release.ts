@@ -1,3 +1,9 @@
+import {
+  REPO_API_ROOT,
+  REPO_URL,
+  acceptedReleaseDownload,
+} from '@flinttrade/design-system/repository';
+
 export type DesktopReleaseChannel = 'beta' | 'stable';
 export type DesktopOs = 'macos' | 'windows' | 'linux';
 export type DesktopArch = 'x64' | 'arm64' | 'universal';
@@ -40,12 +46,11 @@ export interface GitHubReleaseAsset {
  * any other GitHub repo. `browser_download_url` from the GitHub API is always on
  * this prefix; the install scripts enforce the same check independently.
  */
-export const TRUSTED_ASSET_URL_PREFIX =
-  'https://github.com/navaneeshnagarajan/FlintTrade/releases/download/';
+export const TRUSTED_ASSET_URL_PREFIX = `${REPO_URL}/releases/download/`;
 
 /** True only for an official-repo release-download URL. */
 export function isTrustedAssetUrl(url: unknown): url is string {
-  return typeof url === 'string' && url.startsWith(TRUSTED_ASSET_URL_PREFIX);
+  return typeof url === 'string' && acceptedReleaseDownload(url) !== null;
 }
 
 /** Extract a bare 64-hex sha256 from GitHub's "sha256:<hex>" digest field. */
@@ -64,8 +69,7 @@ export interface GitHubRelease {
   assets?: GitHubReleaseAsset[];
 }
 
-export const GITHUB_RELEASES_URL =
-  'https://api.github.com/repos/navaneeshnagarajan/FlintTrade/releases?per_page=20';
+export const GITHUB_RELEASES_URL = `${REPO_API_ROOT}/releases?per_page=20`;
 
 export const DESKTOP_RELEASE_REVALIDATE_SECONDS = 300;
 export const DESKTOP_RELEASE_CHECKSUM_ASSET = 'SHA256SUMS.txt';
@@ -83,7 +87,7 @@ export const DEFAULT_DESKTOP_RELEASE: DesktopReleaseManifest = {
   channel: APP_VERSION.includes('-') ? 'beta' : 'stable',
   prerelease: APP_VERSION.includes('-'),
   published_at: '',
-  html_url: 'https://github.com/navaneeshnagarajan/FlintTrade/releases',
+  html_url: `${REPO_URL}/releases`,
   assets: [],
 };
 
@@ -145,12 +149,14 @@ export function isDesktopReleaseManifest(value: unknown): value is DesktopReleas
       candidate.os === identity.os &&
       candidate.arch === identity.arch &&
       candidate.kind === identity.kind &&
-      candidate.url === releaseAssetUrl(tag, name) &&
+      typeof candidate.url === 'string' &&
+      isReleaseAssetFor(candidate.url, tag, name) &&
       (candidate.sha256 === undefined || /^[a-f0-9]{64}$/i.test(candidate.sha256))
     );
   });
   if (!validAssets || !REQUIRED_ASSET_KEYS.every((key) => assetKeys.has(key))) return false;
-  return manifest.checksum_url === releaseAssetUrl(tag, DESKTOP_RELEASE_CHECKSUM_ASSET);
+  return typeof manifest.checksum_url === 'string' &&
+    isReleaseAssetFor(manifest.checksum_url, tag, DESKTOP_RELEASE_CHECKSUM_ASSET);
 }
 
 export function manifestFromGitHubRelease(release: GitHubRelease): DesktopReleaseManifest | null {
@@ -164,7 +170,7 @@ export function manifestFromGitHubRelease(release: GitHubRelease): DesktopReleas
     if (!parsed) continue;
     const identity = canonicalAssetIdentity(parsed.name);
     if (!identity || identity.version !== version) continue;
-    if (parsed.url !== releaseAssetUrl(tag, parsed.name)) continue;
+    if (!isReleaseAssetFor(parsed.url, tag, parsed.name)) continue;
     assetsByKey.set(assetKey(identity), parsed);
   }
   if (!REQUIRED_ASSET_KEYS.every((key) => assetsByKey.has(key))) return null;
@@ -181,7 +187,7 @@ export function manifestFromGitHubRelease(release: GitHubRelease): DesktopReleas
     channel: prerelease ? 'beta' : 'stable',
     prerelease,
     published_at: release.published_at ?? '',
-    html_url: release.html_url ?? `https://github.com/navaneeshnagarajan/FlintTrade/releases/tag/${tag}`,
+    html_url: release.html_url ?? `${REPO_URL}/releases/tag/${tag}`,
     checksum_url: checksumUrl,
     assets,
   };
@@ -294,15 +300,22 @@ function assetKey(identity: Pick<CanonicalAssetIdentity, 'os' | 'arch' | 'kind'>
 }
 
 function checksumAssetUrl(release: GitHubRelease, tag: string): string | null {
-  const expected = releaseAssetUrl(tag, DESKTOP_RELEASE_CHECKSUM_ASSET);
   const checksum = (release.assets ?? []).find(
-    (asset) => asset.name === DESKTOP_RELEASE_CHECKSUM_ASSET && asset.browser_download_url === expected,
+    (asset) =>
+      asset.name === DESKTOP_RELEASE_CHECKSUM_ASSET &&
+      typeof asset.browser_download_url === 'string' &&
+      isReleaseAssetFor(asset.browser_download_url, tag, DESKTOP_RELEASE_CHECKSUM_ASSET),
   );
-  return checksum ? expected : null;
+  return checksum?.browser_download_url ?? null;
 }
 
 function releaseAssetUrl(tag: string, name: string): string {
   return `${TRUSTED_ASSET_URL_PREFIX}${tag}/${name}`;
+}
+
+function isReleaseAssetFor(url: string, tag: string, name: string): boolean {
+  const download = acceptedReleaseDownload(url);
+  return download !== null && download.tag === tag && download.asset === name;
 }
 
 function isVersionTag(value: string): boolean {

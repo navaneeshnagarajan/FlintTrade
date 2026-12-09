@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 
+import { REPO_URL } from "../../../core/design-system/src/repository";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -30,7 +31,7 @@ describe("GitHub shell release source", () => {
     const response = releaseResponse(JSON.stringify([{
       assets: [{
         browser_download_url:
-          "https://github.com/navaneeshnagarajan/FlintTrade/releases/download/v1.0.0/SHA256SUMS.txt",
+          `${REPO_URL}/releases/download/v1.0.0/SHA256SUMS.txt`,
         digest: "sha256:" + "a".repeat(64),
         name: "SHA256SUMS.txt",
       }],
@@ -44,7 +45,7 @@ describe("GitHub shell release source", () => {
       assets: [{
         digest: "sha256:" + "a".repeat(64),
         downloadUrl:
-          "https://github.com/navaneeshnagarajan/FlintTrade/releases/download/v1.0.0/SHA256SUMS.txt",
+          `${REPO_URL}/releases/download/v1.0.0/SHA256SUMS.txt`,
         name: "SHA256SUMS.txt",
       }],
       draft: false,

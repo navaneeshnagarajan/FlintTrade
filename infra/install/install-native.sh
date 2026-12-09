@@ -18,7 +18,9 @@ set -euo pipefail
 
 # ── Configuration ──────────────────────────────────────────────────────
 INSTALL_DIR="${INSTALL_DIR:-/opt/flinttrade}"
-REPO_URL="https://github.com/navaneeshnagarajan/FlintTrade.git"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
 BRANCH="main"
 DOMAIN="${DOMAIN:-}"
 FLINTTRADE_USER="${FLINTTRADE_USER:-flinttrade}"

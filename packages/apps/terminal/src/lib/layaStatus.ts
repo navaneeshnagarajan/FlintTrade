@@ -9,6 +9,7 @@
  * Admission stays fail-closed for both waits.
  */
 
+import { REPO_URL } from "@flinttrade/design-system/repository";
 import { decisionSurfaceLabel } from "@/lib/deskStatus";
 
 export type LayaStatus = "ready" | "degraded" | "down";
@@ -80,7 +81,7 @@ export function layaOrderRefused(body: unknown): boolean {
 
 /** User guide section "Start the decision model". The heading is written in the docs. */
 export const LAYA_START_DOCS_HREF =
-  "https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/USER_GUIDE.md#start-the-decision-model";
+  `${REPO_URL}/blob/main/docs/USER_GUIDE.md#start-the-decision-model`;
 
 export function layaChipStatus(input: {
   mode: string;

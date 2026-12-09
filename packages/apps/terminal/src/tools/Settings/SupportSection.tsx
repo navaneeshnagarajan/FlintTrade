@@ -1,3 +1,4 @@
+import { REPO_URL } from "@flinttrade/design-system/repository";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bug,
@@ -17,8 +18,8 @@ import { useModeStore } from "@/stores/modeStore";
 import { FieldLabel, SectionTitle, TextInput, Toggle } from "./shared";
 import type { SectionId } from "./settingsConfig";
 
-export const GITHUB_NEW_ISSUE_URL = "https://github.com/navaneeshnagarajan/FlintTrade/issues/new";
-export const SECURITY_ADVISORY_URL = "https://github.com/navaneeshnagarajan/FlintTrade/security/advisories/new";
+export const GITHUB_NEW_ISSUE_URL = `${REPO_URL}/issues/new`;
+export const SECURITY_ADVISORY_URL = `${REPO_URL}/security/advisories/new`;
 export const ISSUE_URL_BUDGET = 7_000;
 
 const SAFE_UI_ROUTES = new Set([

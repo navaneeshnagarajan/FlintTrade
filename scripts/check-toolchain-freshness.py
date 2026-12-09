@@ -64,6 +64,9 @@ import urllib.request
 from typing import Any
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+_REPOSITORY = json.loads(
+    (_REPO_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8")
+)
 _FLINT_TOML = _REPO_ROOT / "flint.toml"
 _TOOL_MANIFEST = _REPO_ROOT / "packages/apps/desktop/resources/bootstrap/tool-manifest.json"
 _ROOT_PACKAGE_JSON = _REPO_ROOT / "package.json"
@@ -80,7 +83,13 @@ _OLLAMA_LATEST_RELEASE_URL = "https://api.github.com/repos/ollama/ollama/release
 _FETCH_TIMEOUT_SECONDS = 20
 # The npm registry and the GitHub API both want a User-Agent; the default
 # urllib one is rejected by some CDN edges.
-_USER_AGENT = "flinttrade-toolchain-freshness/1 (+https://github.com/navaneeshnagarajan/FlintTrade)"
+_USER_AGENT = (
+    "flinttrade-toolchain-freshness/1 (+https://github.com/"
+    + _REPOSITORY["canonical_owner"]
+    + "/"
+    + _REPOSITORY["name"]
+    + ")"
+)
 
 # How many release lines back from current still counts as supported here. 1 means
 # "the newest line and the one before it" - the N-1 band.

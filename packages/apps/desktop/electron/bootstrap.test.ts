@@ -19,6 +19,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { REPO_ARCHIVE_ROOT, REPO_GIT_URL } from "../../../core/design-system/src/repository";
 import { build } from "esbuild";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -154,7 +155,7 @@ async function writeRepositoryShape(
   root: string,
   git: boolean,
   platform: "darwin" | "win32" = "darwin",
-  origin = "https://github.com/navaneeshnagarajan/FlintTrade.git",
+  origin = REPO_GIT_URL,
 ): Promise<void> {
   await mkdir(path.join(root, "packages", "apps", "terminal"), { recursive: true });
   if (git) {
@@ -538,7 +539,7 @@ async function fixture(options: FixtureOptions = {}) {
             run(["init", "--initial-branch=main"]);
             run(["add", "--", "."]);
             run(["-c", "user.name=FlintTrade Test", "-c", "user.email=flinttrade@example.invalid", "commit", "-m", "fixture"]);
-            run(["remote", "add", "origin", options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git"]);
+            run(["remote", "add", "origin", options.gitOrigin ?? REPO_GIT_URL]);
             run(["config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"]);
             run(["config", "remote.origin.tagOpt", "--no-tags"]);
             run(["config", "branch.main.remote", "origin"]);
@@ -552,7 +553,7 @@ async function fixture(options: FixtureOptions = {}) {
               candidate,
               true,
               platform,
-              options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git",
+              options.gitOrigin ?? REPO_GIT_URL,
             );
           }
           return { contained: true, exitCode: 0, stderr: "", stdout: "" };
@@ -600,7 +601,7 @@ async function fixture(options: FixtureOptions = {}) {
             ["core.filemode", String(platform !== "win32")],
             ["core.bare", "false"],
             ["core.logallrefupdates", "true"],
-            ["remote.origin.url", options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git"],
+            ["remote.origin.url", options.gitOrigin ?? REPO_GIT_URL],
             ["remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"],
             ["remote.origin.tagopt", "--no-tags"],
             ["branch.main.remote", "origin"],
@@ -1162,7 +1163,7 @@ describe("first-run source bootstrap", () => {
     const result = await test.controller.start();
 
     expect(result).toMatchObject({ ok: true, provenance: "github-archive", revision });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
     expect(test.downloads.some((url) => url.endsWith("/main.zip"))).toBe(false);
     const marker = JSON.parse(await readFile(path.join(test.activeSource, BOOTSTRAP_MARKER), "utf8"));
     expect(marker).toMatchObject({ provenance: "github-archive", revision });
@@ -1209,7 +1210,7 @@ describe("first-run source bootstrap", () => {
       provenance: "github-archive",
       revision,
     });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
   });
 
   it("falls back to archive acquisition on Windows when Git is unavailable", async () => {
@@ -1220,7 +1221,7 @@ describe("first-run source bootstrap", () => {
       provenance: "github-archive",
       revision,
     });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
     expect(await exists(test.activeSource)).toBe(true);
   });
 

@@ -8,6 +8,7 @@ Idempotent — overwrites existing READMEs.
 
 from __future__ import annotations
 
+import json
 import posixpath
 import sys
 from pathlib import Path
@@ -22,6 +23,10 @@ except ImportError:
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+_REPOSITORY = json.loads(
+    (REPO_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8")
+)
+_REPO_URL = f"https://github.com/{_REPOSITORY['canonical_owner']}/{_REPOSITORY['name']}"
 PURPOSES_FILE = REPO_ROOT / "templates" / "package-purposes.yml"
 PACKAGES_DIR = REPO_ROOT / "packages"
 
@@ -122,7 +127,7 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
 
 > {purpose}
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade)** — the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade]({_REPO_URL}):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
 
 **Language:** {language}
 

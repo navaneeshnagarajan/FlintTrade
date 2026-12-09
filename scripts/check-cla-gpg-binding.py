@@ -128,7 +128,7 @@ def main() -> int:
             return 1
 
     fp = _norm_fp(str(record.get("gpg_fingerprint", "")))
-    repo_owner = str(cfg.get("repo_owner", "navaneeshnagarajan")).lower()
+    repo_owner = str(cfg.get("repo_owner", "ChurtLabs")).lower()
     if not fp and actor == repo_owner:
         print(
             f"NOTE: {actor} is repo owner with auto-attested CLA record; "

@@ -26,6 +26,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { REPO_URL } from "@flinttrade/design-system/repository";
 import {
   Dialog,
   DialogContent,
@@ -452,7 +453,7 @@ export default function ChangelogViewer({
           <p className="text-xs text-text-muted">
             Full history at{" "}
             <a
-              href="https://github.com/navaneeshnagarajan/FlintTrade/blob/main/changelog.md"
+              href={`${REPO_URL}/blob/main/changelog.md`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-accent hover:underline"

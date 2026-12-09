@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
+import { REPO_API_ROOT, REPO_ARCHIVE_ROOT, REPO_GIT_URL } from "../../../core/design-system/src/repository";
 import { redactBootstrapText, type BootstrapDependencies, type FileSystemIdentity } from "./bootstrap";
 import {
   CandidateHealthLeaseRetentionError,
@@ -86,10 +87,10 @@ const EVENT_PHASES = new Set<SourceUpdateEvent["phase"]>([
 
 export const FLINTTRADE_SOURCE_REPOSITORY: Readonly<SourceRevisionRepository> = Object.freeze({
   archiveAllowedHosts: Object.freeze(["codeload.github.com"]),
-  archiveBaseUrl: "https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip",
+  archiveBaseUrl: REPO_ARCHIVE_ROOT,
   branch: "main",
-  commitMetadataUrl: "https://api.github.com/repos/navaneeshnagarajan/FlintTrade/commits/main",
-  gitOrigin: "https://github.com/navaneeshnagarajan/FlintTrade.git",
+  commitMetadataUrl: `${REPO_API_ROOT}/commits/main`,
+  gitOrigin: REPO_GIT_URL,
   metadataAllowedHosts: Object.freeze(["api.github.com"]),
 });
 

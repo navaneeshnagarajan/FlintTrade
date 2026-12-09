@@ -20,8 +20,10 @@
 
 set -euo pipefail
 
-REPO_SLUG="navaneeshnagarajan/FlintTrade"
-REPO_URL="https://github.com/$REPO_SLUG.git"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_SLUG="${REPO_OWNER}/${REPO_NAME}"
+REPO_URL="https://github.com/${REPO_SLUG}.git"
 ARCHIVE_BASE_URL="https://codeload.github.com/$REPO_SLUG/zip"
 DEFAULT_BRANCH="main"
 PINNED_PNPM_VERSION="10.34.5"

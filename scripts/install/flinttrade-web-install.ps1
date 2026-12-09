@@ -31,7 +31,9 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$RepoSlug = "navaneeshnagarajan/FlintTrade"
+$RepoOwner = "ChurtLabs"
+$RepoName = "FlintTrade"
+$RepoSlug = "$RepoOwner/$RepoName"
 $RepoUrl = "https://github.com/$RepoSlug.git"
 $ArchiveBaseUrl = "https://codeload.github.com/$RepoSlug/zip"
 $DefaultBranch = "main"

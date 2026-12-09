@@ -3,17 +3,25 @@ import path from "node:path";
 import { verify as verifySigstore, type Bundle, type VerifyOptions } from "sigstore";
 import { uncompress } from "snappyjs";
 
+import {
+  ACCEPTED_REPOSITORY_IDENTITIES,
+  REPO_API_ROOT,
+  REPO_ID,
+  REPO_NAME,
+  matchRepositoryIdentity,
+  repositoryOwnerUrl,
+  repositorySlug,
+  repositoryUrl,
+  type RepositoryIdentity,
+} from "../../../core/design-system/src/repository";
 import { fetchBoundedResponse, raceWithAbort, type FetchLike } from "./bounded-response";
 
-const REPOSITORY = "navaneeshnagarajan/FlintTrade";
-const REPOSITORY_ID = 1_182_820_588;
-const REPOSITORY_OWNER_ID = 259_833_042;
-const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;
+const REPOSITORY_ID = REPO_ID;
 const WORKFLOW_PATH = ".github/workflows/desktop-release.yml";
 const WORKFLOW_URI_PATH = `/${WORKFLOW_PATH}`;
 const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
 const GITHUB_API_VERSION = "2026-03-10";
-const ATTESTATION_API_PREFIX = `https://api.github.com/repos/${REPOSITORY}/attestations/`;
+const ATTESTATION_API_PREFIX = `${REPO_API_ROOT}/attestations/`;
 const ATTESTATION_BUNDLE_HOST = "tmaproduction.blob.core.windows.net";
 const MAX_ATTESTATION_METADATA_BYTES = 256 * 1024;
 const MAX_ATTESTATION_BUNDLE_BYTES = 2 * 1024 * 1024;
@@ -288,6 +296,79 @@ interface SignedCertificateBindings {
   sourceCommit: string;
 }
 
+function identityForExactOwner(owner: string): RepositoryIdentity | null {
+  const matches = ACCEPTED_REPOSITORY_IDENTITIES.filter((entry) => entry.owner === owner);
+  return matches.length === 1 ? matches[0]! : null;
+}
+
+function githubRepositoryIdentity(value: string): RepositoryIdentity | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "github.com" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== ""
+  ) {
+    return null;
+  }
+  const parts = url.pathname.split("/");
+  if (parts.length !== 3 || parts[0] !== "") return null;
+  const owner = parts[1];
+  const name = parts[2];
+  if (owner === undefined || name !== REPO_NAME) return null;
+  if (url.pathname !== `/${owner}/${REPO_NAME}`) return null;
+  return identityForExactOwner(owner);
+}
+
+function invocationIdentity(value: string): RepositoryIdentity | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "github.com" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== ""
+  ) {
+    return null;
+  }
+  const parts = url.pathname.split("/");
+  if (parts.length !== 8 || parts[0] !== "") return null;
+  const owner = parts[1];
+  const name = parts[2];
+  const runId = parts[5];
+  const attempt = parts[7];
+  if (
+    owner === undefined ||
+    name !== REPO_NAME ||
+    parts[3] !== "actions" ||
+    parts[4] !== "runs" ||
+    parts[6] !== "attempts" ||
+    runId === undefined ||
+    attempt === undefined ||
+    !/^[1-9]\d*$/.test(runId) ||
+    !/^[1-9]\d*$/.test(attempt)
+  ) {
+    return null;
+  }
+  if (url.pathname !== `/${owner}/${REPO_NAME}/actions/runs/${runId}/attempts/${attempt}`) return null;
+  return identityForExactOwner(owner);
+}
+
 function extractSignedCertificateBindings(bundle: Bundle): SignedCertificateBindings {
   const root = parseSignedStatement(bundle);
   const predicate = requireStringRecord(root.predicate, "predicate");
@@ -306,10 +387,7 @@ function extractSignedCertificateBindings(bundle: Bundle): SignedCertificateBind
   }
   const runDetails = requireStringRecord(predicate.runDetails, "run details");
   const metadata = requireStringRecord(runDetails.metadata, "run metadata");
-  if (
-    typeof metadata.invocationId !== "string" ||
-    !new RegExp(`^${escapeRegExp(REPOSITORY_URL)}/actions/runs/[1-9]\\d*/attempts/[1-9]\\d*$`).test(metadata.invocationId)
-  ) {
+  if (typeof metadata.invocationId !== "string" || !invocationIdentity(metadata.invocationId)) {
     throw new Error("The signed attestation run invocation was invalid.");
   }
   return { invocationId: metadata.invocationId, sourceCommit: dependencyDigest.gitCommit };
@@ -361,19 +439,26 @@ function validateSignedStatement(bundle: Bundle, input: ShellAttestationInput): 
   const builder = requireStringRecord(runDetails.builder, "builder");
   const metadata = requireStringRecord(runDetails.metadata, "run metadata");
   const expectedRef = `refs/tags/${input.releaseTag}`;
-  const expectedWorkflowUri = `${REPOSITORY_URL}${WORKFLOW_URI_PATH}@${expectedRef}`;
+  const identity = typeof workflow.repository === "string" ? githubRepositoryIdentity(workflow.repository) : null;
+  const matched = identity && typeof github.repository_owner_id === "string"
+    ? matchRepositoryIdentity(identity.owner, github.repository_owner_id)
+    : null;
+  const releaseUrl = matched ? repositoryUrl(matched) : "";
+  const expectedWorkflowUri = `${releaseUrl}${WORKFLOW_URI_PATH}@${expectedRef}`;
+  const invocation = typeof metadata.invocationId === "string" ? invocationIdentity(metadata.invocationId) : null;
   if (
+    !matched ||
     buildDefinition.buildType !== SLSA_GITHUB_WORKFLOW_BUILD_TYPE ||
-    workflow.repository !== REPOSITORY_URL ||
+    workflow.repository !== releaseUrl ||
     workflow.path !== WORKFLOW_PATH ||
     workflow.ref !== expectedRef ||
     github.event_name !== "workflow_dispatch" ||
     github.repository_id !== String(REPOSITORY_ID) ||
-    github.repository_owner_id !== String(REPOSITORY_OWNER_ID) ||
+    github.repository_owner_id !== String(matched.ownerId) ||
     github.runner_environment !== "github-hosted" ||
     builder.id !== expectedWorkflowUri ||
-    typeof metadata.invocationId !== "string" ||
-    !new RegExp(`^${escapeRegExp(REPOSITORY_URL)}/actions/runs/[1-9]\\d*/attempts/[1-9]\\d*$`).test(metadata.invocationId)
+    !invocation ||
+    invocation.owner !== matched.owner
   ) {
     throw new Error("The signed attestation build identity did not match the FlintTrade release workflow.");
   }
@@ -383,7 +468,7 @@ function validateSignedStatement(bundle: Bundle, input: ShellAttestationInput): 
   const dependency = requireStringRecord(buildDefinition.resolvedDependencies[0], "source dependency");
   const dependencyDigest = requireStringRecord(dependency.digest, "source dependency digest");
   if (
-    dependency.uri !== `git+${REPOSITORY_URL}@${expectedRef}` ||
+    dependency.uri !== `git+${releaseUrl}@${expectedRef}` ||
     !exactKeys(dependencyDigest, ["gitCommit"]) ||
     typeof dependencyDigest.gitCommit !== "string" ||
     !/^[0-9a-f]{40}$/.test(dependencyDigest.gitCommit)
@@ -410,16 +495,18 @@ export function sigstorePolicyForRelease(
   invocationId: string,
   cachePath: string,
 ): VerifyOptions {
+  const identity = invocationIdentity(invocationId);
   if (
     !isReleaseTag(releaseTag) ||
     !/^[0-9a-f]{40}$/.test(sourceCommit) ||
-    !new RegExp(`^${escapeRegExp(REPOSITORY_URL)}/actions/runs/[1-9]\\d*/attempts/[1-9]\\d*$`).test(invocationId) ||
+    !identity ||
     !path.isAbsolute(cachePath)
   ) {
     throw new Error("The Sigstore release policy requires a valid tag, source commit, invocation and absolute cache path.");
   }
   const ref = `refs/tags/${releaseTag}`;
-  const workflowIdentity = `${REPOSITORY_URL}${WORKFLOW_URI_PATH}@${ref}`;
+  const releaseUrl = repositoryUrl(identity);
+  const workflowIdentity = `${releaseUrl}${WORKFLOW_URI_PATH}@${ref}`;
   return {
     certificateIdentityURI: `^${escapeRegExp(workflowIdentity)}$`,
     certificateIssuer: GITHUB_OIDC_ISSUER,
@@ -427,18 +514,18 @@ export function sigstorePolicyForRelease(
       "1.3.6.1.4.1.57264.1.2": "workflow_dispatch",
       "1.3.6.1.4.1.57264.1.3": sourceCommit,
       "1.3.6.1.4.1.57264.1.4": "Desktop Release",
-      "1.3.6.1.4.1.57264.1.5": REPOSITORY,
+      "1.3.6.1.4.1.57264.1.5": repositorySlug(identity),
       "1.3.6.1.4.1.57264.1.6": ref,
       "1.3.6.1.4.1.57264.1.8": derUtf8String(GITHUB_OIDC_ISSUER),
       "1.3.6.1.4.1.57264.1.9": derUtf8String(workflowIdentity),
       "1.3.6.1.4.1.57264.1.10": derUtf8String(sourceCommit),
       "1.3.6.1.4.1.57264.1.11": derUtf8String("github-hosted"),
-      "1.3.6.1.4.1.57264.1.12": derUtf8String(REPOSITORY_URL),
+      "1.3.6.1.4.1.57264.1.12": derUtf8String(releaseUrl),
       "1.3.6.1.4.1.57264.1.13": derUtf8String(sourceCommit),
       "1.3.6.1.4.1.57264.1.14": derUtf8String(ref),
       "1.3.6.1.4.1.57264.1.15": derUtf8String(String(REPOSITORY_ID)),
-      "1.3.6.1.4.1.57264.1.16": derUtf8String("https://github.com/navaneeshnagarajan"),
-      "1.3.6.1.4.1.57264.1.17": derUtf8String(String(REPOSITORY_OWNER_ID)),
+      "1.3.6.1.4.1.57264.1.16": derUtf8String(repositoryOwnerUrl(identity)),
+      "1.3.6.1.4.1.57264.1.17": derUtf8String(String(identity.ownerId)),
       "1.3.6.1.4.1.57264.1.18": derUtf8String(workflowIdentity),
       "1.3.6.1.4.1.57264.1.19": derUtf8String(sourceCommit),
       "1.3.6.1.4.1.57264.1.20": derUtf8String("workflow_dispatch"),

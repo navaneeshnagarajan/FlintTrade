@@ -21,6 +21,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@flinttrade/design-system/brand": ["../../core/design-system/src/brand/index.ts"],
+      "@flinttrade/design-system/repository": ["../../core/design-system/src/repository.ts"],
       "@flinttrade/design-system": ["../../core/design-system/src/index.ts"],
       "@flinttrade/indian-charges": ["../../core/core/src/flinttrade_core/data/indian_charges.json"],
       "@flinttrade/order-rules": ["../../core/core/src/flinttrade_core/data/order_rules.json"],

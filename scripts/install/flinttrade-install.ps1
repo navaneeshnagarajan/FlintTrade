@@ -46,7 +46,9 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$RepoSlug = "navaneeshnagarajan/FlintTrade"
+$RepoOwner = "ChurtLabs"
+$RepoName = "FlintTrade"
+$RepoSlug = "$RepoOwner/$RepoName"
 $RepoUrl = "https://github.com/$RepoSlug.git"
 $GitHubApiBase = "https://api.github.com/repos/$RepoSlug"
 $ReleaseDownloadBase = "https://github.com/$RepoSlug/releases/download"

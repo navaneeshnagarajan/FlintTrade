@@ -19,6 +19,8 @@ behind in the one file nobody grepped.
 
 from __future__ import annotations
 
+from flinttrade_core.repository import REPO_SLUG
+
 import importlib.util
 import subprocess
 import sys
@@ -124,7 +126,7 @@ def test_legitimate_neighbouring_hosts_are_not_flagged(checker: ModuleType) -> N
     """
     host = checker.site_host(checker.read_site_url(ROOT))
     text = (
-        "git clone https://github.com/navaneeshnagarajan/FlintTrade.git\n"
+        f"git clone https://github.com/{REPO_SLUG}.git\n"
         "open http://127.0.0.1:5100\n"
         f"curl -fsSL https://{host}/web-install.sh | bash\n"
         "Further reading: https://example.com/some-article\n"
