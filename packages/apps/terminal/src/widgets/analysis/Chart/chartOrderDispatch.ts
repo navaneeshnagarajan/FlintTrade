@@ -1,23 +1,18 @@
-import { cancelOrder, modifyOrder, placeOrder } from "@/services/api";
+import { placeOrder } from "@/services/api";
 import { extractBrokerOrderId } from "@/lib/orderGuards";
 import {
   instrumentOrderKey,
   readUnknownOrderSubmits,
   submitOrderOnce,
 } from "@/lib/orderSubmitGuard";
-import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
-import { orderSuccessToast } from "@/lib/modeVocabulary";
+import { presentSubmitError } from "@/lib/orderOutcome";
+import { orderReviewDescription, orderSuccessToast } from "@/lib/modeVocabulary";
 import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
-import { addPendingCancels } from "@/lib/pendingOrderCancels";
-import type { AccountAuthorityIdentity } from "@/hooks/useDataScope";
-import type { ModifyOrderParams, PlaceOrderParams } from "@/types/api";
+import type { PlaceOrderParams } from "@/types/api";
 import {
-  formatOrderPrice,
   orderNeedsTickCapture,
   stageGuards,
-  stopLimitForTrigger,
   TICK_CAPTURE_NOT_PLACED,
-  TICK_CAPTURE_OFF,
   type ChartOrderType,
   type StageGuardInput,
 } from "./chartOrderEntry";
@@ -32,10 +27,11 @@ export type ChartDispatchInput = StageGuardInput & {
 
 export type ChartDispatchResult =
   | { outcome: "accepted"; toast: string }
-  | { outcome: "example" }
-  | { outcome: "refused"; reason: string }
+  | { outcome: "example"; helper: string }
+  | { outcome: "refused"; reason: string | null }
   | { outcome: "rejected"; reason: string }
-  | { outcome: "unknown"; reason: string };
+  | { outcome: "unknown"; reason: string }
+  | { outcome: "unbuilt" };
 
 function apiOrderType(type: ChartOrderType): PlaceOrderParams["orderType"] {
   if (type === "LMT") return "LIMIT";
@@ -44,15 +40,7 @@ function apiOrderType(type: ChartOrderType): PlaceOrderParams["orderType"] {
 
 export function chartPlaceParams(input: StageGuardInput & { quantity: number }): PlaceOrderParams | null {
   const orderType = apiOrderType(input.type);
-  const stop = stopLimitForTrigger({
-    symbol: input.symbol,
-    exchange: input.exchange,
-    side: input.side,
-    trigger: input.price,
-    brokerType: input.broker,
-    product: "MIS",
-  });
-  if (orderType === "SL" && stop == null) return null;
+  if (orderType !== "LIMIT") return null;
   return {
     symbol: input.symbol,
     exchange: input.exchange,
@@ -60,8 +48,8 @@ export function chartPlaceParams(input: StageGuardInput & { quantity: number }):
     orderType,
     product: "MIS",
     quantity: input.quantity,
-    price: orderType === "SL" ? stop?.limit ?? 0 : input.price,
-    triggerPrice: orderType === "SL" ? input.price : 0,
+    price: input.price,
+    triggerPrice: 0,
     strategy: CHART_ORDER_SOURCE,
     ...(input.lotVerified && input.lotSize != null ? { lotSize: input.lotSize } : {}),
     ...(input.exit ? { exitOnly: true } : {}),
@@ -82,25 +70,27 @@ function tickCaptureServerRefusal(error: unknown): string | null {
 }
 
 export async function dispatchChartOrder(input: ChartDispatchInput): Promise<ChartDispatchResult> {
-  if (input.mode === "explore") return { outcome: "example" };
+  if (input.mode === "explore") {
+    return { outcome: "example", helper: orderReviewDescription("explore") };
+  }
+  if (input.mode === "live") return { outcome: "refused", reason: null };
+  if (input.type === "SL" || input.type === "SL-M") return { outcome: "unbuilt" };
   const guard = stageGuards(input);
   if (!guard.reviewEnabled || guard.refusal || guard.quantity == null) {
     return {
       outcome: "refused",
-      reason: guard.refusal ?? "Unavailable. No order was sent.",
+      reason: guard.refusal,
     };
   }
   const orderType = apiOrderType(input.type);
   if (input.mode === "practice" && input.tickCaptureOff && orderNeedsTickCapture(orderType)) {
-    return { outcome: "refused", reason: TICK_CAPTURE_OFF };
+    return { outcome: "refused", reason: TICK_CAPTURE_NOT_PLACED };
   }
   const key = instrumentOrderKey(input.exchange, input.symbol);
   const unknown = readUnknownOrderSubmits(input.scope).some((record) => record.key === key);
   if (unknown) return { outcome: "unknown", reason: ORDER_STATUS_UNKNOWN };
   const params = chartPlaceParams({ ...input, quantity: guard.quantity });
-  if (params == null) {
-    return { outcome: "refused", reason: "Enter a price above zero before placing a SL order" };
-  }
+  if (params == null) return { outcome: "unbuilt" };
   try {
     const submitted = await submitOrderOnce(
       input.scope,
@@ -127,81 +117,3 @@ export async function dispatchChartOrder(input: ChartDispatchInput): Promise<Cha
   }
 }
 
-const ALERTS_KEY = "flinttrade:alerts";
-
-export async function dispatchChartModify(input: {
-  tickCaptureOff: boolean;
-  orderType: ModifyOrderParams["orderType"];
-  authority: AccountAuthorityIdentity;
-  params: ModifyOrderParams;
-}): Promise<ChartDispatchResult> {
-  if (input.tickCaptureOff && orderNeedsTickCapture(input.orderType)) {
-    return { outcome: "refused", reason: TICK_CAPTURE_OFF };
-  }
-  try {
-    await modifyOrder(input.params, input.authority);
-    return { outcome: "accepted", toast: "Modify requested" };
-  } catch (error) {
-    const tickCapture = tickCaptureServerRefusal(error);
-    if (tickCapture) return { outcome: "rejected", reason: tickCapture };
-    const presented = presentSubmitError(error);
-    if (presented.kind === "unknown") return { outcome: "unknown", reason: ORDER_STATUS_UNKNOWN };
-    return { outcome: "rejected", reason: `Not modified. ${presented.message}.` };
-  }
-}
-
-export async function dispatchChartCancel(input: {
-  scope: string;
-  orderId: string;
-  strategy: string;
-  authority: AccountAuthorityIdentity;
-  listUpdatedAt: number;
-}): Promise<ChartDispatchResult> {
-  try {
-    const result = await cancelOrder(input.orderId, input.strategy, input.authority);
-    const presented = presentCancelResult(result);
-    if (presented.kind === "cancelled") return { outcome: "accepted", toast: "Order cancelled" };
-    if (presented.kind === "rejected") {
-      return { outcome: "rejected", reason: `Not cancelled. ${presented.message}. Check Orders.` };
-    }
-    addPendingCancels(input.scope, [input.orderId], Date.now(), input.listUpdatedAt);
-    return { outcome: "accepted", toast: "Cancellation requested" };
-  } catch (error) {
-    const presented = presentCancelResult(undefined, error);
-    if (presented.kind === "unknown" || presented.kind === "cancel_requested") {
-      addPendingCancels(input.scope, [input.orderId], Date.now(), input.listUpdatedAt);
-      return { outcome: "unknown", reason: ORDER_STATUS_UNKNOWN };
-    }
-    return { outcome: "rejected", reason: `Not cancelled. ${presented.message}. Check Orders.` };
-  }
-}
-
-export function addChartPriceAlert(input: {
-  symbol: string;
-  exchange: string;
-  price: number;
-  ltp: number | null;
-}): string {
-  const raw = localStorage.getItem(ALERTS_KEY);
-  let current: unknown[] = [];
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) current = parsed;
-    } catch {
-      current = [];
-    }
-  }
-  const condition = input.ltp != null && input.price < input.ltp ? "below" : "above";
-  const alert = {
-    id: `chart-${crypto.randomUUID()}`,
-    symbol: input.symbol,
-    exchange: input.exchange,
-    condition,
-    targetPrice: input.price,
-    createdAt: new Date().toISOString(),
-    status: "armed" as const,
-  };
-  localStorage.setItem(ALERTS_KEY, JSON.stringify([alert, ...current]));
-  return `Alert at ${formatOrderPrice(input.price)} added.`;
-}

@@ -101,10 +101,6 @@ const VALID_ORDER_TYPES = new Set(["MARKET", "LIMIT", "SL", "SL-M"]);
 const VALID_PRODUCTS = new Set(["MIS", "CNC", "NRML"]);
 const VALID_ACTIONS = new Set(["BUY", "SELL"]);
 
-function orderSourceLabel(strategy: string): string {
-  return strategy === "Chart" ? "Chart" : "—";
-}
-
 function statusVariant(
   status: string,
 ): "default" | "secondary" | "destructive" | "outline" {
@@ -841,14 +837,6 @@ function OrdersWidget(_props: WidgetProps) {
             </span>
           );
         },
-      },
-      {
-        id: "source",
-        header: "Source",
-        accessorFn: (row) => orderSourceLabel(row.strategy),
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums">{orderSourceLabel(row.original.strategy)}</span>
-        ),
       },
     ],
     [canManageOrders, isExplore, actionPending, currentIdentity, pendingCancelIds, unknownSubmits, cachedPositions],

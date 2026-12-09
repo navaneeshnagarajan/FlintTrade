@@ -12,10 +12,8 @@ describe("ChartOrderStageControls", () => {
     render(
       <ChartOrderStageControls
         tickCaptureOff
-        depthHelper="No depth. Limit set at LTP 142.50."
         onStageLimit={onStageLimit}
         onStageStop={vi.fn()}
-        onModify={vi.fn()}
       />,
     );
 
@@ -27,9 +25,5 @@ describe("ChartOrderStageControls", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Tick capture off. Limit and stop orders need it in Practice.",
     );
-    const helper = screen.getByRole("status");
-    expect(helper).toHaveTextContent("No depth. Limit set at LTP 142.50.");
-    expect(helper.className).toContain("text-text-secondary");
-    expect(helper.className).not.toContain("text-warning");
   });
 });
