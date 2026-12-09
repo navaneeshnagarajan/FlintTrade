@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import "@testing-library/jest-dom";
+import userEvent from "@testing-library/user-event";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
+import { tabTo } from "@/test-utils/tabTo";
 
 // ---------------------------------------------------------------------------
 // Mocks — factory functions only; no variable references (hoisting safety)
@@ -36,6 +38,11 @@ vi.mock("@/stores/modeStore", () => ({
     selector({ mode: "practice" }),
 }));
 
+// The shared submit lock polls the order book only while a lost submit is unsettled.
+vi.mock("@/hooks/useOrders", () => ({
+  useOrders: () => ({ data: [], isFetching: false, isError: false, dataUpdatedAt: 0 }),
+}));
+
 vi.mock("@/hooks/useTrackBehavior", () => ({
   useTrackBehavior: () => vi.fn(),
 }));
@@ -49,12 +56,14 @@ import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
 import { selectedSymbolAtom } from "@/atoms/marketAtoms";
 import { broadcastInstrument, DEFAULT_CHANNEL_ID } from "@/services/fdc3/channels";
 import QuickTradeWidget from "../QuickTradeWidget";
+import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
 
 function renderQuickTrade(params: Record<string, unknown> = {}) {
   return render(<QuickTradeWidget {...makeWidgetPanelProps({ params })} />);
 }
 
 beforeEach(() => {
+  clearPendingOrderOutcomes();
   useOperatorSignalStore.setState({ decisionStatus: "down" });
   mockPlaceOrder.mockReset();
   mockPlaceOrder.mockResolvedValue({ orderId: "QT001" });
@@ -66,6 +75,24 @@ beforeEach(() => {
     tick_size: 0.05,
   });
 });
+
+const DENIAL_CASES: Array<[string, Record<string, unknown>, string]> = [
+  ["a bare reason", { reason: "Order is outside today's plan." }, "Order is outside today's plan."],
+  ["a reason that starts with Not placed.", { reason: "Not placed. Order is outside today's plan." }, "Not placed. Order is outside today's plan."],
+  ["no reason", {}, "Not placed. Decision model denied this order."],
+  ["a reason with Max quantity", { reason: "Quantity is above the limit.", limits: { max_quantity: 50 } }, "Quantity is above the limit. Max quantity 50."],
+];
+
+function expectOneLineDenial(denied: HTMLElement, text: string) {
+  expect(denied.textContent).toBe(text);
+  expect(denied.querySelectorAll("p")).toHaveLength(1);
+  expect(denied.querySelector("p")).toHaveClass("text-xs", "text-loss");
+  expect(denied.querySelector("p")).not.toHaveClass("text-text-secondary");
+  expect(denied.querySelector(".font-semibold")).toBeNull();
+  expect(denied.querySelector("[aria-label]")).toBeNull();
+  expect(denied).toHaveAttribute("role", "alert");
+  expect(denied).not.toHaveTextContent("Denied by decision model");
+}
 
 describe("QuickTradeWidget", () => {
   it("renders widget header with symbol and exchange from panel params", () => {
@@ -185,6 +212,27 @@ describe("QuickTradeWidget", () => {
     expect(screen.queryByLabelText("Limit price")).toBeNull();
   });
 
+
+  it("defaults an option ticket to LIMIT and shows the market refusal before submit", async () => {
+    mockGetSymbol.mockResolvedValue({
+      symbol: "BANKNIFTY26JUN56000CE",
+      exchange: "NFO",
+      lotsize: 30,
+      tick_size: 0.05,
+    });
+    renderQuickTrade({ symbol: "BANKNIFTY26JUN56000CE", exchange: "NFO" });
+    await screen.findByText(/Qty: 1 × 30 = 30/);
+    expect(screen.getByLabelText("Limit price")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /MARKET/i }));
+    expect(await screen.findByTestId("order-rule-line")).toHaveTextContent(
+      "Market orders aren't accepted on options. Use a limit price.",
+    );
+    expect(screen.getByRole("button", { name: /buy 1 lot /i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+    expect(mockPlaceOrder).not.toHaveBeenCalled();
+  });
+
+
   it("sends quantity = lots × lot size for a derivatives contract", async () => {
     mockGetSymbol.mockResolvedValue({
       symbol: "BANKNIFTY26JUN56000CE",
@@ -196,8 +244,9 @@ describe("QuickTradeWidget", () => {
 
     // Wait for the lot size to be confirmed (the qty summary appears)
     await screen.findByText(/Qty: 1 × 30 = 30/);
+    expect(screen.getByLabelText("Limit price")).toBeInTheDocument();
 
-    // Select 2 lots, then BUY
+    fireEvent.change(screen.getByLabelText("Limit price"), { target: { value: "120.5" } });
     fireEvent.click(screen.getByRole("button", { name: "2" }));
     fireEvent.click(screen.getByRole("button", { name: /buy 2 lots/i }));
 
@@ -209,7 +258,8 @@ describe("QuickTradeWidget", () => {
           action: "BUY",
           quantity: 60, // 2 lots × 30 — NOT the raw preset number
           product: "MIS",
-          orderType: "MARKET",
+          orderType: "LIMIT",
+          price: 120.5,
         }),
       );
     });
@@ -227,6 +277,63 @@ describe("QuickTradeWidget", () => {
     fireEvent.click(buy);
     fireEvent.click(sell);
     expect(mockPlaceOrder).not.toHaveBeenCalled();
+  });
+
+  it("gives the rule's own text as the reason while a rule blocks the ticket", async () => {
+    mockGetSymbol.mockResolvedValue({ symbol: "BANKNIFTY26JUN56000CE", exchange: "NFO", lotsize: 30, tick_size: 0.05 });
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "BANKNIFTY26JUN56000CE", exchange: "NFO" });
+    await screen.findByText(/Qty: 1 × 30 = 30/);
+    fireEvent.click(screen.getByRole("button", { name: /MARKET/i }));
+    const rule = (await screen.findByTestId("order-rule-line")).textContent ?? "";
+    expect(rule).toContain("Market orders aren't accepted on options. Use a limit price.");
+
+    await tabTo(user, screen.getByRole("button", { name: /buy 1 lot /i }).parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Market orders aren't accepted on options. Use a limit price.");
+  });
+
+  it("names the symbol when its lot size is not confirmed", async () => {
+    mockGetSymbol.mockRejectedValue(new Error("symbol not found"));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "BANKNIFTY26JUN56000CE", exchange: "NFO" });
+    await screen.findByText("The lot size for BANKNIFTY isn't verified.");
+
+    for (const name of [/buy 1 lot /i, /sell 1 lot /i]) {
+      await tabTo(user, screen.getByRole("button", { name }).parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Lot size not confirmed for BANKNIFTY26JUN56000CE. Refresh instruments.");
+    }
+  });
+
+  it("states the lots a decision model clamp allows", async () => {
+    mockPlaceOrder.mockRejectedValueOnce(new OrderApiError("Not placed. Decision model allows up to 4.", 409, {
+      code: "decision_model_clamp",
+      message: "Not placed. Decision model allows up to 4.",
+      applied_quantity: 4,
+      limits: { max_quantity: 4 },
+    }));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+    await screen.findByTestId("laya-clamp");
+
+    await tabTo(user, screen.getByRole("button", { name: /sell 1 lot /i }).parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Decision model allows max 4 lots. Reduce quantity.");
+  });
+
+  it("repeats the visible denial when a clamp leaves no quantity", async () => {
+    mockPlaceOrder.mockRejectedValueOnce(new OrderApiError("Not placed. Review the quantity and resubmit.", 409, {
+      code: "decision_model_clamp",
+      message: "Not placed. Review the quantity and resubmit.",
+    }));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+    const clamp = await screen.findByTestId("laya-clamp");
+
+    await tabTo(user, screen.getByRole("button", { name: /sell 1 lot /i }).parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(clamp.textContent ?? "");
   });
 
   it("never sends a derivative at lot 1 when the broker reports no lot", async () => {
@@ -314,6 +421,77 @@ describe("QuickTradeWidget", () => {
     });
   });
 
+  it.each([
+    ["a dropped connection", () => new TypeError("Failed to fetch")],
+    ["a hang that ends in a timeout", () => new OrderApiError("Request timed out", 408, null)],
+    ["an HTTP 500 after the broker accepted it", () => new OrderApiError("Internal Server Error", 500, null)],
+  ])("locks Buy and Sell beside the unknown line after a submit lost to %s", async (_label, lost) => {
+    mockPlaceOrder.mockRejectedValueOnce(lost());
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    const buy = screen.getByRole("button", { name: /buy 1 lot /i });
+    fireEvent.click(buy);
+    fireEvent.click(buy);
+
+    expect(await screen.findByRole("button", { name: "Open Orders" })).toBeInTheDocument();
+    expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /buy 1 lot /i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /sell 1 lot /i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /sell 1 lot /i }));
+    await act(async () => {});
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains a lost submit on Buy and Sell through a tooltip the keyboard reaches", async () => {
+    mockPlaceOrder.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+    await screen.findByRole("button", { name: "Open Orders" });
+
+    for (const name of [/buy 1 lot /i, /sell 1 lot /i]) {
+      const trigger = screen.getByRole("button", { name }).parentElement as HTMLElement;
+      await tabTo(user, trigger);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Order status unknown. Check Orders before trying again.");
+    }
+  });
+
+  it("says the order was sent while its request has no reply", async () => {
+    let reply!: (value: unknown) => void;
+    mockPlaceOrder.mockImplementationOnce(() => new Promise((resolve) => { reply = resolve; }));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+
+    const trigger = screen.getByRole("button", { name: /sell 1 lot /i }).parentElement as HTMLElement;
+    await tabTo(user, trigger);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Order sent. Waiting for reply.");
+
+    await act(async () => reply({ orderId: "QT001" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /sell 1 lot /i })).toBeEnabled());
+    expect(screen.getByRole("button", { name: /sell 1 lot /i }).parentElement).not.toHaveAttribute("tabindex");
+  });
+
+  it("adds no tab stop around Buy and Sell while they are enabled", async () => {
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+
+    expect(screen.getByRole("button", { name: /buy 1 lot /i }).parentElement).not.toHaveAttribute("tabindex");
+    expect(screen.getByRole("button", { name: /sell 1 lot /i }).parentElement).not.toHaveAttribute("tabindex");
+  });
+
+  it.each(DENIAL_CASES)("shows %s under Buy and Sell as one line with no headline row", async (_name, body, text) => {
+    mockPlaceOrder.mockRejectedValueOnce(new OrderApiError("", 403, { code: "decision_model_denied", ...body }));
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+
+    expectOneLineDenial(await screen.findByTestId("laya-denied"), text);
+  });
+
   it("shows Laya denied under Buy and Sell and leaves both off", async () => {
     mockPlaceOrder.mockRejectedValueOnce(new OrderApiError("Quantity must be a positive whole number.", 403, {
       code: "decision_model_denied",
@@ -325,12 +503,32 @@ describe("QuickTradeWidget", () => {
     await screen.findByText(/Qty: 1 × 1 = 1/);
     fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
     const denied = await screen.findByTestId("laya-denied");
-    expect(denied).toHaveTextContent("Denied by decision model");
-    expect(denied).toHaveTextContent("Quantity must be a positive whole number.");
-    expect(denied).toHaveTextContent("Max quantity 1.");
+    expectOneLineDenial(denied, "Quantity must be a positive whole number. Max quantity 1.");
     expect(screen.getByRole("button", { name: /buy 1 lot /i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /sell 1 lot /i })).toBeDisabled();
     expect(screen.queryByText(/Approved by Laya/)).not.toBeInTheDocument();
+  });
+
+  it("repeats the visible denial on Buy and Sell through a tooltip the keyboard reaches", async () => {
+    mockPlaceOrder.mockRejectedValueOnce(new OrderApiError("Quantity must be a positive whole number.", 403, {
+      code: "decision_model_denied",
+      reason: "Quantity must be a positive whole number.",
+      message: "Quantity must be a positive whole number.",
+      limits: { max_quantity: 1 },
+    }));
+    const user = userEvent.setup();
+    renderQuickTrade({ symbol: "NIFTY", exchange: "NSE" });
+    await screen.findByText(/Qty: 1 × 1 = 1/);
+    fireEvent.click(screen.getByRole("button", { name: /buy 1 lot /i }));
+    const denied = await screen.findByTestId("laya-denied");
+    const visible = Array.from(denied.querySelectorAll("p")).map((line) => line.textContent).join(" ");
+    expect(visible).toBe("Quantity must be a positive whole number. Max quantity 1.");
+
+    for (const name of [/buy 1 lot /i, /sell 1 lot /i]) {
+      const trigger = screen.getByRole("button", { name }).parentElement as HTMLElement;
+      await tabTo(user, trigger);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(visible);
+    }
   });
 
   it("clears a Laya denial when decision status recovers and leaves Buy and Sell retryable", async () => {

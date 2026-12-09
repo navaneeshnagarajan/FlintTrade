@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { clearPendingOrderOutcomes, pendingOrderScope } from "@/lib/pendingOrderStore";
+import { reconcileUnknownOrderSubmits, UNKNOWN_SUBMIT_SETTLE_MS } from "@/lib/orderSubmitGuard";
 import { createStore, Provider } from "jotai";
 import type { Order } from "@/types/api";
 
@@ -47,7 +49,7 @@ vi.mock("@/hooks/useWebSocket", () => ({
 }));
 
 vi.mock("@/hooks/useOrders", () => ({
-  useOrders: () => ({ data: mockBrokerOrders.value }),
+  useOrders: () => ({ data: mockBrokerOrders.value, isFetching: false, isError: false, dataUpdatedAt: 0 }),
 }));
 
 vi.mock("@/hooks/useAccountReadsEnabled", () => ({
@@ -80,6 +82,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearPendingOrderOutcomes();
   mockMode.value = "explore";
   mockWsTicks.value = {};
   mockBrokerOrders.value = null;
@@ -357,6 +360,81 @@ describe("OrderLadderWidget live cancel", () => {
     expect(cancelBtn.disabled).toBe(true);
     fireEvent.click(cancelBtn);
     expect(mockCancelOrder).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a dropped connection", () => new TypeError("Failed to fetch")],
+    ["an HTTP 500 after the broker accepted it", () => Object.assign(new Error("Internal Server Error"), { status: 500, body: null })],
+  ])("locks every level beside the unknown line after a click lost to %s", async (_label, lost) => {
+    mockPlaceOrder.mockRejectedValue(lost());
+    renderLiveLadder();
+
+    await placeBuyAtTopLevel();
+
+    expect(await screen.findByRole("button", { name: "Open Orders" })).toBeInTheDocument();
+    expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toBeInTheDocument();
+    expect(screen.getByTestId("ladder-status-unknown")).toHaveTextContent("Order status unknown. Check Orders before trying again.");
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+    const placeButtons = screen.getAllByRole("button").filter((button) => {
+      const name = button.getAttribute("aria-label") ?? "";
+      return /^(Buy |Sell |Place buy |Place sell )/i.test(name);
+    });
+    expect(placeButtons.length).toBeGreaterThan(2);
+    for (const level of placeButtons) {
+      expect(level).toBeDisabled();
+      expect(level).toHaveAttribute("title", "Order status unknown. Check Orders before trying again.");
+      expect(level.getAttribute("title") ?? "").not.toMatch(/^BUY |^SELL /);
+      fireEvent.click(level);
+    }
+    await act(async () => {});
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the column labels while the status is known", () => {
+    renderLiveLadder();
+
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByTestId("ladder-status-unknown")).not.toBeInTheDocument();
+  });
+
+  it("replaces the column labels with a 12px compact status in the same header row, and keeps the sentence in the title and the live region", async () => {
+    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderLiveLadder();
+    const labelRow = screen.getByText("Bid").parentElement as HTMLElement;
+    const labelRowClass = labelRow.className;
+
+    await placeBuyAtTopLevel();
+    const row = await screen.findByTestId("ladder-status-unknown");
+
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.queryByText(label)).not.toBeInTheDocument();
+    expect(row.className).toContain("h-5");
+    expect(labelRowClass).toContain("h-5");
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("title", "Order status unknown. Check Orders before trying again.");
+    expect(status).toHaveClass("text-[12px]", "whitespace-nowrap");
+    expect(status).not.toHaveClass("truncate");
+    expect(screen.getByText("Status unknown ·")).toBeInTheDocument();
+    expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toHaveClass("sr-only");
+    expect(screen.getAllByTestId("ladder-status-unknown")).toHaveLength(1);
+  });
+
+  it("brings the column labels back, and the levels unlock, once a later order read settles the status", async () => {
+    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderLiveLadder();
+    await placeBuyAtTopLevel();
+    await screen.findByTestId("ladder-status-unknown");
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.queryByText(label)).not.toBeInTheDocument();
+
+    const later = Date.now() + UNKNOWN_SUBMIT_SETTLE_MS + 60_000;
+    act(() => reconcileUnknownOrderSubmits(pendingOrderScope(mockAccountIdentity), { startedAt: later, completedAt: later + 1_000 }));
+
+    await waitFor(() => expect(screen.queryByTestId("ladder-status-unknown")).not.toBeInTheDocument());
+    for (const label of ["Bid", "Price", "Ask"]) expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getAllByText("Ord")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
+    const askButton = screen.getAllByRole("button").find((button) => button.getAttribute("title")?.startsWith("BUY"));
+    expect(askButton).toBeEnabled();
   });
 
   it("removes the pending row when placeOrder rejects", async () => {

@@ -11,13 +11,23 @@ import logging
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from collections.abc import Awaitable, Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, ContextManager
 
 from flinttrade_core.backend_instance import BackendLeaseProof
-from flinttrade_core.exceptions import UnsupportedCapabilityError
+from flinttrade_core.exceptions import BrokerError, UnsupportedCapabilityError
+from flinttrade_core.order_rules import (
+    OrderBudget,
+    OrderBudgetExceeded,
+    OrderRuleRefused,
+    blocking,
+    evaluate_order,
+    exit_admission,
+    facts_from_order,
+)
 from flinttrade_engine.request_context import RequestContext, parse_selector
 from flinttrade_engine.safety import (
     EMERGENCY_INTENT_SOURCE,
@@ -52,6 +62,8 @@ _GatedDispatch = Callable[
 ]
 
 _CANCEL_EXTRA_KEYS = ("variety", "amo", "trading_symbol", "segment")
+#: Placed orders remembered for charging a later modify or cancel.
+_PLACED_ORDER_MEMORY = 10_000
 
 
 def placement_acknowledgement_fields(result: Any) -> dict[str, Any]:
@@ -524,10 +536,18 @@ class BrokerRouter:
         # The parsed workspace.json routing config (contract §13). Optional so
         # tests and the legacy explicit-target form work without one.
         self._config = config
-        # Optional per-broker API rate limiter. A pure throttle that runs BELOW
-        # the gate (after verify + gate-consume), so it can only delay a dispatch,
-        # never bypass safety. None → no throttle (unchanged behaviour).
+        # Optional per-broker API rate limiter. It runs below the gate (after
+        # verify + gate-consume), so it can only refuse or delay a dispatch,
+        # never bypass safety. None means no limiter.
         self._rate_limiter = rate_limiter
+        # Exchange of each order this router placed, keyed by
+        # (adapter_id, account_id, broker order id). A modify or cancel without
+        # an exchange is charged to the exchange of its original order.
+        self._placed_order_exchanges: OrderedDict[tuple[str, str, str], str] = OrderedDict()
+        self._placed_order_lock = threading.Lock()
+        # Broker order budgets and modification caps from the order rules
+        # table. Below the gate like the throttle: it can only refuse.
+        self._order_budget = OrderBudget()
         # Optional algo-tag guard (flinttrade_engine.algo_tag_guard.AlgoTagGuard).
         # For adapters advertising required or optional algo-tag support it
         # relays the operator's trusted configured id onto the dispatch session
@@ -930,9 +950,47 @@ class BrokerRouter:
                 with self._write_condition:
                     self._lifecycle_faults[attempt_id] = type(exc).__name__
 
-    async def _throttle(self, adapter_id: str, kind: str) -> None:
-        if self._rate_limiter is not None:
+    async def _throttle(
+        self,
+        adapter_id: str,
+        kind: str,
+        order: Any = None,
+        account_id: str | None = None,
+        action: str = "place",
+    ) -> None:
+        if self._rate_limiter is None:
+            return
+        if kind != "order":
             await self._rate_limiter.acquire(adapter_id, kind)
+            return
+        exchange = self._order_exchange(order) or self._original_order_exchange(adapter_id, account_id, order)
+        # A write whose exchange is still unknown is charged to both the NSE
+        # and the BSE budget of the broker (see BrokerRateLimiter.admit_order).
+        admit = getattr(self._rate_limiter, "admit_order", None)
+        if callable(admit):
+            admit(adapter_id, exchange=exchange or None, action=action)
+            return
+        await self._rate_limiter.acquire(adapter_id, kind, exchange=exchange or None)
+
+    def _original_order_exchange(self, adapter_id: str, account_id: str | None, order: Any) -> str:
+        order_id = order.get("order_id") if isinstance(order, Mapping) else getattr(order, "order_id", None)
+        if not isinstance(order_id, str) or not order_id:
+            return ""
+        with self._placed_order_lock:
+            return self._placed_order_exchanges.get((adapter_id, account_id or "", order_id), "")
+
+    def _remember_placed_order(self, adapter_id: str, account_id: str | None, order: Any, result: Any) -> None:
+        exchange = self._order_exchange(order)
+        if isinstance(result, Mapping):
+            result = result.get("order_id")
+        if not exchange or not isinstance(result, str) or not result:
+            return
+        with self._placed_order_lock:
+            key = (adapter_id, account_id or "", result)
+            self._placed_order_exchanges[key] = exchange
+            self._placed_order_exchanges.move_to_end(key)
+            while len(self._placed_order_exchanges) > _PLACED_ORDER_MEMORY:
+                self._placed_order_exchanges.popitem(last=False)
 
     @staticmethod
     def _order_exchange(order: Any) -> str:
@@ -965,6 +1023,86 @@ class BrokerRouter:
                         exchange = nested.get("exchange")
                         break
         return str(exchange) if exchange else ""
+
+    def _admit_order_rules(
+        self,
+        adapter_id: str,
+        order: Any,
+        *,
+        modify_order_id: str | None = None,
+    ) -> None:
+        """Refuse a write that breaks a block-level order rule, at the adapter boundary.
+
+        Runs after ``_verify_safety`` and before any adapter call, for every
+        place and modify whatever its caller (ticket, Scalper, Automate, AI or
+        webhook). The checks that need no market data (order type on options,
+        stop-loss limit gap) and the broker's order budget are decided here; the
+        price-band warnings need the desk's last price and stay with the caller.
+
+        Raises:
+            OrderRuleRefused: A block-level rule applies to the order.
+            OrderBudgetExceeded: The broker's order budget or modification cap
+                would be exceeded.
+        """
+        from .service_profiles import order_entry_profile
+
+        profile = order_entry_profile(adapter_id)
+        results = evaluate_order(
+            order,
+            broker=profile["broker"],
+            broker_name=profile["broker_name"],
+        )
+        if blocking(results):
+            raise OrderRuleRefused(results)
+        budget = self._order_budget.check_and_record(
+            profile["broker"],
+            now=time.monotonic(),
+            modify_order_id=modify_order_id,
+            broker_name=profile["broker_name"],
+        )
+        if budget is not None:
+            raise OrderBudgetExceeded([budget])
+
+    async def _cap_exit_order(self, adapter_id: str, session: AdapterSessionView, order: Any) -> Any:
+        """Keep an exit ticket within the open position, read just before dispatch.
+
+        No Indian F&O broker API takes a reduce-only flag, so FlintTrade reads
+        the broker's net position for the contract and cuts the quantity to
+        it. A flat or same-side position refuses the order, so a fill that
+        lands between the ticket and this read can never open a new position.
+
+        Raises:
+            OrderRuleRefused: The position is already closed.
+            BrokerError: The broker's positions could not be read.
+        """
+        facts = facts_from_order(order)
+        if not facts.exit_only:
+            return order
+        try:
+            rows = await self._adapters[adapter_id].positions(session)
+        except Exception as exc:
+            raise BrokerError("Open position could not be read. Order not sent.", broker_id=adapter_id) from exc
+        net: int | None = None
+        for row in rows or ():
+            row_facts = facts_from_order(row)
+            if (row_facts.symbol.upper(), row_facts.exchange.upper(), row_facts.product or "MIS") != (
+                facts.symbol.upper(),
+                facts.exchange.upper(),
+                facts.product or "MIS",
+            ):
+                continue
+            if net is not None or row_facts.quantity is None:
+                raise BrokerError("Open position could not be read. Order not sent.", broker_id=adapter_id)
+            net = row_facts.quantity
+        quantity, results = exit_admission(order, net or 0)
+        if quantity < 1:
+            raise OrderRuleRefused(results)
+        if quantity == facts.quantity:
+            return order
+        logger.info("Exit quantity reduced to the open position | adapter=%s qty=%d", adapter_id, quantity)
+        if isinstance(order, Mapping):
+            return {**order, "quantity": str(quantity)}
+        return order.model_copy(update={"quantity": str(quantity)})
 
     def _algo_tag(self, adapter_id: str, session: AdapterSessionView, order: Any) -> None:
         """Relay the configured algo_id and count this write for algo-tag brokers.
@@ -1220,8 +1358,10 @@ class BrokerRouter:
                 if session.is_read_only:
                     raise SafetyBypassError(f"session {account_id!r} is read-only")
                 self._verify_safety(request_ctx, signed_order, safety_ctx, adapter_id, account_id)
+                self._admit_order_rules(adapter_id, signed_order)
+                signed_order = await self._cap_exit_order(adapter_id, session, signed_order)
                 self._algo_tag(adapter_id, session, signed_order)
-                await self._throttle(adapter_id, "order")
+                await self._throttle(adapter_id, "order", signed_order, account_id)
                 if preflight_target is not None:
                     self.check_preflight_target(preflight_target, signed_order, adapter_id=adapter_id,
                                                 account_id=account_id, request_ctx=request_ctx, check_write=True)
@@ -1290,6 +1430,7 @@ class BrokerRouter:
                     emergency=False,
                     native_source=native_source,
                 )
+                self._remember_placed_order(adapter_id, account_id, signed_order, result)
                 return result
             finally:
                 self._release_write()
@@ -1337,8 +1478,9 @@ class BrokerRouter:
                 if session.is_read_only:
                     raise SafetyBypassError(f"session {account_id!r} is read-only")
                 self._verify_safety(request_ctx, signed_order, safety_ctx, adapter_id, account_id)
+                self._admit_order_rules(adapter_id, signed_order, modify_order_id=signed_order_id)
                 self._algo_tag(adapter_id, session, signed_order)
-                await self._throttle(adapter_id, "order")
+                await self._throttle(adapter_id, "order", signed_order, account_id, action="modify")
                 attempt_id = self._prepare_lifecycle(
                     request_ctx=request_ctx,
                     adapter_id=adapter_id,
@@ -1438,11 +1580,14 @@ class BrokerRouter:
                 if session.is_read_only:
                     raise SafetyBypassError(f"session {account_id!r} is read-only")
                 self._verify_safety(request_ctx, signed_order, safety_ctx, adapter_id, account_id)
+                # A cancel only reduces risk, so it is counted against the
+                # broker budget but never refused by it.
+                self._order_budget.record(adapter_id, now=time.monotonic())
                 if emergency_intent:
                     session.algo_id = ""
                 else:
                     self._algo_tag(adapter_id, session, signed_order)
-                await self._throttle(adapter_id, "order")
+                await self._throttle(adapter_id, "order", signed_order, account_id, action="cancel")
                 attempt_id = self._prepare_lifecycle(
                     request_ctx=request_ctx,
                     adapter_id=adapter_id,
@@ -1564,7 +1709,10 @@ class BrokerRouter:
                     session.algo_id = ""
                 else:
                     self._algo_tag(adapter_id, session, signed_payload)
-                await self._throttle(adapter_id, "order")
+                await self._throttle(
+                    adapter_id, "order", signed_payload, account_id,
+                    action="cancel" if "cancel" in verb else "modify" if "modify" in verb else "place",
+                )
                 attempt_id = self._prepare_lifecycle(
                     request_ctx=request_ctx,
                     adapter_id=adapter_id,
@@ -1607,6 +1755,7 @@ class BrokerRouter:
                     result=result,
                     emergency=emergency_intent,
                 )
+                self._remember_placed_order(adapter_id, account_id, signed_payload, result)
                 return result
             finally:
                 self._release_write()

@@ -225,6 +225,7 @@ import {
   underlyingOf,
 } from "../positionBook";
 import { SAMPLE_POSITION_BOOK } from "../sampleBook";
+import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
 import { totalPositionMtm } from "@/lib/pnl";
 
 function mockBrokerAccountMatch(
@@ -311,6 +312,24 @@ function withMeasuredContainer(
 // Tests
 // ---------------------------------------------------------------------------
 
+const DENIAL_CASES: Array<[string, Record<string, unknown>, string]> = [
+  ["a bare reason", { reason: "Order is outside today's plan." }, "Order is outside today's plan."],
+  ["a reason that starts with Not placed.", { reason: "Not placed. Order is outside today's plan." }, "Not placed. Order is outside today's plan."],
+  ["no reason", {}, "Not placed. Decision model denied this order."],
+  ["a reason with Max quantity", { reason: "Quantity is above the limit.", limits: { max_quantity: 50 } }, "Quantity is above the limit. Max quantity 50."],
+];
+
+function expectOneLineDenial(denied: HTMLElement, text: string) {
+  expect(denied.textContent).toBe(text);
+  expect(denied.querySelectorAll("p")).toHaveLength(1);
+  expect(denied.querySelector("p")).toHaveClass("text-xs", "text-loss");
+  expect(denied.querySelector("p")).not.toHaveClass("text-text-secondary");
+  expect(denied.querySelector(".font-semibold")).toBeNull();
+  expect(denied.querySelector("[aria-label]")).toBeNull();
+  expect(denied).toHaveAttribute("role", "alert");
+  expect(denied).not.toHaveTextContent("Denied by decision model");
+}
+
 describe("PositionsWidget", () => {
   afterEach(async () => {
     // Radix focus-scope schedules a setTimeout on dialog unmount; drain it
@@ -334,6 +353,53 @@ describe("PositionsWidget", () => {
     mockUsePositions.mockReturnValue(queryResult({ data: [] }));
     mockUseOrders.mockReturnValue(queryResult({ data: [] }));
     useOperatorSignalStore.setState({ decisionStatus: "ready" });
+    clearPendingOrderOutcomes();
+  });
+
+  it("shows the stop-loss not-filled chip with Exit now at the last price for the full quantity", async () => {
+    mockUsePositions.mockReturnValue(queryResult({
+      data: [{ symbol: "NIFTY24APR24000CE", exchange: "NFO", product: "MIS", quantity: 150, ltp: 41.3, pnl: -900, average_price: 47.3 }],
+    }));
+    mockUseOrders.mockReturnValue(queryResult({
+      data: [{
+        orderId: "SL1", symbol: "NIFTY24APR24000CE", exchange: "NFO", action: "SELL", quantity: 150,
+        price: 40, triggerPrice: 45, orderType: "SL", status: "PENDING", stop_triggered: true, product: "MIS",
+      }],
+    }));
+    const opened: unknown[] = [];
+    const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+    window.addEventListener("flinttrade:addWidget", listener);
+    try {
+      render(<PositionsWidget {...defaultProps} />);
+      const chips = await screen.findAllByTestId("stop-loss-not-filled");
+      expect(chips[0]).toHaveClass("inline-flex", "items-center", "gap-1", "-my-1");
+      expect(chips[0]).toHaveTextContent("Stop-loss triggered · not filled");
+      fireEvent.click(screen.getAllByRole("button", { name: "Exit now NIFTY24APR24000CE" })[0]);
+      expect(opened[0]).toEqual({
+        widgetId: "orderpad",
+        props: {
+          symbol: "NIFTY24APR24000CE", exchange: "NFO", action: "SELL", orderType: "LIMIT", qty: 150, product: "MIS", price: 41.3,
+          exitOnly: true, openQuantity: 150,
+        },
+      });
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("flinttrade:addWidget", listener);
+    }
+  });
+
+  it("clears the chip once the stop fills", () => {
+    mockUsePositions.mockReturnValue(queryResult({
+      data: [{ symbol: "NIFTY24APR24000CE", exchange: "NFO", product: "MIS", quantity: 150, ltp: 41.3, pnl: -900 }],
+    }));
+    mockUseOrders.mockReturnValue(queryResult({
+      data: [{
+        orderId: "SL1", symbol: "NIFTY24APR24000CE", exchange: "NFO", action: "SELL", quantity: 150,
+        orderType: "SL", status: "COMPLETE", stop_triggered: true, product: "MIS",
+      }],
+    }));
+    render(<PositionsWidget {...defaultProps} />);
+    expect(screen.queryByTestId("stop-loss-not-filled")).not.toBeInTheDocument();
   });
 
   it("renders without crashing", () => {
@@ -457,9 +523,9 @@ describe("PositionsWidget", () => {
       exchange: "NFO",
       action: "SELL",
       product: "NRML",
-      orderType: "MARKET",
+      orderType: "LIMIT",
       quantity: 75,
-      price: 150,
+      price: 145.5,
       triggerPrice: 0,
       strategy: "FlintPositions",
       rationale: "",
@@ -469,6 +535,146 @@ describe("PositionsWidget", () => {
       brokerType: "sandbox",
       accountId: "default",
     }, { exit: true });
+  });
+
+  it("squares off a Practice option as a reduce-only limit at the cap and shows the confirm line", async () => {
+    mockModeState.mode = "practice";
+    mockPlaceOrder.mockResolvedValue({ orderId: "PQ-CAP" });
+    mockUsePositions.mockReturnValue(
+      queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        ],
+      }),
+    );
+    render(<PositionsWidget {...defaultProps} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+    expect(screen.getByText(/Exit at ₹145\.50 limit \(within 3% of last price\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" })).toHaveTextContent("Exit at ₹145.50");
+    expect(screen.getByText("Fills at ₹145.50 or better. May not fill in a fast move.")).toBeInTheDocument();
+    expect(screen.queryByText("This prioritises execution. The fill price may differ significantly, and execution isn't guaranteed.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+    expect(mockPlaceOrder).toHaveBeenCalledWith(expect.objectContaining({
+      symbol: "NIFTY24APR24000CE",
+      action: "SELL",
+      orderType: "LIMIT",
+      quantity: 75,
+      price: 145.5,
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+  });
+
+  it("opens an Exit now ticket when a Practice option has no last price", async () => {
+    mockModeState.mode = "practice";
+    mockUsePositions.mockReturnValue(
+      queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 640, quantity: 75, ltp: 0, average_price: 134, exchange: "NFO", product: "NRML" },
+        ],
+      }),
+    );
+    const opened: unknown[] = [];
+    const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+    window.addEventListener("flinttrade:addWidget", listener);
+    try {
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+      expect(screen.getByText("No last price is available. Exit now opens a limit ticket.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+      expect(opened[0]).toEqual({
+        widgetId: "orderpad",
+        props: {
+          symbol: "NIFTY24APR24000CE", exchange: "NFO", action: "SELL", orderType: "LIMIT", qty: 75, product: "NRML",
+          exitOnly: true, openQuantity: 75,
+        },
+      });
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("flinttrade:addWidget", listener);
+    }
+  });
+
+  it("exits every Practice option at the cap limit and leaves non-options as market", async () => {
+    mockModeState.mode = "practice";
+    mockPlaceOrder.mockResolvedValue({ orderId: "PQ-ALL" });
+    mockUsePositions.mockReturnValue(queryResult({
+      data: [
+        { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        { symbol: "RELIANCE", pnl: -200, quantity: -10, ltp: 2900, average_price: 2880, exchange: "NSE", product: "MIS" },
+        { symbol: "BANKNIFTY24APR51000PE", pnl: -800, quantity: -30, ltp: 220, exchange: "NFO", product: "MIS" },
+      ],
+    }));
+    render(<PositionsWidget {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+    expect(screen.getByText("NIFTY24APR24000CE: Exit at ₹145.50 limit (within 3% of last price).")).toBeInTheDocument();
+    expect(screen.getByText("BANKNIFTY24APR51000PE: Exit at ₹226.60 limit (within 3% of last price).")).toBeInTheDocument();
+    expect(screen.getByText("Option exits fill at their limit or better and may not fill in a fast move.")).toBeInTheDocument();
+    expect(screen.getByText("Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(3));
+    expect(mockPlaceOrder).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      symbol: "NIFTY24APR24000CE", action: "SELL", orderType: "LIMIT", price: 145.5, quantity: 75,
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+    expect(mockPlaceOrder).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      symbol: "RELIANCE", action: "BUY", orderType: "MARKET", price: 2900, quantity: 10, priceBasis: "ltp",
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+    expect(mockPlaceOrder).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      symbol: "BANKNIFTY24APR51000PE", action: "BUY", orderType: "LIMIT", price: 226.6, quantity: 30,
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+  });
+
+  it("exits a mixed Practice option and futures book, with priceBasis on the futures market leg", async () => {
+    mockModeState.mode = "practice";
+    mockPlaceOrder.mockResolvedValue({ orderId: "PQ-FUT" });
+    mockUsePositions.mockReturnValue(queryResult({
+      data: [
+        { symbol: "NIFTY26DEC2624000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        { symbol: "NIFTY25NOVFUT", pnl: -200, quantity: 65, ltp: 24010, average_price: 23900, exchange: "NFO", product: "NRML" },
+      ],
+    }));
+    render(<PositionsWidget {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+    expect(screen.getByText("NIFTY26DEC2624000CE: Exit at ₹145.50 limit (within 3% of last price).")).toBeInTheDocument();
+    expect(screen.getByText("Option exits fill at their limit or better and may not fill in a fast move.")).toBeInTheDocument();
+    expect(screen.getByText("Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(2));
+    expect(mockPlaceOrder).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      symbol: "NIFTY26DEC2624000CE", action: "SELL", orderType: "LIMIT", price: 145.5, quantity: 75,
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+    expect(mockPlaceOrder).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      symbol: "NIFTY25NOVFUT", action: "SELL", orderType: "MARKET", price: 24010, quantity: 65, priceBasis: "ltp",
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
+    expect(mockPlaceOrder.mock.results).toHaveLength(2);
+    expect(mockPlaceOrder.mock.results.every((result) => result.type === "return")).toBe(true);
+  });
+
+  it("squares off a Practice futures position as a market order with priceBasis ltp", async () => {
+    mockModeState.mode = "practice";
+    mockPlaceOrder.mockResolvedValue({ orderId: "PQ-FUT-SQ" });
+    mockUsePositions.mockReturnValue(queryResult({
+      data: [
+        { symbol: "NIFTY25NOVFUT", pnl: -200, quantity: 65, ltp: 24010, average_price: 23900, exchange: "NFO", product: "NRML" },
+      ],
+    }));
+    render(<PositionsWidget {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY25NOVFUT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" }));
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+    expect(mockPlaceOrder).toHaveBeenCalledWith(expect.objectContaining({
+      symbol: "NIFTY25NOVFUT",
+      exchange: "NFO",
+      action: "SELL",
+      product: "NRML",
+      orderType: "MARKET",
+      quantity: 65,
+      price: 24010,
+      priceBasis: "ltp",
+    }), expect.objectContaining({ mode: "practice" }), { exit: true });
   });
 
   it("squares off a Practice position while Laya is Down without an extra confirmation", async () => {
@@ -852,10 +1058,9 @@ describe("PositionsWidget", () => {
       mockUsePositions.mockReturnValue(queryResult({ data: positions }));
       render(<PositionsWidget {...defaultProps} />);
       fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
-      expect(screen.getByText("This prioritises execution. The fill price may differ significantly, and execution isn't guaranteed."))
+      expect(screen.getByText("Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed."))
         .toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
-      if (mode === "live") stubFetch();
       fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
       await waitFor(() => expect(mockEmitNotification).toHaveBeenCalledWith(expect.objectContaining({
         body: "Exit-all requested. Check positions and orders for the outcome.",
@@ -863,6 +1068,97 @@ describe("PositionsWidget", () => {
       for (const [notification] of mockEmitNotification.mock.calls) {
         expect(`${notification.title} ${notification.body}`).not.toMatch(/\bCLOSED\b|\bfilled\b|Every open.*squared off/i);
       }
+    });
+
+    // ── Lost exits: one request per intent, locked until a read settles it ──
+
+    const LOST_EXITS: [string, () => Error][] = [
+      ["a dropped connection", () => new TypeError("Failed to fetch")],
+      ["a hang that ends in a timeout", () => new OrderApiError("Request timed out", 408, null)],
+      ["an HTTP 500 after the broker accepted it", () => new OrderApiError("Internal Server Error", 500, null)],
+    ];
+
+    it.each(LOST_EXITS)("keeps a square-off locked after an exit lost to %s", async (_label, lost) => {
+      mockPlaceOrder.mockRejectedValue(lost());
+      mockUsePositions.mockReturnValue(queryResult({ data: positions }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off RELIANCE" }));
+      const confirm = screen.getByRole("button", { name: "Confirm square off RELIANCE" });
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+
+      expect((await screen.findAllByText("Order status unknown. Check Orders before trying again.")).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("button", { name: "Open Orders" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+      expect(confirm).toBeDisabled();
+      fireEvent.click(confirm);
+      await act(async () => {});
+      expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+      const squareOff = screen.getByRole("button", { name: "Square off RELIANCE", hidden: true });
+      expect(squareOff).toBeDisabled();
+      expect(squareOff).toHaveAttribute("title", "Order status unknown. Check Orders before trying again.");
+      expect(squareOff.getAttribute("title") ?? "").not.toMatch(/Wait for it to fill, or cancel it and try again/);
+    });
+
+    it("unlocks a square-off only after a newer order read settles the lost exit", async () => {
+      mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+      mockUsePositions.mockReturnValue(queryResult({ data: positions }));
+      const { rerender } = render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off RELIANCE" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off RELIANCE" }));
+      await screen.findAllByText("Order status unknown. Check Orders before trying again.");
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByText("Square off position?")).not.toBeInTheDocument());
+      expect(screen.getByRole("button", { name: "Square off RELIANCE" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Open Orders" })).toBeInTheDocument();
+      expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toBeInTheDocument();
+
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5_000)); });
+      mockUseOrders.mockReturnValue(queryResult({ data: [], isFetching: true, dataUpdatedAt: 0 }));
+      rerender(<PositionsWidget {...defaultProps} params={{ nonce: 2 }} />);
+      await act(async () => {});
+      mockUseOrders.mockReturnValue(queryResult({ data: [], isFetching: false, dataUpdatedAt: Date.now() }));
+      rerender(<PositionsWidget {...defaultProps} params={{ nonce: 3 }} />);
+      await waitFor(() => expect(screen.getByRole("button", { name: "Square off RELIANCE" })).toBeEnabled());
+    }, 15_000);
+
+    it.each(LOST_EXITS)("does not resend a Practice exit-all row lost to %s", async (_label, lost) => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValue(lost());
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [{ symbol: "INFY", pnl: 100, quantity: 10, ltp: 100, average_price: 90, exchange: "NSE", product: "CNC" }],
+      }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+      fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+      const confirm = screen.getByRole("button", { name: "Confirm exit all positions" });
+      fireEvent.click(confirm);
+
+      expect((await screen.findAllByText("Order status unknown. Check Orders before trying again.")).length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+      fireEvent.click(confirm);
+      await act(async () => {});
+      expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["a dropped connection", () => new TypeError("Failed to fetch")],
+      ["an HTTP 500 after the broker accepted it", () => new OrderApiError("Internal Server Error", 500, null)],
+    ])("keeps a Live exit-all lost to %s unknown and sends it once", async (_label, lost) => {
+      mockPlaceOrder.mockRejectedValue(lost());
+      mockUsePositions.mockReturnValue(queryResult({ data: positions }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+      fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+      const confirm = screen.getByRole("button", { name: "Confirm exit all positions" });
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+
+      expect((await screen.findAllByText("Order status unknown. Check Orders before trying again.")).length).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+      fireEvent.click(confirm);
+      await act(async () => {});
+      expect(mockPlaceOrder).toHaveBeenCalledTimes(2);
     });
 
     it("shows the exact execution-first warning in square-off confirmation", () => {
@@ -924,8 +1220,8 @@ describe("PositionsWidget", () => {
       render(<PositionsWidget {...defaultProps} />);
       fireEvent.click(screen.getByRole("button", { name: "Square off RELIANCE" }));
       fireEvent.click(screen.getByRole("button", { name: "Confirm square off RELIANCE" }));
-      expect(await screen.findByText("Order status unknown. Check Orders before trying again."))
-        .toBeInTheDocument();
+      expect((await screen.findAllByText("Order status unknown. Check Orders before trying again.")).length)
+        .toBeGreaterThanOrEqual(1);
     });
 
     it.each(["acknowledged", "lost response"])(
@@ -1018,7 +1314,8 @@ describe("PositionsWidget", () => {
       expect(screen.getByText("Convert position")).toBeInTheDocument();
     });
 
-    it("blocks exit-all until the operator types EXIT, then posts the confirmed body", async () => {
+    it("blocks exit-all until the operator types EXIT, then places each live exit", async () => {
+      mockPlaceOrder.mockResolvedValue({ orderId: "EX1" });
       const fetchMock = stubFetch({ status: "success", data: { status: "ok" } });
       const mockRefetch = vi.fn();
       mockUsePositions.mockReturnValue(queryResult({ data: positions, refetch: mockRefetch }));
@@ -1026,12 +1323,14 @@ describe("PositionsWidget", () => {
 
       fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
       expect(screen.getByText("Exit all positions?")).toBeInTheDocument();
+      expect(screen.getByText("NIFTY24APR24000CE: Exit at ₹145.50 limit (within 3% of last price).")).toBeInTheDocument();
 
       const confirmButton = screen.getByRole("button", { name: "Confirm exit all positions" });
       expect(confirmButton).toBeDisabled();
 
       // Clicking while disabled must never reach the backend.
       fireEvent.click(confirmButton);
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
 
       // A wrong phrase keeps it blocked.
@@ -1039,6 +1338,7 @@ describe("PositionsWidget", () => {
       fireEvent.change(input, { target: { value: "exit" } });
       expect(confirmButton).toBeDisabled();
       fireEvent.click(confirmButton);
+      expect(mockPlaceOrder).not.toHaveBeenCalled();
       expect(fetchMock).not.toHaveBeenCalled();
 
       // The exact phrase unlocks the action.
@@ -1046,16 +1346,31 @@ describe("PositionsWidget", () => {
       expect(confirmButton).toBeEnabled();
       fireEvent.click(confirmButton);
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(url).toBe("/ft-api/api/v1/positions/exit-all");
-      expect(init.method).toBe("POST");
-      expect(new Headers(init.headers).get("X-FlintTrade-Mode")).toBe("live");
-      expect(JSON.parse(String(init.body))).toStrictEqual({
-        confirm: true,
-        broker: "dhan",
-        account_id: "POSITIONS-A",
-      });
+      await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(2));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(mockPlaceOrder).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        symbol: "NIFTY24APR24000CE",
+        action: "SELL",
+        quantity: 75,
+        orderType: "LIMIT",
+        price: 145.5,
+        product: "NRML",
+      }), expect.objectContaining({
+        mode: "live",
+        brokerType: "dhan",
+        accountId: "POSITIONS-A",
+      }), { exit: true });
+      expect(mockPlaceOrder).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        symbol: "RELIANCE",
+        action: "BUY",
+        quantity: 10,
+        orderType: "MARKET",
+        product: "MIS",
+      }), expect.objectContaining({
+        mode: "live",
+        brokerType: "dhan",
+        accountId: "POSITIONS-A",
+      }), { exit: true });
 
       await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1));
       expect(mockEmitNotification).toHaveBeenCalledWith(
@@ -1078,9 +1393,8 @@ describe("PositionsWidget", () => {
     });
 
     it("surfaces the mode-guard 403 honestly inside the exit-all dialog", async () => {
-      stubFetch(
-        { status: "error", message: "Live mode is locked — verify your PIN to unlock live trading" },
-        403,
+      mockPlaceOrder.mockRejectedValue(
+        new Error("Live mode is locked — verify your PIN to unlock live trading"),
       );
       mockUsePositions.mockReturnValue(queryResult({ data: positions }));
       render(<PositionsWidget {...defaultProps} />);
@@ -1092,14 +1406,14 @@ describe("PositionsWidget", () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
 
       expect(
-        await screen.findByText("Live mode is locked — verify your PIN to unlock live trading"),
-      ).toBeInTheDocument();
+        await screen.findAllByText("Live mode is locked — verify your PIN to unlock live trading"),
+      ).toHaveLength(2);
       expect(screen.getByText("Exit all positions?")).toBeInTheDocument();
     });
 
     // ── Per-position square-off (existing gated placeOrder path) ────────────
 
-    it("squares off a long position with an opposite-side market order via placeOrder", async () => {
+    it("squares off a long option with an opposite-side limit at the cap via placeOrder", async () => {
       mockPlaceOrder.mockResolvedValue({ orderId: "SQ1" });
       const mockRefetch = vi.fn();
       mockUsePositions.mockReturnValue(queryResult({ data: positions, refetch: mockRefetch }));
@@ -1110,11 +1424,11 @@ describe("PositionsWidget", () => {
       // Confirm dialog spells out symbol, quantity and side before anything fires.
       expect(screen.getByText("Square off position?")).toBeInTheDocument();
       expect(
-        screen.getByText((_, el) =>
-          (el?.textContent ?? "").includes("SELL market order for 75 NIFTY24APR24000CE") &&
-          el?.tagName === "P",
-        ),
-      ).toBeInTheDocument();
+        screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }),
+      ).toHaveTextContent("Exit at ₹145.50");
+      expect(screen.getByText(/This closes your long NIFTY24APR24000CE/)).toHaveTextContent(
+        "Exit at ₹145.50 limit (within 3% of last price)",
+      );
       expect(mockPlaceOrder).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
@@ -1125,9 +1439,9 @@ describe("PositionsWidget", () => {
         exchange: "NFO",
         action: "SELL",
         product: "NRML",
-        orderType: "MARKET",
+        orderType: "LIMIT",
         quantity: 75,
-        price: 0,
+        price: 145.5,
         triggerPrice: 0,
         strategy: "FlintPositions",
         rationale: "",
@@ -1141,6 +1455,86 @@ describe("PositionsWidget", () => {
       expect(mockEmitNotification).toHaveBeenCalledWith(
         expect.objectContaining({ category: "order", title: "Square-off submitted" }),
       );
+    });
+
+
+    it("squares off a Dhan option as a reduce-only limit at the cap", async () => {
+      mockPlaceOrder.mockResolvedValue({ orderId: "DHAN-CAP" });
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        ],
+      }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+      expect(screen.getByText(/Exit at ₹145\.50 limit \(within 3% of last price\)/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+      await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+      expect(mockPlaceOrder).toHaveBeenCalledWith(expect.objectContaining({
+        symbol: "NIFTY24APR24000CE",
+        action: "SELL",
+        orderType: "LIMIT",
+        quantity: 75,
+        price: 145.5,
+      }), expect.objectContaining({ mode: "live", brokerType: "dhan" }), { exit: true });
+    });
+
+    it("opens an Exit now ticket when a Dhan option has no last price", async () => {
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 640, quantity: 75, ltp: 0, average_price: 134, exchange: "NFO", product: "NRML" },
+        ],
+      }));
+      const opened: unknown[] = [];
+      const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+      window.addEventListener("flinttrade:addWidget", listener);
+      try {
+        render(<PositionsWidget {...defaultProps} />);
+        fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+        expect(screen.getByText("No last price is available. Exit now opens a limit ticket.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+        expect(opened[0]).toEqual({
+          widgetId: "orderpad",
+          props: {
+            symbol: "NIFTY24APR24000CE", exchange: "NFO", action: "SELL", orderType: "LIMIT", qty: 75, product: "NRML",
+            exitOnly: true, openQuantity: 75,
+          },
+        });
+        expect(mockPlaceOrder).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener("flinttrade:addWidget", listener);
+      }
+    });
+
+    it("exits every Dhan option at the cap limit and leaves non-options as market", async () => {
+      mockPlaceOrder.mockResolvedValue({ orderId: "DHAN-ALL" });
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+          { symbol: "RELIANCE", pnl: -200, quantity: -10, ltp: 2900, average_price: 2880, exchange: "NSE", product: "MIS" },
+          { symbol: "BANKNIFTY24APR51000PE", pnl: -800, quantity: -30, ltp: 220, exchange: "NFO", product: "MIS" },
+        ],
+      }));
+      const fetchMock = stubFetch();
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+      expect(screen.getByText("NIFTY24APR24000CE: Exit at ₹145.50 limit (within 3% of last price).")).toBeInTheDocument();
+      expect(screen.getByText("BANKNIFTY24APR51000PE: Exit at ₹226.60 limit (within 3% of last price).")).toBeInTheDocument();
+      expect(screen.getByText("Option exits fill at their limit or better and may not fill in a fast move.")).toBeInTheDocument();
+      expect(screen.getByText("Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed.")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+      await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(3));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(mockPlaceOrder).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        symbol: "NIFTY24APR24000CE", action: "SELL", orderType: "LIMIT", price: 145.5, quantity: 75,
+      }), expect.objectContaining({ mode: "live", brokerType: "dhan" }), { exit: true });
+      expect(mockPlaceOrder).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        symbol: "RELIANCE", action: "BUY", orderType: "MARKET", quantity: 10,
+      }), expect.objectContaining({ mode: "live", brokerType: "dhan" }), { exit: true });
+      expect(mockPlaceOrder).toHaveBeenNthCalledWith(3, expect.objectContaining({
+        symbol: "BANKNIFTY24APR51000PE", action: "BUY", orderType: "LIMIT", price: 226.6, quantity: 30,
+      }), expect.objectContaining({ mode: "live", brokerType: "dhan" }), { exit: true });
     });
 
     it("sends the square-off admission note with placeOrder", async () => {
@@ -1318,6 +1712,22 @@ describe("PositionsWidget", () => {
       );
     });
 
+    it.each(DENIAL_CASES)("shows %s in the square-off dialog as one line with no headline row", async (_name, body, text) => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValue(new OrderApiError("", 403, { code: "decision_model_denied", ...body }));
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        ],
+      }));
+      render(<PositionsWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+
+      expectOneLineDenial(await screen.findByTestId("laya-denied"), text);
+    });
+
     it("keeps the square-off control and shows Laya's refusal when a close is denied", async () => {
       mockModeState.mode = "practice";
       mockPlaceOrder.mockRejectedValue(new OrderApiError("Laya denied this order.", 403, {
@@ -1337,9 +1747,7 @@ describe("PositionsWidget", () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
 
       const denied = await screen.findByTestId("laya-denied");
-      expect(denied).toHaveTextContent("Denied by decision model");
-      expect(denied).toHaveTextContent("Quantity is above the practice limit.");
-      expect(screen.getByText("Max quantity 4.")).toBeInTheDocument();
+      expectOneLineDenial(denied, "Quantity is above the practice limit. Max quantity 4.");
       expect(screen.getByText("Square off position?")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE", hidden: true })).toBeInTheDocument();
@@ -1387,7 +1795,7 @@ describe("PositionsWidget", () => {
       }), expect.objectContaining({ mode: "practice" }), { exit: true });
       expect(await screen.findByText("Exit requested: INFY.")).toBeInTheDocument();
       expect(screen.getAllByText("TCS").length).toBeGreaterThan(0);
-      expect(screen.getByTestId("laya-denied")).toHaveTextContent("Denied by decision model");
+      expect(screen.getByTestId("laya-denied")).not.toHaveTextContent("Denied by decision model");
       expect(screen.getByTestId("laya-denied")).toHaveTextContent("Practice book is closed.");
       expect(screen.getByText("Exit all positions?")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Confirm exit all positions" })).toBeEnabled();
@@ -1669,6 +2077,7 @@ describe("PositionsWidget", () => {
         status: "connected",
       }];
       mockBrokerState.activeAccountId = "native:upstox:UP-9";
+      mockPlaceOrder.mockResolvedValue({ orderId: "EX-UP" });
       const fetchMock = stubFetch({ status: "success", data: { status: "ok" } });
       mockUsePositions.mockReturnValue(queryResult({ data: positions }));
       render(<PositionsWidget {...defaultProps} />);
@@ -1679,13 +2088,16 @@ describe("PositionsWidget", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect(JSON.parse(String(init.body))).toStrictEqual({
-        confirm: true,
-        broker: "upstox",
-        account_id: "UP-9",
-      });
+      await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(2));
+      expect(fetchMock).not.toHaveBeenCalled();
+      for (const call of mockPlaceOrder.mock.calls) {
+        expect(call[1]).toEqual(expect.objectContaining({
+          mode: "live",
+          brokerType: "upstox",
+          accountId: "UP-9",
+        }));
+        expect(call[2]).toEqual({ exit: true });
+      }
     });
   });
 

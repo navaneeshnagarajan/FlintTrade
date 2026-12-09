@@ -36,6 +36,8 @@ import type {
   LeverageSettings,
 } from "@/types/api";
 import { layaOrderRefused } from "@/lib/layaStatus";
+import { instrumentKind, optionExitLimitPrice } from "@/lib/orderRules";
+import { exitNowTicket, exitTicketQuote, openExitTicket } from "@/lib/stopLossState";
 import { shippedMuhuratHolidays } from "@/lib/muhuratSession";
 import { useConnectionStore } from "@/stores/connectionStore";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
@@ -262,6 +264,7 @@ function normaliseOrderBody(body: object): Record<string, unknown> {
   copyField("priceBasis", "price_basis");
   copyField("lotSize", "lot_size");
   copyField("freezeQty", "freeze_qty");
+  copyField("exitOnly", "exit_only");
 
   return normalised;
 }
@@ -1865,7 +1868,19 @@ function normalisePracticePosition(value: unknown): Position | undefined {
     ...(priceSource ? { priceSource } : {}),
     ...(priceAgeS !== undefined ? { priceAgeS } : {}),
     ...(ltpBasis ? { ltpBasis } : {}),
+    ...practiceBidAsk(value),
   };
+}
+
+function practicePositivePrice(value: unknown): number | undefined {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+function practiceBidAsk(value: Record<string, unknown>): { bid?: number; ask?: number } {
+  const bid = practicePositivePrice(value.bid ?? value.best_bid ?? value.bid_price);
+  const ask = practicePositivePrice(value.ask ?? value.best_ask ?? value.ask_price);
+  return { ...(bid != null ? { bid } : {}), ...(ask != null ? { ask } : {}) };
 }
 
 function normalisePracticeOrder(value: unknown): Order | undefined {
@@ -2610,13 +2625,14 @@ export const cancelOrder = (
 
 const PRACTICE_SQUARE_OFF_PRODUCTS = new Set(["MIS", "CNC", "NRML"]);
 
-function practiceSquareOffFailure(symbol: string, err: unknown): string {
+/** A refusal in Core's words, or null when the reply was lost and the exit may have reached the book. */
+function practiceSquareOffFailure(err: unknown): string | null {
   if (err instanceof OrderApiError && err.body && typeof err.body === "object") {
     const body = err.body as Record<string, unknown>;
     if (body.code === "decision_model_denied") {
-      const reason = typeof body.reason === "string" && body.reason
-        ? body.reason
-        : err.message || "Not placed. Decision model denied this order.";
+      const reason = [body.reason, body.message].find(
+        (text): text is string => typeof text === "string" && text.trim() !== "",
+      ) ?? "Not placed. Decision model denied this order.";
       const limits = body.limits;
       const max = limits && typeof limits === "object"
         ? (limits as { max_quantity?: unknown }).max_quantity
@@ -2624,17 +2640,32 @@ function practiceSquareOffFailure(symbol: string, err: unknown): string {
       const limitsLine = typeof max === "number" && Number.isInteger(max) && max >= 1
         ? ` Max quantity ${max}.`
         : "";
-      return `${symbol}: Denied by decision model. ${reason}${limitsLine}`;
+      return `${reason}${limitsLine}`;
     }
     if (body.code === "decision_model_clamp" && typeof body.message === "string" && body.message) {
-      return `${symbol}: ${body.message}`;
+      return body.message;
     }
   }
   const outcome = presentSubmitError(err);
-  return `${symbol}: ${outcome.message}`;
+  return outcome.kind === "unknown" ? null : outcome.message;
 }
 
-/** Place one opposite MARKET order per open Practice position. */
+/**
+ * One sentence for every exit that did not go out. A lost reply wins, because
+ * the book may hold that exit. Matching refusals read once; different ones
+ * are counted.
+ */
+function practiceSquareOffError(failures: ReadonlyArray<string | null>): Error {
+  if (failures.includes(null)) return new Error(ORDER_STATUS_UNKNOWN);
+  const refusals = [...new Set(failures as string[])];
+  return new Error(
+    refusals.length === 1
+      ? refusals[0]
+      : `Not placed. ${failures.length} positions were not closed. Check Positions, then retry.`,
+  );
+}
+
+/** Place one opposite exit per open Practice position. */
 async function squareOffPracticePositions(): Promise<void> {
   const pinnedMode = "practice" as const;
   const payload = await getFtV1<{ positions?: unknown[] }>("sandbox/positions");
@@ -2648,39 +2679,43 @@ async function squareOffPracticePositions(): Promise<void> {
     .map(normalisePracticePosition)
     .filter((position): position is Position => position !== undefined)
     .filter((position) => position.quantity !== 0);
-  const failures: string[] = [];
+  const failures: Array<string | null> = [];
   for (const position of positions) {
     const product = position.product.toUpperCase();
     if (!PRACTICE_SQUARE_OFF_PRODUCTS.has(product)) {
       failures.push(
-        `${position.symbol}: unrecognised product${position.product ? ` ${position.product}` : ""}`,
+        `Not placed. ${position.symbol} has an unrecognised product${position.product ? ` ${position.product}` : ""}.`,
       );
       continue;
     }
-    const price = position.ltp > 0
-      ? position.ltp
-      : position.averagePrice > 0
-        ? position.averagePrice
-        : 0;
+    const action = position.quantity > 0 ? "SELL" : "BUY";
+    const isOption = instrumentKind(position.symbol, position.exchange) === "option";
+    const last = position.ltp > 0 ? position.ltp : null;
+    if (isOption && last === null) {
+      const ticket = exitNowTicket(position, exitTicketQuote(position));
+      if (ticket) openExitTicket(ticket);
+      else failures.push(`Not placed. ${position.symbol} has no last price.`);
+      continue;
+    }
+    const limit = isOption && last !== null ? optionExitLimitPrice(last, action) : null;
+    const price = limit ?? (last !== null ? last : position.averagePrice > 0 ? position.averagePrice : 0);
     try {
       await postOrder("place", {
         symbol: position.symbol,
         exchange: position.exchange,
-        action: position.quantity > 0 ? "SELL" : "BUY",
+        action,
         product: product as "MIS" | "CNC" | "NRML",
-        orderType: "MARKET",
+        orderType: limit !== null ? "LIMIT" : "MARKET",
         quantity: Math.abs(position.quantity),
         price,
         triggerPrice: 0,
         strategy: "FlintPositions",
       }, { mode: pinnedMode }, { exit: true });
     } catch (err) {
-      failures.push(practiceSquareOffFailure(position.symbol, err));
+      failures.push(practiceSquareOffFailure(err));
     }
   }
-  if (failures.length > 0) {
-    throw new Error(failures.join("\n"));
-  }
+  if (failures.length > 0) throw practiceSquareOffError(failures);
 }
 
 export const exitAllPositions = () => {

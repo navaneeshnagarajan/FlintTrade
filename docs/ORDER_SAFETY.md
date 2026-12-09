@@ -11,6 +11,10 @@ regulatory responsibilities remain with the operator and their broker.
 
 ## Order-Gating Model
 
+Exchange, broker, and product order rules (option market and stop-market
+orders, BSE stop-loss gap, price bands, broker order-rate windows) are listed
+in [Broker and Exchange Order Rules](BROKER_AND_EXCHANGE_RULES.md).
+
 **Placement.** Every order FlintTrade submits goes through admission
 when it's placed. The HTTP routes that submit an order are
 `POST /api/v1/orders/place`, `POST /api/v1/orders/<broker>/place`,
@@ -54,7 +58,7 @@ verified lot is a different sentence, also shown once, inline:
 `Not placed. The lot size for <name> isn't verified.`
 `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. The Practice sandbox returns
 that sentence as HTTP 400 with `status: error` and no `code` field, and
-it does not fill the order. NIFTY 1,800, BANKNIFTY 900, FINNIFTY 1,800,
+it does not fill the order. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200,
 MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order
 above the cap, with HTTP 400 and code `quantity_admission`. A broker
 `freeze_qty` on the order refuses the same way and is used ahead of that
@@ -62,8 +66,7 @@ table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.`
 `{cap}` is the limit rounded down to a whole number of lots when the lot
 size is known, and the limit itself when it is not. `{symbol}` is the
 underlying, or `this contract` when the symbol is empty. The order is
-not split. SENSEX options 1,000, SENSEX futures 500, and BANKEX options
-900 are unverified and do not refuse when the broker sends no
+not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the broker sends no
 `freeze_qty`. Above one of them, the Order Pad shows one line under
 Quantity, `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`,
 and the order continues. `{symbol}` is that index. `{freeze}` is that
@@ -152,8 +155,8 @@ the reason is "Decision model not qualified for Live. Use Practice." An uncertai
 Practice and denies in Live. It is not a hard reject. The Practice server
 reason is "Decision model uncertain. Quantity held to the tighter limit."
 The Live server reason is "Decision model uncertain. Live stays closed." On a
-denial, Order Pad and Quick Trade show that server reason inside one
-alert (`role="alert"`), the only live region. The reason line is named "Decision model check" and is not its own status. The desk
+denial, Order Pad, Positions and Quick Trade show that server reason as one line inside one
+alert (`role="alert"`), the only live region, then ` Max quantity N.` when the server sends a quantity limit. There is no headline. The desk
 does not auto-place. A clamp is only when the requested quantity is
 greater than the allowed one. Order Pad and Quick Trade show "Not placed. Decision model allows up to N." with Place N and Cancel. Place N sends that
 quantity. On Order Pad, "Review Practice order" then shows the placed
@@ -468,10 +471,11 @@ debugging and personal records; they are not a legal or regulatory attestation.
 
 | Category | Default local limit | Enforced by |
 |---|---|---|
-| Smart orders | 2 per second | Same split: proxy 429 plus client-side throttle. |
+| Orders | 10 per second per broker per exchange | `BrokerRouter` in Live, and the Practice order routes (place, modify, cancel). Place, modify and cancel share one budget. The eleventh in that second is refused with HTTP 429 `order_rule_blocked`, and the first words name the action: `Regulation · Not placed. Limit is 10 orders per second per exchange. Retry in 1 second.`, `Regulation · Not modified. Limit is 10 orders per second per exchange. Retry in 1 second.` or `Regulation · Not cancelled. Limit is 10 orders per second per exchange. Retry in 1 second.` Practice and Live use the same cap; Practice counts against its own budget. A lower value applies. 0 or a value above 10 is used as 10, with a warning in the log. |
+| Data | Per broker | A data limit of 0 turns off FlintTrade's own limiter for that category. "Data requests: 0 turns off this limit. Broker limits still apply." |
+| Smart orders | 2 per second per signed-in user | HTTP 429 from `@rate_limit` on smart-route start. The process limit is 20 per second. Each child order uses the Orders budget. |
 
-Limits apply across configured exchanges for the running FlintTrade instance.
-Operators should also configure any limits available in their broker dashboard.
+NFO and CDS count as NSE. BFO and BCD count as BSE. The order budget is per broker and per exchange. Operators should also configure any limits available in their broker dashboard.
 
 ## Sessions And Credentials
 

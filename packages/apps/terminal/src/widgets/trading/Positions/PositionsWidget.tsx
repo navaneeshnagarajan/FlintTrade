@@ -84,8 +84,11 @@ import { postWithMode } from "@/services/ftApi.helpers";
 import { LayaAdmissionNotice } from "@/components/orders/LayaAdmissionNotice";
 import { RestoredFillTag } from "@/components/orders/RestoredFillTag";
 import { layaNoticeFromOrderError, type LayaAdmissionNotice as LayaNotice } from "@/lib/layaAdmission";
-import { EXIT_ALL_REQUESTED, EXIT_REQUESTED } from "@/lib/operatorIncident";
+import { EXIT_ALL_REQUESTED, EXIT_REQUESTED, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { placeOrder } from "@/services/api";
+import { useOrderSubmitGuard, type OrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
+import { instrumentOrderKey } from "@/lib/orderSubmitGuard";
+import { presentSubmitError } from "@/lib/orderOutcome";
 import { AdmissionNoteField, admissionRationale } from "@/widgets/trading/AdmissionNoteField";
 import { emitNotification } from "@/components/NotificationCentre/useNotificationFeed";
 import { useTrackBehavior } from "@/hooks/useTrackBehavior";
@@ -139,6 +142,8 @@ import {
 } from "./positionReconcile";
 import { useNarrowLayout } from "@/hooks/useNarrowLayout";
 import { NarrowBookCards } from "@/components/books/NarrowBookCards";
+import { DisabledReason } from "@/components/DisabledActionButton";
+import { OrderStatusUnknownLine, OrderStatusUnknownLink } from "@/components/orders/OrderStatusUnknownLine";
 import type { WidgetProps } from "@/types/widgets";
 import {
   countSymbolClasses,
@@ -153,6 +158,16 @@ import {
   type PositionRow,
 } from "./positionBook";
 import { SAMPLE_POSITION_BOOK } from "./sampleBook";
+import { StopLossNotFilledChip as SharedStopLossNotFilledChip } from "@/components/orders/StopLossNotFilledChip";
+import { contractKeyOf, exitNowTicket, exitTicketQuote, openExitTicket, stopLossNotFilledKeys } from "@/lib/stopLossState";
+import {
+  instrumentKind,
+  marketPriceCapPct,
+  formatRupees,
+  optionExitButtonLine,
+  optionExitConfirmLine,
+  optionExitLimitPrice,
+} from "@/lib/orderRules";
 import NetPositionView from "./NetPositionView";
 import HeatMapView, {
   GROUP_LABELS,
@@ -175,12 +190,35 @@ const VIEW_LABELS: Record<ViewMode, string> = {
   heat: "Heat",
 };
 
-function OutcomeCopy({ message }: { message: string }) {
+
+function exitRequestedBody(
+  action: string,
+  qty: number,
+  symbol: string,
+  order: { orderType: string; price: number },
+): string {
+  const how = order.orderType === "LIMIT"
+    ? `at ₹${order.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} limit`
+    : "at market";
+  return `Exit requested: ${action} ${qty} ${symbol} ${how}. Check positions and orders for the outcome.`;
+}
+
+function OutcomeCopy({ message, clip = false }: { message: string; clip?: boolean }) {
   const uncertain = orderOutcomeIsUncertain(message);
   return (
-    <p className={uncertain ? "text-xs text-warning" : "text-xs text-loss"} role={uncertain ? "status" : "alert"}>
-      {message}
+    <p className={`min-w-0 ${uncertain ? "text-xs text-warning" : "text-xs text-loss"}`} role={uncertain ? "status" : "alert"}>
+      {clip ? <DisabledReason reason={message} className="block truncate">{message}</DisabledReason> : message}
     </p>
+  );
+}
+
+/** Reserved status slot: the stop triggered but did not fill. */
+function StopLossNotFilledChip({ position }: { position: PositionRow }) {
+  return (
+    <SharedStopLossNotFilledChip
+      symbol={position.symbol}
+      ticket={() => exitNowTicket(position, exitTicketQuote(position))}
+    />
   );
 }
 
@@ -374,6 +412,19 @@ interface SquareOffDialogProps {
   getCurrentIdentity: () => AccountAuthorityIdentity;
   onClose: () => void;
   onSquaredOff: (mutationIdentity: AccountAuthorityIdentity) => void;
+  /** Shared single-flight and lost-submit lock for this contract. */
+  submitGuard: OrderSubmitGuard;
+}
+
+/** Lock intent for the exit order of one position. */
+function exitIntent(position: PositionRow) {
+  return {
+    key: instrumentOrderKey(position.exchange, position.symbol),
+    symbol: position.symbol,
+    exchange: position.exchange,
+    action: position.quantity > 0 ? "SELL" as const : "BUY" as const,
+    quantity: Math.abs(position.quantity),
+  };
 }
 
 function squareOffProduct(position: PositionRow): (typeof PRODUCTS)[number] | null {
@@ -389,6 +440,46 @@ function squareOffMark(position: PositionRow, practice: boolean): number {
   return 0;
 }
 
+function positionLastPrice(position: PositionRow): number | null {
+  return position.ltp > 0 ? position.ltp : null;
+}
+
+function isOptionPosition(position: PositionRow): boolean {
+  return instrumentKind(position.symbol, position.exchange) === "option";
+}
+
+type OptionExitPlan = { price: number; capPct: number; confirm: string };
+
+function optionExitPlan(position: PositionRow): OptionExitPlan | "ticket" | null {
+  if (!isOptionPosition(position)) return null;
+  const last = positionLastPrice(position);
+  const action = position.quantity > 0 ? "SELL" : "BUY";
+  const price = last === null ? null : optionExitLimitPrice(last, action);
+  if (price === null) return "ticket";
+  const capPct = marketPriceCapPct();
+  return { price, capPct, confirm: optionExitConfirmLine(price, capPct) };
+}
+
+function squareOffOrder(
+  position: PositionRow,
+  practice: boolean,
+): { orderType: "LIMIT" | "MARKET"; price: number; priceBasis?: "ltp" } | "ticket" {
+  const plan = optionExitPlan(position);
+  if (plan === "ticket") return "ticket";
+  if (plan) return { orderType: "LIMIT", price: plan.price };
+  const price = squareOffMark(position, practice);
+  return {
+    orderType: "MARKET",
+    price,
+    ...(practice && position.ltp > 0 ? { priceBasis: "ltp" as const } : {}),
+  };
+}
+
+function openPositionExitTicket(position: PositionRow): void {
+  const ticket = exitNowTicket(position, exitTicketQuote(position, { ltp: positionLastPrice(position) }));
+  if (ticket) openExitTicket(ticket);
+}
+
 function SquareOffDialog({
   position,
   openingIdentity,
@@ -398,6 +489,7 @@ function SquareOffDialog({
   getCurrentIdentity,
   onClose,
   onSquaredOff,
+  submitGuard,
 }: SquareOffDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -409,9 +501,21 @@ function SquareOffDialog({
   // The counter-order must carry the position's own product, or the broker
   // opens a fresh position in a different product instead of squaring off.
   const product = squareOffProduct(position);
+  const exitPlan = optionExitPlan(position);
+  const exitOrder = squareOffOrder(position, practice);
+  const confirmLine = exitPlan === "ticket"
+    ? "Open Exit now"
+    : exitPlan
+      ? optionExitButtonLine(exitPlan.price)
+      : `${exitAction} ${exitQty} at market`;
 
   const handleSquareOff = useCallback(async () => {
     if (!product || !isActionAllowed()) return;
+    if (exitOrder === "ticket") {
+      openPositionExitTicket(position);
+      onClose();
+      return;
+    }
     const mutationIdentity = runWithMatchingAccountAuthority(
       openingIdentity,
       getCurrentIdentity,
@@ -423,19 +527,21 @@ function SquareOffDialog({
     setLayaNotice(null);
     try {
       // Same place route as the Order Pad: Laya, then SafetySystem on Live
-      // and the sandbox on Practice.
-      await placeOrder({
+      // and the sandbox on Practice. One request per contract at a time.
+      const submitted = await submitGuard.submit(exitIntent(position), () => placeOrder({
         symbol: position.symbol,
         exchange: position.exchange,
         action: exitAction,
         product,
-        orderType: "MARKET",
+        orderType: exitOrder.orderType,
         quantity: exitQty,
-        price: squareOffMark(position, practice),
+        price: exitOrder.price,
         triggerPrice: 0,
         strategy: "FlintPositions",
         rationale: admissionRationale(note),
-      }, mutationIdentity, { exit: true });
+        ...(exitOrder.priceBasis ? { priceBasis: exitOrder.priceBasis } : {}),
+      }, mutationIdentity, { exit: true }));
+      if (!submitted.sent) return;
       if (
         !isActionAllowed()
         || !accountAuthorityMatches(mutationIdentity, getCurrentIdentity())
@@ -446,7 +552,7 @@ function SquareOffDialog({
         title: exitWhileDown ? EXIT_REQUESTED : "Square-off submitted",
         body: exitWhileDown
           ? EXIT_REQUESTED
-          : `Exit requested: ${exitAction} ${exitQty} ${position.symbol} at market. Check positions and orders for the outcome.`,
+          : exitRequestedBody(exitAction, exitQty, position.symbol, exitOrder),
       });
       onSquaredOff(mutationIdentity);
       onClose();
@@ -466,16 +572,17 @@ function SquareOffDialog({
     }
   }, [
     position,
-    practice,
     product,
     exitAction,
     exitQty,
+    exitOrder,
     openingIdentity,
     isActionAllowed,
     getCurrentIdentity,
     onClose,
     onSquaredOff,
     note,
+    submitGuard,
   ]);
 
   return (
@@ -489,13 +596,33 @@ function SquareOffDialog({
         <DialogHeader>
           <DialogTitle>Square off position?</DialogTitle>
           <DialogDescription>
-            This places a {exitAction} market order for {exitQty} {position.symbol} (
-            {position.exchange}
-            {position.product ? `, ${position.product}` : ""}) to close your{" "}
-            {position.quantity > 0 ? "long" : "short"} position.
+            {exitPlan === "ticket"
+              ? "No last price is available. Exit now opens a limit ticket."
+              : exitPlan
+                ? (
+                    <>
+                      This closes your {position.quantity > 0 ? "long" : "short"} {position.symbol} (
+                      {position.exchange}
+                      {position.product ? `, ${position.product}` : ""}) position. {exitPlan.confirm}.
+                    </>
+                  )
+                : (
+                    <>
+                      This places a {exitAction} market order for {exitQty} {position.symbol} (
+                      {position.exchange}
+                      {position.product ? `, ${position.product}` : ""}) to close your{" "}
+                      {position.quantity > 0 ? "long" : "short"} position.
+                    </>
+                  )}
           </DialogDescription>
         </DialogHeader>
-        <p className="text-xs text-warning">{EXECUTION_FIRST_WARNING}</p>
+        {exitPlan && exitPlan !== "ticket" ? (
+          <p className="text-xs text-warning">
+            Fills at ₹{formatRupees(exitPlan.price)} or better. May not fill in a fast move.
+          </p>
+        ) : exitPlan === null ? (
+          <p className="text-xs text-warning">{EXECUTION_FIRST_WARNING}</p>
+        ) : null}
         {!product && (
           <p className="text-xs text-loss" role="alert">
             Cannot square off: unrecognised product
@@ -504,7 +631,14 @@ function SquareOffDialog({
           </p>
         )}
         <LayaAdmissionNotice notice={layaNotice} />
-        {errorMsg && <OutcomeCopy message={errorMsg} />}
+        {/* Reserved for the unknown line, so the dialog does not grow or jump. */}
+        <div className="h-6 min-w-0 overflow-hidden flex items-center" data-testid="square-off-outcome-slot">
+          {submitGuard.isUnknown(exitIntent(position).key) ? (
+            <OrderStatusUnknownLine clip />
+          ) : errorMsg ? (
+            <OutcomeCopy message={errorMsg} clip />
+          ) : null}
+        </div>
         {!canSubmit && (
           <p className="text-xs text-warning" role="alert">
             Position data is unavailable or frozen. Close this dialog and reconnect before retrying.
@@ -517,11 +651,11 @@ function SquareOffDialog({
           </Button>
           <Button
             onClick={() => void handleSquareOff()}
-            disabled={isSubmitting || !product || !canSubmit}
+            disabled={isSubmitting || !product || !canSubmit || submitGuard.isLocked(exitIntent(position).key)}
             aria-label={`Confirm square off ${position.symbol}`}
-            className="bg-loss hover:bg-loss/90 text-white"
+            className="bg-loss-action text-loss-foreground hover:bg-loss-hover active:bg-loss-pressed"
           >
-            {isSubmitting ? "Squaring off…" : `${exitAction} ${exitQty} at market`}
+            {isSubmitting ? "Squaring off…" : confirmLine}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -552,6 +686,8 @@ interface ExitAllDialogProps {
   hasPendingExit: (position: PositionRow) => boolean;
   onOpenChange: (open: boolean) => void;
   onExited: (mutationIdentity: AccountAuthorityIdentity) => void;
+  /** Shared single-flight and lost-submit lock; Practice rows go through it. */
+  submitGuard: OrderSubmitGuard;
 }
 
 function ExitAllDialog({
@@ -565,20 +701,32 @@ function ExitAllDialog({
   hasPendingExit,
   onOpenChange,
   onExited,
+  submitGuard,
 }: ExitAllDialogProps) {
   const [confirmText, setConfirmText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // A Live exit-all whose reply was lost is not sent again from this dialog.
+  const [liveExitUnknown, setLiveExitUnknown] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rowFailures, setRowFailures] = useState<ExitAllRowFailure[]>([]);
   const [submittedExits, setSubmittedExits] = useState<string[]>([]);
   const confirmed = confirmText.trim() === "EXIT";
   const openRows = positions.filter((row) => row.quantity !== 0);
   const positionCount = openRows.length;
+  const optionLines = openRows.flatMap((row) => {
+    const plan = optionExitPlan(row);
+    if (plan === "ticket") {
+      return [`${row.symbol}: no last price. Exit now opens a limit ticket.`];
+    }
+    return plan ? [`${row.symbol}: ${plan.confirm}.`] : [];
+  });
+  const placeEachExit = practice || openRows.some(isOptionPosition);
 
   const close = useCallback(
     (next: boolean) => {
       if (!next) {
         setConfirmText("");
+        setLiveExitUnknown(false);
         setErrorMsg(null);
         setRowFailures([]);
         setSubmittedExits([]);
@@ -589,7 +737,7 @@ function ExitAllDialog({
   );
 
   const handleExitAll = useCallback(async () => {
-    if (!confirmed || !isActionAllowed()) return;
+    if (!confirmed || liveExitUnknown || !isActionAllowed()) return;
     const mutationIdentity = runWithMatchingAccountAuthority(
       openingIdentity,
       getCurrentIdentity,
@@ -601,7 +749,7 @@ function ExitAllDialog({
     setRowFailures([]);
     setSubmittedExits([]);
     try {
-      if (practice) {
+      if (placeEachExit) {
         const failures: ExitAllRowFailure[] = [];
         const done: string[] = [];
         for (const position of openRows) {
@@ -627,18 +775,34 @@ function ExitAllDialog({
             });
             continue;
           }
+          const exitOrder = squareOffOrder(position, practice);
+          if (exitOrder === "ticket") {
+            openPositionExitTicket(position);
+            continue;
+          }
           try {
-            await placeOrder({
+            const submitted = await submitGuard.submit(exitIntent(position), () => placeOrder({
               symbol: position.symbol,
               exchange: position.exchange,
               action: position.quantity > 0 ? "SELL" : "BUY",
               product,
-              orderType: "MARKET",
+              orderType: exitOrder.orderType,
               quantity: Math.abs(position.quantity),
-              price: squareOffMark(position, true),
+              price: exitOrder.price,
               triggerPrice: 0,
               strategy: "FlintPositions",
-            }, mutationIdentity, { exit: true });
+              ...(exitOrder.priceBasis ? { priceBasis: exitOrder.priceBasis } : {}),
+            }, mutationIdentity, { exit: true }));
+            if (!submitted.sent) {
+              // An earlier exit for this row is in flight or its outcome is unknown.
+              failures.push({
+                key: `${position.symbol}-${position.exchange}-${position.product}`,
+                symbol: label,
+                notice: null,
+                message: ORDER_STATUS_UNKNOWN,
+              });
+              continue;
+            }
             done.push(label);
           } catch (err) {
             const notice = layaNoticeFromOrderError(err);
@@ -694,6 +858,7 @@ function ExitAllDialog({
     } catch (err) {
       // Mode-guard 403s ("live mode only", PIN unlock) and broker errors are
       // shown verbatim — never a generic failure.
+      if (!practice && presentSubmitError(err).kind === "unknown") setLiveExitUnknown(true);
       setErrorMsg(exitRequestErrorMessage(err));
     } finally {
       setIsSubmitting(false);
@@ -702,12 +867,15 @@ function ExitAllDialog({
     confirmed,
     openRows,
     practice,
+    placeEachExit,
     openingIdentity,
     isActionAllowed,
     getCurrentIdentity,
     onExited,
     close,
     hasPendingExit,
+    liveExitUnknown,
+    submitGuard,
   ]);
 
   return (
@@ -717,11 +885,29 @@ function ExitAllDialog({
           <DialogTitle>Exit all positions?</DialogTitle>
           <DialogDescription>
             {practice
-              ? `This requests an opposite market order for every open Practice position (${positionCount}). A refusal is shown on that row.`
-              : `This requests a market exit for every open position (${positionCount}) in your live broker account.`}
+              ? `This requests an opposite order for every open Practice position (${positionCount}). A refusal is shown on that row.`
+              : `This requests an exit for every open position (${positionCount}) in your live broker account.`}
           </DialogDescription>
         </DialogHeader>
-        <p className="text-xs text-warning">{EXECUTION_FIRST_WARNING}</p>
+        {optionLines.length > 0 && (
+          <ul className="space-y-1 text-xs text-text-primary">
+            {optionLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+        {optionLines.length > 0 && (
+          <p className="text-xs text-warning">
+            Option exits fill at their limit or better and may not fill in a fast move.
+          </p>
+        )}
+        {openRows.some((row) => !isOptionPosition(row)) && (
+          <p className="text-xs text-warning">
+            {optionLines.length > 0
+              ? "Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed."
+              : EXECUTION_FIRST_WARNING}
+          </p>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="exit-all-confirm">Type EXIT (in capitals) to confirm</Label>
           <Input
@@ -759,9 +945,9 @@ function ExitAllDialog({
           </Button>
           <Button
             onClick={() => void handleExitAll()}
-            disabled={!confirmed || isSubmitting || !canSubmit}
+            disabled={!confirmed || isSubmitting || !canSubmit || liveExitUnknown}
             aria-label="Confirm exit all positions"
-            className="bg-loss hover:bg-loss/90 text-white"
+            className="bg-loss-action text-loss-foreground hover:bg-loss-hover active:bg-loss-pressed"
           >
             {isSubmitting ? "Exiting…" : "Exit all positions"}
           </Button>
@@ -787,6 +973,8 @@ function PositionsWidget(props: WidgetProps) {
   const { identity: readIdentity, enabled: accountReadsEnabled } = accountReadContext;
   const appMode = readIdentity.mode;
   const isExplore = appMode === "explore";
+  // Shared with the Order Pad and fast paths: a lost exit locks its contract.
+  const submitGuard = useOrderSubmitGuard();
   const {
     data: positionsData,
     dataUpdatedAt,
@@ -847,6 +1035,9 @@ function PositionsWidget(props: WidgetProps) {
     }
     return keys;
   }, [orders, rows]);
+
+  // A triggered stop-limit that has not filled leaves the position open.
+  const stopNotFilledKeys = useMemo(() => stopLossNotFilledKeys(orders), [orders]);
 
   const cancelPendingExitKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -1084,18 +1275,25 @@ function PositionsWidget(props: WidgetProps) {
     const identity = captureAccountAuthority(readIdentityRef.current);
     const exitAction = position.quantity > 0 ? "SELL" : "BUY";
     const exitQty = Math.abs(position.quantity);
+    const exitOrder = squareOffOrder(position, appMode === "practice");
+    if (exitOrder === "ticket") {
+      openPositionExitTicket(position);
+      return;
+    }
     try {
-      await placeOrder({
+      const submitted = await submitGuard.submit(exitIntent(position), () => placeOrder({
         symbol: position.symbol,
         exchange: position.exchange,
         action: exitAction,
         product,
-        orderType: "MARKET",
+        orderType: exitOrder.orderType,
         quantity: exitQty,
-        price: squareOffMark(position, appMode === "practice"),
+        price: exitOrder.price,
         triggerPrice: 0,
         strategy: "FlintPositions",
-      }, identity, { exit: true });
+        ...(exitOrder.priceBasis ? { priceBasis: exitOrder.priceBasis } : {}),
+      }, identity, { exit: true }));
+      if (!submitted.sent) return;
       if (!accountAuthorityMatches(identity, getCurrentReadIdentity())) return;
       const exitWhileDown = useOperatorSignalStore.getState().decisionStatus !== "ready";
       emitNotification({
@@ -1103,7 +1301,7 @@ function PositionsWidget(props: WidgetProps) {
         title: exitWhileDown ? EXIT_REQUESTED : "Square-off submitted",
         body: exitWhileDown
           ? EXIT_REQUESTED
-          : `Exit requested: ${exitAction} ${exitQty} ${position.symbol} at market. Check positions and orders for the outcome.`,
+          : exitRequestedBody(exitAction, exitQty, position.symbol, exitOrder),
       });
       refreshPositions(identity, getCurrentReadIdentity);
     } catch (err) {
@@ -1123,10 +1321,13 @@ function PositionsWidget(props: WidgetProps) {
         ),
       });
     }
-  }, [appMode, getCurrentReadIdentity, isSquareOffAllowed, orders, refreshPositions]);
+  }, [appMode, getCurrentReadIdentity, isSquareOffAllowed, orders, refreshPositions, submitGuard]);
 
   const renderRowActions = useCallback((position: PositionRow) => {
-    const exitPending = pendingExitKeys.has(positionContractKey(position));
+    const exitPending = pendingExitKeys.has(positionContractKey(position))
+      || submitGuard.isLocked(exitIntent(position).key);
+    const exitUnknown = submitGuard.isUnknown(exitIntent(position).key);
+    const pendingTitle = exitUnknown ? ORDER_STATUS_UNKNOWN : exitAlreadyPendingMessage(position.symbol);
     const unexpected = unexpectedKeys.has(positionContractKey(position));
     if (!(canSquareOff || canUseNativePositionVerbs)) {
       // Explore has no book to trade. Practice with a frozen feed omits the hint.
@@ -1145,7 +1346,7 @@ function PositionsWidget(props: WidgetProps) {
               void closeReduced(position);
             }}
             aria-label={`Close ${position.symbol}`}
-            title={exitPending ? exitAlreadyPendingMessage(position.symbol) : `Close ${position.symbol} at market`}
+            title={exitPending ? pendingTitle : `Close ${position.symbol}`}
             className="h-5 px-1.5 text-xxs gap-1 text-text-primary hover:bg-surface-hover"
           >
             Close
@@ -1164,7 +1365,7 @@ function PositionsWidget(props: WidgetProps) {
               });
             }}
             aria-label={`Square off ${position.symbol}`}
-            title={exitPending ? exitAlreadyPendingMessage(position.symbol) : `Square off ${position.symbol} at market`}
+            title={exitPending ? pendingTitle : `Square off ${position.symbol}`}
             className="h-5 px-1.5 text-xxs gap-1 text-loss hover:bg-loss/10 hover:text-loss"
           >
             <SquareX size={10} aria-hidden="true" /> Square off
@@ -1195,6 +1396,7 @@ function PositionsWidget(props: WidgetProps) {
     isExplore,
     pendingExitKeys,
     readIdentity,
+    submitGuard,
     unexpectedKeys,
   ]);
 
@@ -1212,10 +1414,16 @@ function PositionsWidget(props: WidgetProps) {
         pnl: fmtPnl(row.mtm),
         pnlPercent: fmtPnlPct(row.pnlPercent),
         pnlPositive: row.mtm >= 0,
-        actions: renderRowActions(row),
+        actions: (submitGuard.isUnknown(exitIntent(row).key) || (row.quantity !== 0 && stopNotFilledKeys.has(contractKeyOf(row)))) ? (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            {submitGuard.isUnknown(exitIntent(row).key) ? <OrderStatusUnknownLink /> : null}
+            {row.quantity !== 0 && stopNotFilledKeys.has(contractKeyOf(row)) ? <StopLossNotFilledChip position={row} /> : null}
+            {renderRowActions(row)}
+          </span>
+        ) : renderRowActions(row),
       };
     }),
-    [cancelPendingExitKeys, highlightedKeys, renderRowActions, rows],
+    [cancelPendingExitKeys, highlightedKeys, renderRowActions, rows, stopNotFilledKeys, submitGuard],
   );
 
   const columns = useMemo<ColumnDef<SortedTableFeatures, PositionRow>[]>(
@@ -1227,6 +1435,7 @@ function PositionsWidget(props: WidgetProps) {
           const key = positionContractKey(row.original);
           const exitPending = pendingExitKeys.has(key);
           const unexpected = unexpectedKeys.has(key);
+          const exitUnknown = submitGuard.isUnknown(exitIntent(row.original).key);
           return (
             <span className="inline-flex items-center gap-1">
               <span className="font-mono font-medium">{row.original.symbol}</span>
@@ -1239,7 +1448,11 @@ function PositionsWidget(props: WidgetProps) {
               {unexpected ? (
                 <span className="text-xxs text-warning">{UNEXPECTED_POSITION_TAG}</span>
               ) : null}
+              {row.original.quantity !== 0 && stopNotFilledKeys.has(contractKeyOf(row.original)) ? (
+                <StopLossNotFilledChip position={row.original} />
+              ) : null}
               {row.original.restored ? <RestoredFillTag /> : null}
+              {exitUnknown ? <OrderStatusUnknownLink /> : null}
             </span>
           );
         },
@@ -1314,7 +1527,7 @@ function PositionsWidget(props: WidgetProps) {
         cell: ({ row }) => renderRowActions(row.original),
       },
     ],
-    [cancelPendingExitKeys, pendingExitKeys, renderRowActions, unexpectedKeys],
+    [cancelPendingExitKeys, pendingExitKeys, renderRowActions, stopNotFilledKeys, unexpectedKeys, submitGuard],
   );
 
   const table = useTable({
@@ -1458,7 +1671,7 @@ function PositionsWidget(props: WidgetProps) {
                 identity: captureAccountAuthority(readIdentity),
               })}
               aria-label="Exit all positions"
-              title="Square off every open position at market"
+              title="Square off every open position"
               className="h-5 px-1.5 text-xxs gap-1 text-loss hover:bg-loss/10 hover:text-loss"
             >
               <LogOut size={10} aria-hidden="true" /> Exit all…
@@ -1691,6 +1904,7 @@ function PositionsWidget(props: WidgetProps) {
           getCurrentIdentity={getCurrentReadIdentity}
           onClose={() => setSquareOffIntent(null)}
           onSquaredOff={(identity) => refreshPositions(identity, getCurrentReadIdentity)}
+          submitGuard={submitGuard}
         />
       )}
 
@@ -1709,6 +1923,7 @@ function PositionsWidget(props: WidgetProps) {
             if (!open) setExitAllIntent(null);
           }}
           onExited={(identity) => refreshPositions(identity, getCurrentReadIdentity)}
+          submitGuard={submitGuard}
         />
       )}
     </div>

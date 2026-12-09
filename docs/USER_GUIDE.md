@@ -200,8 +200,9 @@ For step-by-step instructions tailored to each operating system, see:
 Native broker access is **not usable on this unreleased line**: native broker UX stays down on `main`.
 Do not treat catalogue metadata as a working operator path.
 
-Broker connections use six native adapters: Dhan, Upstox, Kotak Neo,
-INDmoney, Groww, and Delta Exchange. A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+The broker list offers Dhan and Kotak Neo. A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+
+A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Upstox is not offered in the broker list.
 
 **Broker HTTP.** Broker-account mutations (`/v1` account and auth
 writes, native connect / login / set-primary / delete, and OAuth start /
@@ -211,23 +212,15 @@ reads use the in-process `BrokerReadPort`. Exact broker reads that already exist
 port, not a working terminal Brokers screen. Service connections are an inert
 control plane only.
 
-When native connect returns, Dhan, Upstox, and Kotak Neo are evidence-gated
-as enabled in the catalogue. Kotak Neo is Connected (read) / API smoke only
+Kotak Neo is Connected (read) / API smoke only
 after a saved REST read succeeds, and it does not place Live orders;
-Neo has no sandbox (`Live read only until funded unlock.`). Kotak Neo's v3
+Neo has no sandbox (`Read only. Live orders can't be sent to the broker.`). Kotak Neo's v3
 async market and order feeds are wired and locally tested with synthetic SDK
 clients, but no live-account or market-hours stream proof has been recorded.
-The previous non-funded Connected (read) evidence covers REST reads only. Upstox Developer Apps analytics tokens
-would connect as read-only sessions. INDmoney uses a dashboard-generated token that resets
-at the daily 06:00 IST dashboard cycle, but remains disabled until its
-smart-parent, atomic reduce-only, and live order-safety blockers clear. Groww
-retains its displayed activation blockers and may also require approving the
-API-key session in Groww Cloud before FlintTrade can mint a token. Delta
-Exchange stays disabled until Live order safety and unattended deadman
-flattening are proven. Its configured authentication method uses an API key and secret for one venue
-(India or Global, production or testnet): `india_prod`, `india_testnet`,
-`global_prod`, or `global_testnet`. India and Global keys are not
-interchangeable, and the venue has no default. Setup → Brokers still fails on those routes. Read smoke uses the in-process native read path, not a restored Brokers HTTP session. Localhost postback URLs are for diagnostics
+The previous non-funded Connected (read) evidence covers REST reads only.
+INDmoney uses a dashboard-generated token that resets
+at the daily 06:00 IST dashboard cycle, and it is not offered in the broker list.
+Setup → Brokers still fails on the broker HTTP routes above. Read smoke uses the in-process native read path, not a restored Brokers HTTP session. Localhost postback URLs are for diagnostics
 unless you expose FlintTrade through a broker-reachable tunnel or public URL.
 
 See [Broker static IP](#broker-static-ip).
@@ -277,8 +270,8 @@ redirect (HTTP 308) to `/demo-app/welcome`.
 
 | Label | What it means |
 |---|---|
-| **Practice** | Simulated fills, no real money. Mode line: `Practice — simulated fills, no real money.` Order review: `Confirm places this simulated order.` Review confirm: **Confirm simulation**. Submit labels: **Practice Buy** / **Practice Sell**. |
-| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Non-funded live reads use this label. Broker-connect helper copy may describe that read check as API smoke. Copy for Neo is `Live read only until funded unlock.` A broker session cannot be started from the terminal today. Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409. |
+| **Practice** | Simulated fills, no real money. Mode line: `Practice. Simulated fills, no real money.` Order review: `Confirm places this simulated order.` Review confirm: **Confirm simulation**. Submit labels: **Practice Buy** / **Practice Sell**. |
+| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` A broker session cannot be started from the terminal today. Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409. |
 | **Live** | Real orders on a live broker session. Mode line: `Live — real-money capable when a broker is Connected. Orders place only on a live session.` Submit label: **Place BUY Order** / **Place SELL Order**. |
 | **Example** | Sample data. The chip reads **Example** for claim `explore`, including **Try with example data**, which has no JWT payload. A JWT whose `mode` is missing or not `explore`, `practice`, or `live` reads **Unavailable**, never Example. The signed-in name is **Guest**. Mode line: `Example data. No broker is connected and no orders are sent.` Welcome and sign-in offer **Try with example data**. Submit labels: **Example Buy** / **Example Sell**. Review confirm: **Continue**. That confirm records a sample fill: `Example order placed`, with an id starting `SAMPLE-`. |
 | **Unavailable** | The session mode could not be confirmed. The chip reads **Unavailable**. Orders stay blocked. Sign in again or reload. |
@@ -291,7 +284,12 @@ A Live session downgrades with that route. **Connected (read)** is not in the Mo
 A broker session cannot be started from the terminal today.
 Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409.
 Choose **Live** only when the item is enabled. Opening the menu
-does not open the Live dialog. An eligible Live choice opens **Switch to Live
+does not open the Live dialog. The first eligible Live choice opens
+**Turn on Live** with the line `Orders will be sent from this computer through your broker account. Losses from your own strategy or automation aren't covered by the exchange grievance process.`
+**Turn on Live** stays disabled until **I understand** is ticked. **Cancel**
+leaves the current Mode. The dialog is asked once and comes back only when
+that line changes. Practice never shows it. After **Turn on Live**, or straight
+away once it has been accepted, an eligible Live choice opens **Switch to Live
 Trading?** with the line `You are about to switch to Live mode. All orders will be executed with real money through your broker.` Enter
 the 6-digit PIN (`Enter your PIN to confirm`) and choose **Switch to Live**.
 Cancel leaves the current Mode.
@@ -379,7 +377,7 @@ September 2026 consultation stays out of the UI.
 
 **Mode line.** One line under the TopBar, always, owned by the active
 label. Example data reads `Example data. No broker is connected and no orders are sent.`
-Practice reads `Practice — simulated fills, no real money.`
+Practice reads `Practice. Simulated fills, no real money.`
 Live reads `Live — real-money capable when a broker is Connected. Orders place only on a live session.`
 Widgets identify illustrative and fallback figures with Sample/Example source labels.
 Mode is not provenance. A figure that stays fabricated in Practice and Live,
@@ -448,7 +446,7 @@ dispute. Rectify steps point at the broker, the exchange, or the host:
 | Broker stream (`broker_stream`) | A Dhan or Kotak Neo market/order stream dropped. Kotak Neo's local v3 lifecycle coverage is not live-account proof. | Wait for the stream. Do not treat stale REST quotes or a reconnecting socket as live. |
 | Broker rate limit (`broker_rate_limit`) | The broker asked for a slower request rate. | Wait for the window, then retry once. The account poll stays quiet until then. |
 | Broker maintenance (`broker_maintenance`) | The broker reported maintenance. | Wait, then check the broker status page. |
-| Decision model (`decision_model`) | Blocked: the decision model is Down ("Decision model is down. New orders are paused until it's ready. Closing positions still works."). New Live orders stay blocked. Close and Square off stay available, with no extra confirmation. The server admits a close that is the same contract, the opposite side, and no larger than the open quantity minus pending exits. On Live, the position book and the broker order book must both be readable. Pending exits include the broker's open orders and this desk's own pending exits. If the broker order book cannot be read, a reduce-only close is refused. There is no unreadable-book fallback. That order takes the full check and, while this strip is open, is refused with `Not placed. Decision model is down. Start it from Status.` A second exit on the same broker account, while one of yours on that contract is still unfilled, is refused with `Not placed. An exit for SYMBOL is already pending. Wait for it to fill, or cancel it and try again.` when the broker order book can be read, and the row shows **Exit pending**. The Live hold is for that broker account. When a retained exit exists and the broker's orders cannot be read, that refusal is `Not placed. Broker orders for SYMBOL are unavailable. Reconcile them before another exit.` The label is the symbol, or `this contract` when the symbol is empty. The order button does not also show **Denied by decision model** while this mute is up. Broker and LLM keep their own labels; Broker may stay **Connected** or **Connected (read)**. Chat cannot place Live orders. The strip also says **Kill All stays available.** Cancel-all only cancels. The decision model starts Down. The desk ping publishes Live-facing `decision_model`, sidecar `decision_model_practice`, and `decision_model_live_qualified`, and does not invent Ready. Live-facing Ready or Degraded closes this strip. Degraded keeps Live open with a tighter quantity ceiling and the quiet line **Decision model degraded. Tighter limits apply.** The decision-model chip label follows the current mode. Practice shows Ready, Degraded, or Down from the managed decision-model process, and it does not read Down while Practice orders are being admitted. During the first load the chip says Still loading. After Start decision model, until the ping confirms the new state, the chip says Checking and the popover says Checking decision model…. In Live the chip shows Live-facing status. "Not qualified for Live" is the chip tooltip and the popover line when the managed decision-model process is up and Live is not qualified. See [Start the decision model](#start-the-decision-model). A base checkpoint leaves Live unqualified. | While the strip is open, new Live orders stay muted on that strip. A reducing close can still be sent when the books prove it. Positions, the Practice Order Pad and the Live Order Pad show **Exit requested. Check Positions and Orders for the result.** Exit-all shows **Exit-all requested. Check positions and orders for the outcome.** A Practice order is refused when Practice itself is Down, with "Not placed. Decision model is down. Start it from Status." Live-facing Ready or Degraded allows a Live order. Do not treat Chat as a substitute. |
+| Decision model (`decision_model`) | Blocked: the decision model is Down ("Decision model is down. New orders are paused until it's ready. Closing positions still works."). New Live orders stay blocked. Close and Square off stay available, with no extra confirmation. The server admits a close that is the same contract, the opposite side, and no larger than the open quantity minus pending exits. On Live, the position book and the broker order book must both be readable. Pending exits include the broker's open orders and this desk's own pending exits. If the broker order book cannot be read, a reduce-only close is refused. There is no unreadable-book fallback. That order takes the full check and, while this strip is open, is refused with `Not placed. Decision model is down. Start it from Status.` A second exit on the same broker account, while one of yours on that contract is still unfilled, is refused with `Not placed. An exit for SYMBOL is already pending. Wait for it to fill, or cancel it and try again.` when the broker order book can be read, and the row shows **Exit pending**. The Live hold is for that broker account. When a retained exit exists and the broker's orders cannot be read, that refusal is `Not placed. Broker orders for SYMBOL are unavailable. Reconcile them before another exit.` The label is the symbol, or `this contract` when the symbol is empty. The order button does not also show the denial line while this mute is up. Broker and LLM keep their own labels; Broker may stay **Connected** or **Connected (read)**. Chat cannot place Live orders. The strip also says **Kill All stays available.** Cancel-all only cancels. The decision model starts Down. The desk ping publishes Live-facing `decision_model`, sidecar `decision_model_practice`, and `decision_model_live_qualified`, and does not invent Ready. Live-facing Ready or Degraded closes this strip. Degraded keeps Live open with a tighter quantity ceiling and the quiet line **Decision model degraded. Tighter limits apply.** The decision-model chip label follows the current mode. Practice shows Ready, Degraded, or Down from the managed decision-model process, and it does not read Down while Practice orders are being admitted. During the first load the chip says Still loading. After Start decision model, until the ping confirms the new state, the chip says Checking and the popover says Checking decision model…. In Live the chip shows Live-facing status. "Not qualified for Live" is the chip tooltip and the popover line when the managed decision-model process is up and Live is not qualified. See [Start the decision model](#start-the-decision-model). A base checkpoint leaves Live unqualified. | While the strip is open, new Live orders stay muted on that strip. A reducing close can still be sent when the books prove it. Positions, the Practice Order Pad and the Live Order Pad show **Exit requested. Check Positions and Orders for the result.** Exit-all shows **Exit-all requested. Check positions and orders for the outcome.** A Practice order is refused when Practice itself is Down, with "Not placed. Decision model is down. Start it from Status." Live-facing Ready or Degraded allows a Live order. Do not treat Chat as a substitute. |
 | Chat provider (`llm_provider`) | Info: Chat is unavailable. Trading chrome stays as it was. A decision-model denial is not this strip. | Retest or switch provider under Settings, or use a local model. Keep trading without Chat. |
 | Host unhealthy (`host_unhealthy`) | The desk health check failed or is degraded. | Free disk space, restart the desk, and read `/health/detail`. Live stays closed until the desk and broker trust are back. A restart does not recover fills. |
 | Backend unreachable (`backend_unreachable`) | The FlintTrade backend did not answer, or native broker HTTP returned the freeze (`503`). | Restart the desk and read `/health/detail`. The freeze line stays until the cutover replaces it. Kill All stays reachable when the risk runtime allows. |
@@ -747,10 +745,7 @@ reject. The server reason for that Practice clamp is **Decision model uncertain.
 Live denial is **Decision model uncertain. Live stays closed.** When the
 requested quantity is greater than the allowed one, the Order Pad
 clamp notice shows the clamp sentence below, not the Practice reason line.
-**Deny.** Order Pad and Quick Trade show **Denied by decision model**, then `Not placed. Decision model denied this order: {reason}.` When no reason comes back, the line ends at **Not placed. Decision model denied this order.** The denial is one alert (`role="alert"`), the only live region.
-The reason line is named **Decision model check** and is not its own status. When the server
-sent a quantity ceiling, the next line is
-**Max quantity N.** A Down refusal does not show that line. The reason
+**Deny.** Order Pad, Positions and Quick Trade show one line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The denial is one alert (`role="alert"`), the only live region. There is no headline. A Down refusal does not include ` Max quantity N.` The reason
 is **Not placed. Decision model is down. Start it from Status.** Order buttons
 stay off until the decision model or the mode changes; you can then retry. Kill All
 stays reachable. A single decision with no proof, while the chip is
@@ -782,7 +777,7 @@ See [Start the decision model](#start-the-decision-model). In Practice it shows 
 does not read Down while a Practice order can be admitted. **Not qualified
 for Live** is the chip tooltip. Only Live-facing **Down** opens the blocked strip and mutes new Live orders. Practice is
 not muted by that strip. While that mute is up, the Live order button
-does not also show **Denied by decision model**. Kill All stays reachable. Broker may
+does not also show the denial line. Kill All stays reachable. Broker may
 stay **Connected** or **Connected (read)**. A Practice order is refused
 when Practice itself is Down. The server reason, in every mode, is
 **Not placed. Decision model is down. Start it from Status.** There is no
@@ -802,7 +797,7 @@ show an order error as a toast. An automate clamp is a dispatcher error,
 not a desk confirm. Modify, cancel, smart, multi, and similar writes
 are not on this admission. `POST /api/v1/orders/forever`
 does not place. A valid body is HTTP 501 `Orders are placed through /api/v1/orders/place.`
-No submit route reaches a broker forever or super-order endpoint. A Live bracket with exactly one stop-loss or one target is `POST /api/v1/orders/bracket`: each leg is admitted, then placed through SafetySystem. Practice is HTTP 403 `practice_unsupported`. A broker-held variety, a stop-loss and a target together, and a trailing stop are refused before that admission. Order Pad keeps GTT visible and disabled,
+No submit route reaches a broker forever or super-order endpoint. A Live bracket with exactly one stop-loss or one target is `POST /api/v1/orders/bracket`: each leg is admitted, then placed through SafetySystem. Practice is HTTP 403 `practice_unsupported` on that route. A Practice `POST /api/v1/orders/place` that carries a `stop_loss_price` or `target_price` above 0 is HTTP 400 `order_rule_blocked` with `Practice · Not placed. Remove SL and Target for Practice orders.` A broker-held variety, a stop-loss and a target together, and a trailing stop are refused before that admission. Order Pad keeps GTT visible and disabled,
 with the tooltip `GTT orders aren't supported right now.`
 
 **Feed freshness.** Feed provenance lives on the ticker chip, not in the
@@ -844,6 +839,90 @@ An empty tape omits the badge strip. The marquee runs continuously
 when motion is allowed. With `prefers-reduced-motion: reduce`, the
 tape freezes and shows **Reduced motion**. The feed chip may read **Example**; it must not hide the venue.
 
+### Order ticket rules
+
+The Order Pad checks each order against
+[Broker and Exchange Order Rules](BROKER_AND_EXCHANGE_RULES.md) before it is
+sent. Quick Trade, the Scalper, the server order routes and Practice check the
+same table. Each row there has a Level: **Blocks**, **Warns** or **Info**.
+Info is shown and never blocks.
+
+**Rule line.** Below the Quantity and Price row, the quantity line comes
+first. It shows a quantity refusal in red, or the BSE freeze warning in
+amber. The rule line follows it. Both keep two lines reserved, so the ticket
+does not shift. The rule line shows the most serious message, for example
+`Market orders aren't accepted on options. Use a limit price.` Hovering the
+line shows its source, for example
+`FlintTrade · Market orders aren't accepted on options. Use a limit price.` A
+block result is red and keeps the order button disabled. A warning is amber
+and keeps it enabled. **+N** opens the rest of the list, each row prefixed by
+its source. The server refuses a blocked order with HTTP 400
+`order_rule_blocked`, or HTTP 429 when an order-rate window is full. See
+[API error responses](API.md#8-error-responses).
+
+**Options.** An option order is a limit or stop-limit order. On the Order Pad,
+choosing an option contract moves **MARKET** to **LIMIT** and **SL-M** to
+**SL**, once per contract. Choosing **MARKET** again shows
+`Market orders aren't accepted on options. Use a limit price.` Choosing
+**SL-M** shows `Stop-market orders aren't accepted on options. Use stop-limit.`
+Both keep the order button disabled, and market-fill notes are not shown next
+to them. Quick Trade switches to **LIMIT** for an option and shows the same
+rule line. The Scalper always sends a limit: a blank **Limit ₹** uses the
+contract's live premium. With no live premium, the Scalper, the option chain
+and the basket builder show `No live premium for SYMBOL. Enter a limit price.`,
+and the option chain opens a **LIMIT** ticket instead. The server and Practice
+refuse an option market or stop-market order with `order_rule_blocked`. On
+BSE, a stop-limit whose limit is too far from its trigger shows
+`Stop-loss limit must be within ₹X of trigger.`
+
+**Stop-loss triggered · not filled.** Positions and Orders show
+**Stop-loss triggered · not filled** when a stop-limit order has triggered and
+not filled. **Exit now** opens an Order Pad ticket on the opposite side for
+the full open quantity, as a **LIMIT** at the bid to sell or the ask to buy,
+else at the last price. Nothing is sent until you place it. The ticket only
+reduces the position. The position is read again just before sending:
+
+- A larger quantity is cut to the open size and the line reads
+  `Quantity reduced to N, the open position.` Place again to send it.
+- A flat position is not sent: `Position is closed. Order not sent.`
+- An unreadable position is not sent: `Open position could not be read. Order not sent.`
+
+**Option square-off and Exit all.** **Square off** on an option position sends
+a **LIMIT** at the cap price: 3% below the last price for a sell, 3% above it
+for a buy, on the 5-paise tick. The dialog reads
+`Exit at ₹{price} limit (within 3% of last price).` and
+`Fills at ₹{price} or better. May not fill in a fast move.`, and the confirm
+button reads `Exit at ₹{price}`. When any option position is open,
+**Exit all** sends each exit on its own the same way, lists
+`{symbol}: Exit at ₹{price} limit (within 3% of last price).` for each option
+and shows
+`Option exits fill at their limit or better and may not fill in a fast move.`
+When other positions are open too, the next line reads
+`Other positions exit at market. The fill price may differ significantly, and execution isn't guaranteed.`
+An option position with no last price is not sent. Square off then reads
+`No last price is available. Exit now opens a limit ticket.` with the button
+`Open Exit now`, Exit all lists
+`{symbol}: no last price. Exit now opens a limit ticket.`, and the Exit now
+ticket opens instead.
+
+In Practice, an exit that only reduces a position fills at once at the last
+price when that price is within its limit. It does not need tick capture.
+When tick capture is off and the last price is outside the limit, the exit is
+refused with HTTP 400 `The last price is outside the limit.` A new Practice
+**LIMIT** or stop order still needs tick capture, and without it is HTTP 503
+`Practice LIMIT and stop orders require tick capture to be running`.
+
+**Stop-loss and target.** A Live bracket goes out as separate orders through
+`POST /api/v1/orders/bracket`: the entry plus exactly one stop-loss or one
+target. A stop-loss and a target together are HTTP 422 `oco_unsupported`.
+Practice is HTTP 403 `practice_unsupported` on that route. A Practice
+`POST /api/v1/orders/place` with a stop-loss or target price is HTTP 400
+`order_rule_blocked`. With a stop-loss or target set,
+the Scalper's rule line reads
+`Stop-loss and target are placed as separate orders with this broker.` in Live
+and `Not placed. Remove SL and Target for Practice orders.` in Practice.
+Entering both SL and Target is refused with `Not placed. Use SL or Target, not both.`
+
 ### Walkthrough
 
 1. Open Terminal (http://127.0.0.1:5100/terminal on the installed web app;
@@ -862,10 +941,13 @@ tape freezes and shows **Reduced motion**. The feed chip may read **Example**; i
 5. Set Quantity to 1 lot. After you select the future, Order Pad
    auto-fills Quantity from that instrument's current lot size. Do
    not type a remembered number. Learn Glossary follows the loaded instrument master
-   rather than fixed example figures. A quantity that is not a whole number of lots is refused once, inline: `Quantity must be a multiple of the lot size (N).` `N` is that contract's lot. If the lot is not verified, the pad shows one line: `Not placed. The lot size for <name> isn't verified.` `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. Quick Trade shows `The lot size for <name> isn't verified.` and keeps Buy and Sell disabled. NIFTY 1,800, BANKNIFTY 900, FINNIFTY 1,800, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap, with HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. The line is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when the lot size is known, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, and BANKEX options 900 are unverified and do not refuse when the broker sends no `freeze_qty`. Above one of them, the pad shows one line under Quantity, `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`, and the order continues. `{symbol}` is that index. `{freeze}` is that value. Choose **MARKET**. Side = **BUY**.
+   rather than fixed example figures. A quantity that is not a whole number of lots is refused once, inline: `Quantity must be a multiple of the lot size (N).` `N` is that contract's lot. If the lot is not verified, the pad shows one line: `Not placed. The lot size for <name> isn't verified.` `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. Quick Trade shows `The lot size for <name> isn't verified.` and keeps Buy and Sell disabled. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap, with HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. The line is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when the lot size is known, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the broker sends no `freeze_qty`. Above one of them, the pad shows one line under Quantity, `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`, and the order continues. `{symbol}` is that index. `{freeze}` is that value. Choose **MARKET**. Side = **BUY**.
+   The rule line below the quantity line reads `Market orders fill within 3% of the last price.` and Place stays enabled.
 6. Click **Practice Buy** and confirm the review (**Confirm simulation**).
-   The sandbox order appears in the **Positions** widget immediately; the
-   **Orders** widget shows it as filled (simulated). **Example Buy** on
+   A Practice market order fills at once at the last price, so the
+   sandbox order appears in the **Positions** widget immediately; the
+   **Orders** widget shows it as filled (simulated). A **LIMIT** order
+   waits until a live tick reaches its price. **Example Buy** on
    example data opens the example review (`Example only. Nothing is sent to a broker and no order is placed.`).
    **Continue** records a sample fill on this pad: `Example order placed`,
    with an id starting `SAMPLE-`. That fill stays on the pad and does not
@@ -875,6 +957,8 @@ tape freezes and shows **Reduced motion**. The feed chip may read **Example**; i
    simulated P&L is recorded in the **P&L Monitor** widget. Settings →
    Practice changes virtual capital and square-off times. It does not
    place an order.
+
+If the reply to an order is lost, see [When an order's status is unknown](#order-status-unknown).
 
 A Practice order is admitted before the sandbox. When Practice itself is Down, a new order is refused with **Not placed. Decision model is down. Start it from Status.** and nothing is filled. A close that only reduces an open position is still admitted, and the Practice sandbox can fill it. While the decision model is not Ready, Positions and the Practice Order Pad show **Exit requested. Check Positions and Orders for the result.** Exit-all shows **Exit-all requested. Check positions and orders for the outcome.** A second exit on that contract, while one of yours is still unfilled, is refused with `Not placed. An exit for SYMBOL is already pending. Wait for it to fill, or cancel it and try again.` and the row shows **Exit pending**. The label is the symbol, or **this contract** when the symbol is empty. The desk chip follows the current mode. When Practice can admit, the Practice chip shows **Ready** or **Degraded** from the managed decision-model process and does not read **Down**. **Not qualified for Live** is the tooltip, not a Down label. Until a stop or a start is confirmed, the chip says **Checking** and the popover says **Checking decision model…**. When admission allows the quantity, the path is front-end → JWT guard → mode guard → `Laya.admit` → FlintTrade sandbox → simulated fill → REST refresh of Positions and Orders. No real money moved. A refusal or a quantity clamp stops before the sandbox. Example Buy never enters that path. Restoring a Practice backup marks those fills **Restored** (tooltip **Restored from backup. Not sent to a broker or checked by the decision model.**). Performance shows **Excludes N restored fills** when N is at least 1, and hides that line when N is 0.
 
@@ -934,6 +1018,32 @@ BUY / Confirm SELL chrome. Practice and Live open Confirm only
 when the Mode allows it and a gateway is configured. The
 backend refuses an example-data order if the UI slips.
 
+<a id="order-status-unknown"></a>
+
+### When an order's status is unknown
+
+If the reply to an order is lost, FlintTrade shows `Order status unknown. Check Orders before trying again.` with an **Open Orders** link, and no **Retry**. The order may have reached the broker, so FlintTrade does not send it again on its own, including strategies and agents in Practice.
+
+**Buy** and **Sell** for that contract stay disabled on the Order Pad, Quick Trade, the Ladder, and the Scalper. On the Order Pad, the unknown line and **Open Orders** sit beside the disabled **Buy** and stay on screen. **Sell** and **Close** stay disabled there too. Positions keeps **Square off** and **Close** disabled for that contract. On the Option Chain, **Buy All** and **Sell All** stay disabled while a contract in the basket is locked. The Ladder disables every price on that contract. They stay disabled until a complete order read that started at least 5 seconds after the loss settles the order, either with the order or without it. FlintTrade schedules one order read 5.1 seconds after the loss, so the lock settles promptly even when the market is closed.
+
+A double-click or a double hotkey sends one order.
+
+A cancel shows `Cancellation requested` until an order read shows the order cancelled, and then `Order cancelled`. The pending line survives a reload in the same tab. If that order leaves a complete list, Orders shows `No longer in Orders. Check order history.`
+
+In a narrow Scalper panel, the line shortens to `Status unknown` with **Open Orders**, and the full sentence is its tooltip.
+
+Orders shows one summary line above the rows, for example `2 cancellations requested · 1 order status unknown`. When the only notice is one order whose status is unknown, the line names it, for example `BUY 65 RELIANCE · order status unknown`.
+
+A disabled **Buy** or **Sell** shows its reason as a tooltip on hover and on keyboard focus, for example `Order status unknown. Check Orders before trying again.` or `Order sent. Waiting for reply.` While a cancel-all request is pending, from `C` or the Scalper **Cancel All** button, a second one from either sends nothing, and the button stays disabled with `Cancel all sent. Waiting for reply.` Close all works the same way: while a close-all request from `X`, **F6** or the Scalper **Close All** button is pending, a second one from any of them sends nothing.
+
+In a focused Scalper, **F6** opens the Close All confirm and **F7** opens the Cancel All confirm. The keys only open the dialog and never send an order. They do nothing while a text, quantity or price field has focus, and a held or repeated key opens no second dialog. With example data they show `Orders are not available for Example. Switch to Practice or Live to trade.`, the same as the buttons.
+
+The Cancel All dialog stays open while the request is pending, with Confirm disabled and `Cancel all sent. Waiting for reply.` under the body. It closes when the cancel is requested or confirmed. On a requested cancel, and when the reply is lost, any Orders widget on that account shows `Cancellation requested` on each order that was open when the request was sent, including a widget opened after a `C` or **F7** cancel, until an order read confirms it. That order's Cancel stays disabled, with the reason `Cancellation requested`. A refusal or a confirmed cancel marks no orders. An order that opens after the request is not marked. On a refusal it shows the refusal message, and with no reply it shows `No reply. Check Open Orders, then retry.` In both cases Confirm is enabled again. **F7** or **Cancel All** during a pending request, including one started with `C`, opens the dialog in the waiting state and sends nothing. If a cancel-all starts elsewhere while the dialog is open, the dialog switches to the waiting state.
+
+The Close All dialog works the same way. While the request is pending, Confirm is disabled and `Close all sent. Waiting for reply.` shows under the body. It closes when the request succeeds. On a refusal it shows Core's message once, with no symbol in front, and with no reply it shows `No reply. Check Positions, then retry.` In both cases Confirm is enabled again. In Practice, a lost reply on any position shows the no-reply line, even when other positions were refused. When several positions get different refusals, the line reads `Not placed. N positions were not closed. Check Positions, then retry.` A position that cannot be closed shows its own sentence, for example `Not placed. INFY has no last price.` **F6** or **Close All** during a pending request, including one started with `X`, opens the dialog in the waiting state and sends nothing.
+
+A Bracket can show each leg on its own. In Orders, a Bracket whose entry was placed and whose stop-loss reply was lost shows an `SL unknown` chip. Its tooltip reads `Entry placed · Stop-loss status unknown`. Placed means the broker shows the order, not that it filled.
+
 ### Learn → Practice Trading
 
 The tab explains: “Practice is built in. Open the Trade desk and place a
@@ -973,7 +1083,7 @@ software safeguards, prompts, and recovery controls in a local setup.
 
 ### Pre-flight checklist
 
-- [ ] Your FlintTrade JWT is fresh. It expires daily at 8 AM IST.
+- [ ] Your FlintTrade JWT is fresh. It expires daily at 08:00 IST. A sign-in in the hour before 08:00 IST lasts until 08:00 IST the following day.
 
 - [ ] The authenticator is enrolled. After **Later** on the
       **Two-factor authentication** card, the Live menu stays locked and
@@ -1870,7 +1980,15 @@ The Sentiment Analysis view scores submitted text for a symbol through the
 configured LLM or rule-based fallback. Separate summary and ticker endpoints
 synchronously analyse the static RSS publisher profiles (MoneyControl,
 ET Markets, LiveMint). Production composition starts neither a background news
-scheduler nor a social-media source.
+scheduler nor a social-media source. If sentiment is unavailable, the panel
+shows `Market sentiment unavailable. Start Core and set an LLM in
+workspace.json.` with **Retry**.
+
+### Regime
+
+If regime is unavailable for the selected symbol, the panel shows
+`Regime unavailable for <symbol>. Start Core and load price history, then retry.`
+with **Retry**.
 
 ### RAG
 
@@ -1986,7 +2104,9 @@ the desk says **Sign in to reset this account. You'll need your password.**
 With an authenticator enrolled it says **Sign in to reset this account.
 You'll need your password and authenticator code.**
 
-With example data, `/settings` → **AI**, an unconfigured session
+`/ai` → **Settings** intro reads `LLM provider, model, API keys and RAG settings come from workspace.json. Edit that file to change them.`
+
+On `/settings` → **AI**, with example data, an unconfigured session
 shows the empty state "No LLM provider configured", with **Retry** and
 guidance `Example uses example data and cannot load or persist LLM secrets.` This is not a
 broken session; configure a provider in Live or Practice on this machine.
@@ -2255,7 +2375,7 @@ stuck on an outdated **Not configured**.
 
 ### "Token expired" when placing an order
 
-FlintTrade JWTs expire daily at 8 AM IST. Refresh the token by signing in
+FlintTrade JWTs expire daily at 08:00 IST. A sign-in in the hour before 08:00 IST lasts until 08:00 IST the following day. Refresh the token by signing in
 again. FlintTrade redirects you to `/welcome` automatically
 when it detects the 401.
 
@@ -2263,15 +2383,13 @@ when it detects the 401.
 
 ### An order refused by the decision model, or a reduced quantity
 
-Order Pad and Quick Trade show this under the order buttons. Scalper,
-Positions, Order Ladder, and Option Chain may still show an order error
+Order Pad and Quick Trade show this under the order buttons. Positions shows the same denial line on Square off and Exit-all. Scalper,
+Order Ladder, and Option Chain may still show an order error
 as a toast.
 
-1. **Denied by decision model**: read the server reason under the headline. The
-   denial is one alert (`role="alert"`), the only live region. The reason
-   line is named **Decision model check** and is not its own status. Order
-   buttons stay off until the decision model or the mode changes. **Max quantity N.**
-   is the ceiling the server sent.
+1. The denial is one line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The
+   denial is one alert (`role="alert"`), the only live region. Order
+   buttons stay off until the decision model or the mode changes.
    The strip reads **Decision model is down. New orders are paused until it's ready. Closing positions still works.** when Live-facing status is Down. It mutes new Live orders. Practice is not muted by that strip. A
    Practice order is refused when Practice itself is Down, with **Not placed. Decision model is down. Start it from Status.** A non-exit order is HTTP 403. Start the opt-in model
    before a Down engine can admit. A close that only reduces an open position can still be sent when the books prove it. On Live, an unreadable broker order book refuses a reduce-only close, and that order takes the full check. While the decision model is not Ready, Positions, the Practice Order Pad and the Live Order Pad show **Exit requested. Check Positions and Orders for the result.** Exit-all shows **Exit-all requested. Check positions and orders for the outcome.** A close larger than the position is refused with **Not placed. Decision model is down. Start it from Status.** A second exit while one is already unfilled, and the broker order book can be read, is `Not placed. An exit for SYMBOL is already pending. Wait for it to fill, or cancel it and try again.` and the row shows **Exit pending**. When a retained exit exists and the broker's orders cannot be read, that refusal is `Not placed. Broker orders for SYMBOL are unavailable. Reconcile them before another exit.` If the position flips after the broker book loads, that row is tagged **Unexpected** and stays on screen with `Position changed after your broker's orders loaded. You're now SIDE QUANTITY SYMBOL. Close it if that wasn't intended.` SIDE is long or short.

@@ -50,6 +50,7 @@ import {
 } from "@/services/api";
 import { useChannelInstrument, useChannelMembership } from "@/services/fdc3/hooks";
 import { buildCompactOptionSymbol } from "@/lib/optionSymbols";
+import { optionLimitPrice } from "@/lib/orderRules";
 import { isMarketHours } from "@/lib/market";
 import { useModeStore } from "@/stores/modeStore";
 import {
@@ -60,6 +61,8 @@ import {
 import { missingLotRefusal } from "@/lib/instrumentLots";
 import { checkOrderEntryMode, resolveLotQuantity } from "@/lib/orderGuards";
 import { AdmissionNoteField, admissionRationale } from "@/widgets/trading/AdmissionNoteField";
+import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
+import { presentSubmitError } from "@/lib/orderOutcome";
 import { useOptionChainData } from "./useOptionChainData";
 import OiPcrStrip from "./OiPcrStrip";
 import { strikeHasPositiveOi } from "./oiPcrStripData";
@@ -91,6 +94,11 @@ function isAbortError(error: unknown): boolean {
     && error !== null
     && "name" in error
     && error.name === "AbortError";
+}
+
+/** Lock key for one option contract, fixed at the click before symbol resolution. */
+function chainOrderKey(item: { exchange: string; symbol: string; expiry: string; strike: number; optionType: string }): string {
+  return `${item.exchange}:${item.symbol}:${item.expiry}:${item.strike}:${item.optionType}`;
 }
 
 function OptionChainWidget(props: Partial<WidgetProps> = {}) {
@@ -393,8 +401,34 @@ function OptionChainWidget(props: Partial<WidgetProps> = {}) {
     )));
   }
 
+  // One place request per contract at a time, and a lock after a lost reply.
+  const submitGuard = useOrderSubmitGuard();
+  const basketKeys = basket.map(chainOrderKey);
+  const basketLocked = basketKeys.some((key) => submitGuard.isLocked(key));
+  const basketStatusUnknown = basketKeys.some((key) => submitGuard.isUnknown(key));
+
+  function chainLotQuantity(orderExchange: string): number | null {
+    const lotSize = symbolDetails?.lotsize ?? 0;
+    return resolveLotQuantity(orderExchange, 1, { lotSize, verified: lotSize > 0 });
+  }
+
+  function handleOrder(params: OrderParams) {
+    void submitGuard.submit(
+      {
+        key: chainOrderKey(params),
+        symbol: `${params.symbol} ${params.strike} ${params.optionType}`,
+        exchange: params.exchange,
+        action: params.action === "B" ? "BUY" : "SELL",
+        quantity: chainLotQuantity(params.exchange) ?? undefined,
+      },
+      () => sendOrder(params),
+    ).catch(() => {
+      // The message is already on screen; a lost reply keeps the contract locked.
+    });
+  }
+
   // Order placement — resolves canonical trading symbol via getOptionSymbol
-  async function handleOrder({ symbol, exchange: legExchange, strike, optionType, expiry, action }: OrderParams) {
+  async function sendOrder({ symbol, exchange: legExchange, strike, optionType, expiry, action, ltp }: OrderParams) {
     // Pin both identities at the click boundary. Symbol resolution is async;
     // an account or connection switch while it is in flight must not retarget
     // the eventual order onto the newly selected real broker account.
@@ -443,11 +477,7 @@ function OptionChainWidget(props: Partial<WidgetProps> = {}) {
         orderMsgTimerRef.current = setTimeout(() => setOrderMsg(null), 3000);
         return;
       }
-      const lotSize = symbolDetails?.lotsize ?? 0;
-      const quantity = resolveLotQuantity(orderExchange, 1, {
-        lotSize,
-        verified: lotSize > 0,
-      });
+      const quantity = chainLotQuantity(orderExchange);
       if (quantity == null) {
         setOrderMsg({
           text: missingLotRefusal(orderSymbol),
@@ -465,20 +495,41 @@ function OptionChainWidget(props: Partial<WidgetProps> = {}) {
       } catch {
         return;
       }
+      // Options are never sent at market. A leg with a live premium goes as a
+      // limit at that premium; without one the ticket opens for a price.
+      const side = action === "B" ? "BUY" : "SELL";
+      const limitPrice = optionLimitPrice(ltp);
+      if (limitPrice == null) {
+        window.dispatchEvent(new CustomEvent("flinttrade:addWidget", {
+          detail: {
+            widgetId: "orderpad",
+            props: { symbol: orderSymbol, exchange: orderExchange, action: side, orderType: "LIMIT", qty: quantity, product: "MIS" },
+          },
+        }));
+        setOrderMsg({ text: `No live premium for ${orderSymbol}. Enter a limit price.`, ok: false });
+        clearTimeout(orderMsgTimerRef.current);
+        orderMsgTimerRef.current = setTimeout(() => setOrderMsg(null), 4000);
+        return;
+      }
       try {
         await placeOrder({
           strategy: "FlintChain",
           symbol: orderSymbol,
           exchange: orderExchange,
-          action: action === "B" ? "BUY" : "SELL",
+          action: side,
           quantity,
-          orderType: "MARKET",
+          orderType: "LIMIT",
+          price: limitPrice,
           product: "MIS",
           rationale: admissionRationale(note),
         }, orderAuthority);
         setOrderMsg({ text: `${action} ${orderSymbol} sent`, ok: true });
       } catch (e) {
-        setOrderMsg({ text: (e as Error).message, ok: false });
+        const outcome = presentSubmitError(e);
+        // An unknown outcome is not a failure: the basket's unknown line says
+        // it, and the red error strip would contradict it and move the chain.
+        if (outcome.kind === "unknown") throw e;
+        setOrderMsg({ text: outcome.message, ok: false });
       } finally {
         clearTimeout(orderMsgTimerRef.current);
         orderMsgTimerRef.current = setTimeout(() => setOrderMsg(null), 3000);
@@ -781,6 +832,8 @@ function OptionChainWidget(props: Partial<WidgetProps> = {}) {
           onRemove={removeFromBasket}
           onClear={() => setBasket([])}
           onOrder={handleOrder}
+          locked={basketLocked}
+          statusUnknown={basketStatusUnknown}
         />
       )}
 

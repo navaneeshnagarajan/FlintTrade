@@ -88,6 +88,7 @@ import { AccountSetupError } from "@/lib/setupAccountApi";
 import { writePersistedAuthSession } from "@/lib/homeEntry";
 import { useAuthStore } from "@/stores/authStore";
 import { useModeStore } from "@/stores/modeStore";
+import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 
 const PROGRESS_KEY = "flinttrade:setup-progress";
 
@@ -219,7 +220,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
   });
 
   it("upgrades the JWT to practice and opens the Practice desk", async () => {
-    mocks.downgradeMode.mockResolvedValue("practice-token");
+    mocks.downgradeMode.mockResolvedValue({ token: "practice-token", expiresAt: SESSION_EXPIRES_AT });
 
     await renderSetup();
     fireEvent.click(screen.getByRole("button", { name: "Open Practice desk" }));
@@ -336,7 +337,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
   });
 
   it("leaves optional setup for the Practice desk", async () => {
-    mocks.downgradeMode.mockResolvedValue("practice-token");
+    mocks.downgradeMode.mockResolvedValue({ token: "practice-token", expiresAt: SESSION_EXPIRES_AT });
     await renderSetup();
 
     expect(screen.queryByRole("button", { name: "Later Two-factor authentication" })).not.toBeInTheDocument();
@@ -389,6 +390,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
       token: "fresh-setup-token",
       totpUri: "otpauth://totp/FlintTrade:alice?secret=FRESHSEED",
       backupCodes: ["FRESH001", "FRESH002"],
+      expiresAt: SESSION_EXPIRES_AT,
     });
     const first = await renderSetup();
     submitAccountCreation();
@@ -415,7 +417,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
     );
     expect(screen.queryByRole("button", { name: "Set up Two-factor authentication" })).not.toBeInTheDocument();
 
-    mocks.downgradeMode.mockResolvedValue("practice-token");
+    mocks.downgradeMode.mockResolvedValue({ token: "practice-token", expiresAt: SESSION_EXPIRES_AT });
     fireEvent.click(screen.getByRole("button", { name: "Open Practice desk" }));
     await waitFor(() =>
       expect(mocks.navigate).toHaveBeenCalledWith("/trade", { replace: true }),
@@ -439,6 +441,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
       token: string;
       totpUri: string;
       backupCodes: string[];
+      expiresAt: string;
     }) => void) | undefined;
     mocks.setupFlintTradeAccount.mockReturnValue(
       new Promise((resolve) => {
@@ -455,6 +458,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
         token: "late-setup-token",
         totpUri: "otpauth://totp/late",
         backupCodes: ["LATE0001"],
+        expiresAt: SESSION_EXPIRES_AT,
       });
       await Promise.resolve();
     });
@@ -474,6 +478,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
       token: string;
       totpUri: string;
       backupCodes: string[];
+      expiresAt: string;
     }) => void) | undefined;
     mocks.setupFlintTradeAccount.mockReturnValue(
       new Promise((resolve) => {
@@ -486,7 +491,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
     act(() => useAuthStore.getState().setLoggedIn("newer-token", "bob", ""));
 
     await act(async () => {
-      finishSetup?.({ token: "", totpUri: "", backupCodes: [] });
+      finishSetup?.({ token: "", totpUri: "", backupCodes: [], expiresAt: "" });
       await Promise.resolve();
     });
 
@@ -613,6 +618,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
     mocks.resumeFlintTradeSetup.mockResolvedValue({
       token: "resumed-setup-token",
       username: "operator",
+      expiresAt: SESSION_EXPIRES_AT,
     });
 
     await renderSetup();
@@ -624,6 +630,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
     expect(await screen.findByLabelText("Master password")).toBeInTheDocument();
     expect(mocks.resumeFlintTradeSetup).toHaveBeenCalledWith("Strong1!");
     expect(useAuthStore.getState().token).toBe("resumed-setup-token");
+    expect(useAuthStore.getState().expiresAt).toBe(SESSION_EXPIRES_AT);
     expect(screen.queryByText(/A setup session is required/i)).not.toBeInTheDocument();
   });
 
@@ -1006,6 +1013,7 @@ describe("SetupAccountRoute — mandatory Practice path", () => {
       token: "fresh-setup-token",
       totpUri: "otpauth://totp/FlintTrade:alice?secret=FRESHSEED",
       backupCodes: ["FRESH001"],
+      expiresAt: SESSION_EXPIRES_AT,
     });
 
     await renderSetup();

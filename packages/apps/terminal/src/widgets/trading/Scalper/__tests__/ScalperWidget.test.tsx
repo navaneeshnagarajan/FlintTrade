@@ -28,7 +28,8 @@ vi.mock("@/lib/instrumentLots", async () => {
     scalperLotLabel: (underlying: string) => actual.scalperLotLabel(underlying, revision.rows, "2026-09-01"),
   };
 });
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render as rtlRender, renderHook, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import { createStore, Provider } from "jotai";
@@ -36,7 +37,10 @@ import { selectedSymbolAtom } from "@/atoms/marketAtoms";
 import { broadcastInstrument, DEFAULT_CHANNEL_ID } from "@/services/fdc3/channels";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
 import { EXPLORE_SCALPER_ORDER_HELPER } from "../exploreGate";
+import { tabTo } from "@/test-utils/tabTo";
+import useGlobalKeys from "@/hooks/useGlobalKeys";
 import { LOT_SIZE_MASTER_HINT } from "../types";
+import { clearPendingOrderOutcomes } from "@/lib/pendingOrderStore";
 import WatchlistWidget from "@/widgets/utility/Watchlist/WatchlistWidget";
 
 // ---------------------------------------------------------------------------
@@ -59,6 +63,7 @@ const mockTicks = vi.hoisted(() => ({
 }));
 
 const mockGetMultiQuotes = vi.hoisted(() => vi.fn());
+const mockGetOrderbook = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/api", () => ({
   placeOrder: mockPlaceOrder,
@@ -68,6 +73,7 @@ vi.mock("@/services/api", () => ({
   getQuotes: mockGetQuotes,
   getSymbol: mockGetSymbol,
   getMultiQuotes: mockGetMultiQuotes,
+  getOrderbook: mockGetOrderbook,
   searchSymbol: vi.fn().mockResolvedValue([]),
   normaliseMultiQuotes: () => [],
 }));
@@ -112,7 +118,9 @@ vi.mock("@/components/ui/select", () => ({
 // Mock AlertDialog similarly
 vi.mock("@/components/ui/alert-dialog", () => ({
   AlertDialog: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  AlertDialogAction: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
+  AlertDialogAction: ({ children, onClick, disabled }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean }) => (
+    <button type="button" onClick={onClick} disabled={disabled}>{children}</button>
+  ),
   AlertDialogCancel: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
   AlertDialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDialogDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -121,17 +129,35 @@ vi.mock("@/components/ui/alert-dialog", () => ({
   AlertDialogTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
+vi.mock("@/lib/orderSubmitGuard", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/orderSubmitGuard")>();
+  return { ...actual, submitOrderOnce: vi.fn(actual.submitOrderOnce) };
+});
+
 // ---------------------------------------------------------------------------
 // Import component under test
 // ---------------------------------------------------------------------------
 
 import ScalperWidget from "../ScalperWidget";
+import { submitOrderOnce, UNKNOWN_SUBMIT_SETTLE_MS } from "@/lib/orderSubmitGuard";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 const defaultProps = makeWidgetPanelProps();
+
+/** The order-submit guard reads the order book through React Query. */
+function render(ui: React.ReactElement, options?: Parameters<typeof rtlRender>[1]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return {
+    client,
+    ...rtlRender(ui, {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      ...options,
+    }),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -140,6 +166,8 @@ const defaultProps = makeWidgetPanelProps();
 describe("ScalperWidget", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearPendingOrderOutcomes();
+    mockGetOrderbook.mockResolvedValue([]);
     mockTicks.current = {};
     mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
       selector({ mode: "live" }),
@@ -219,6 +247,136 @@ describe("ScalperWidget", () => {
     expect(screen.getByText("Close All")).toBeInTheDocument();
     expect(screen.getByText("Cancel All")).toBeInTheDocument();
     expect(screen.getByText(/all pending orders for the selected broker account/i)).toBeInTheDocument();
+  });
+
+  describe("Cancel all in flight", () => {
+    function cancelAllButton(): HTMLButtonElement {
+      return screen.getByText("Cancel All").closest("button") as HTMLButtonElement;
+    }
+
+    it("sends one cancel-all request for rapid confirms and disables the button until it settles", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      render(<ScalperWidget {...defaultProps} />);
+
+      const confirm = screen.getByText("Cancel All Orders");
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(true));
+      fireEvent.click(cancelAllButton());
+      fireEvent.click(confirm);
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+      expect(cancelAllButton()).not.toHaveAttribute("title");
+      await tabTo(userEvent.setup(), cancelAllButton().parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Cancel all sent. Waiting for reply.");
+
+      await act(async () => release({}));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
+      expect(cancelAllButton().parentElement).not.toHaveAttribute("tabindex");
+      fireEvent.click(confirm);
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(2);
+      await act(async () => release({}));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+    });
+
+    it("disables Confirm and says the request was sent while a cancel-all is in flight", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      render(<ScalperWidget {...defaultProps} />);
+      const confirm = screen.getByText("Cancel All Orders").closest("button") as HTMLButtonElement;
+      expect(confirm.disabled).toBe(false);
+
+      fireEvent.click(confirm);
+      await waitFor(() => expect(confirm.disabled).toBe(true));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(true);
+      fireEvent.click(confirm);
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+
+      await act(async () => release({}));
+      await waitFor(() => expect(confirm.disabled).toBe(false));
+      expect(screen.getAllByRole("status").some((node) => node.textContent === "Cancel all sent. Waiting for reply.")).toBe(false);
+    });
+
+    function pressC(): void {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "c", bubbles: true, cancelable: true }));
+    }
+
+    it("sends nothing and opens no confirm on C while the button's request is pending", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+      renderHook(() => useGlobalKeys({}));
+      render(<ScalperWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByText("Cancel All Orders"));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(true));
+      pressC();
+
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+      await tabTo(userEvent.setup(), cancelAllButton().parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Cancel all sent. Waiting for reply.");
+
+      await act(async () => release({}));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+      pressC();
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+      confirmSpy.mockRestore();
+      await act(async () => release({}));
+    });
+
+    it("keeps the button disabled and sends nothing on a confirm while C's request is pending", async () => {
+      let release!: (value: unknown) => void;
+      mockCancelAllOrders.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+      renderHook(() => useGlobalKeys({}));
+      render(<ScalperWidget {...defaultProps} />);
+
+      pressC();
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(true));
+      await tabTo(userEvent.setup(), cancelAllButton().parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Cancel all sent. Waiting for reply.");
+      fireEvent.click(cancelAllButton());
+      fireEvent.click(screen.getByText("Cancel All Orders"));
+      pressC();
+
+      expect(mockCancelAllOrders).toHaveBeenCalledTimes(1);
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+      await act(async () => release({}));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+      confirmSpy.mockRestore();
+    });
+
+    it("releases the shared flag when the request throws before it is sent", async () => {
+      mockCancelAllOrders.mockImplementationOnce(() => { throw new Error("offline"); });
+      render(<ScalperWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByText("Cancel All Orders"));
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+    });
+
+    it("labels Close All and Cancel All with their function keys", () => {
+      render(<ScalperWidget {...defaultProps} />);
+
+      expect(screen.getByText("F6")).toBeInTheDocument();
+      expect(screen.getByText("F7")).toBeInTheDocument();
+      expect(screen.getByText("Close All").closest("button")).toHaveAttribute("title", "Close all positions (F6)");
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
+    });
+
+    it("releases the guard after a failed request", async () => {
+      mockCancelAllOrders.mockRejectedValueOnce(new Error("Gateway Timeout"));
+      render(<ScalperWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByText("Cancel All Orders"));
+      await waitFor(() => expect(mockCancelAllOrders).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(cancelAllButton().disabled).toBe(false));
+      expect(cancelAllButton()).toHaveAttribute("title", "Cancel all orders (F7)");
+    });
   });
 
   // ── Interaction tests ────────────────────────────────────────────────────
@@ -365,6 +523,10 @@ describe("ScalperWidget", () => {
   // ── Order safety tests ─────────────────────────────────────────────────────
 
   /** Wait for the CE contract to resolve, click Buy CE, confirm the modal. */
+  function setLimit(value: string): void {
+    fireEvent.change(screen.getByLabelText("Limit ₹"), { target: { value } });
+  }
+
   async function buyCeWithConfirm(): Promise<void> {
     await waitFor(() => {
       const btn = screen.getByText("Buy CE").closest("button") as HTMLButtonElement;
@@ -383,6 +545,7 @@ describe("ScalperWidget", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Add a reason (optional)" }), {
       target: { value: "Scalp the open" },
     });
+    setLimit("150");
     await buyCeWithConfirm();
     await waitFor(() => {
       expect(mockPlaceOrder).toHaveBeenCalledWith(
@@ -415,11 +578,12 @@ describe("ScalperWidget", () => {
     await screen.findByText("1 (99)");
     expect(mockGetSymbol).toHaveBeenCalledWith(expect.stringMatching(/CE$/), "NFO");
 
+    setLimit("150");
     await buyCeWithConfirm();
 
     await waitFor(() => {
       expect(mockPlaceOrder).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "BUY", quantity: 99, price: 0, orderType: "MARKET" }),
+        expect.objectContaining({ action: "BUY", quantity: 99, price: 150, orderType: "LIMIT" }),
       );
     });
   });
@@ -436,6 +600,7 @@ describe("ScalperWidget", () => {
 
     await screen.findByText("1 (80)");
 
+    setLimit("150");
     await buyCeWithConfirm();
 
     await waitFor(() => {
@@ -473,26 +638,40 @@ describe("ScalperWidget", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("blocks a LIMIT order without a limit price instead of sending ₹0", async () => {
+  it("refuses a blank limit when the contract has no live premium", async () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    // Switch to LIMIT — the price input appears; leave it empty
-    fireEvent.click(screen.getByText("LIMIT"));
     expect(screen.getByText("Limit ₹")).toBeInTheDocument();
 
     await buyCeWithConfirm();
 
-    await screen.findByText(/price above zero before placing a LIMIT order/);
+    await screen.findByText(/^No live premium for .+\. Enter a limit price\.$/);
     expect(mockPlaceOrder).not.toHaveBeenCalled();
+  });
+
+  it("sends a blank limit at the contract's live premium", async () => {
+    mockTicks.current = new Proxy(
+      {},
+      { get: () => ({ ltp: 123.42, close: 120 }) },
+    ) as Record<string, { ltp?: number; close?: number }>;
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+
+    await buyCeWithConfirm();
+
+    await waitFor(() => {
+      expect(mockPlaceOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ orderType: "LIMIT", price: 123.4, quantity: 75 }),
+      );
+    });
   });
 
   it("sends the entered limit price with a LIMIT order", async () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
 
     await buyCeWithConfirm();
 
@@ -507,6 +686,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
+    setLimit("150");
     await buyCeWithConfirm();
 
     await screen.findByText(/placed$/);
@@ -519,6 +699,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
+    setLimit("150");
     await buyCeWithConfirm();
 
     await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
@@ -529,8 +710,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
 
     await buyCeWithConfirm();
@@ -555,8 +735,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Target points"), { target: { value: "10" } });
 
     await buyCeWithConfirm();
@@ -568,37 +747,50 @@ describe("ScalperWidget", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("anchors a MARKET bracket to the option's live LTP", async () => {
-    // Every tick key answers with ₹200 — the CE contract included.
+  it("does not offer a market order type", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+    expect(screen.queryByRole("button", { name: "MARKET" })).not.toBeInTheDocument();
+    expect(screen.queryByText("MARKET")).not.toBeInTheDocument();
+  });
+
+  it("shows the preset's refusal and warning on the rule line before any order", async () => {
     mockTicks.current = new Proxy(
       {},
-      { get: () => ({ ltp: 200, close: 200 }) },
+      { get: () => ({ ltp: 100, close: 100 }) },
     ) as Record<string, { ltp?: number; close?: number }>;
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
+    const line = document.getElementById("scalper-rule-line") as HTMLElement;
 
-    fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
-
-    await buyCeWithConfirm();
-
-    await waitFor(() => {
-      expect(mockPlaceBracketOrder).toHaveBeenCalledWith(
-        expect.objectContaining({ stoploss: 180 }),
-      );
-    });
-    const arg = mockPlaceBracketOrder.mock.calls[0][0] as { entry: { price: number } };
-    expect(arg.entry.price).toBe(0); // MARKET entry
+    setLimit("200");
+    await waitFor(() => expect(line).toHaveTextContent("Price may be outside the exchange band (₹60–₹140)."));
+    expect(line).toHaveAttribute("data-level", "warn");
+    expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("fails closed on a MARKET bracket when no live price is available", async () => {
+  it("tells a Practice user an SL or Target order will not be placed, and sends nothing", async () => {
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
+      selector({ mode: "practice" }),
+    );
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
+    setLimit("150");
+
+    const line = document.getElementById("scalper-rule-line") as HTMLElement;
+    await waitFor(() =>
+      expect(line).toHaveTextContent("Not placed. Remove SL and Target for Practice orders."),
+    );
+    expect(line).toHaveAttribute("data-level", "block");
 
     await buyCeWithConfirm();
 
-    await screen.findByText(/Live price unavailable to anchor SL\/Target/);
+    await waitFor(() =>
+      expect(screen.getAllByText("Not placed. Remove SL and Target for Practice orders.").length).toBeGreaterThan(1),
+    );
+    expect(document.body).not.toHaveTextContent(/aren't supported in Practice/i);
     expect(mockPlaceBracketOrder).not.toHaveBeenCalled();
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
@@ -610,9 +802,10 @@ describe("ScalperWidget", () => {
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Target points"), { target: { value: "10" } });
 
+    setLimit("150");
     await buyCeWithConfirm();
 
-    await screen.findByText(/SL and Target together are not supported yet — enter exactly one/);
+    await screen.findByText(/Not placed. Use SL or Target, not both./);
     expect(mockPlaceBracketOrder).not.toHaveBeenCalled();
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
@@ -621,8 +814,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
 
     await buyCeWithConfirm();
@@ -644,8 +836,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
 
     await buyCeWithConfirm();
@@ -660,8 +851,7 @@ describe("ScalperWidget", () => {
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
 
     await buyCeWithConfirm();
@@ -677,12 +867,15 @@ describe("ScalperWidget", () => {
         data: { bracket_id: "brk-77", symbol: "NIFTY24APR24000CE", action: "BUY", quantity: 75, status: "partial" },
       }),
     );
-    mockCancelBracket.mockResolvedValue({ message: "Bracket cancelled", warnings: [] });
+    mockCancelBracket.mockResolvedValue({
+      message: "Cancellation requested",
+      warnings: [],
+      order_outcome: "cancel_requested",
+    });
     render(<ScalperWidget {...defaultProps} />);
     await screen.findByText("1 (75)");
 
-    fireEvent.click(screen.getByText("LIMIT"));
-    fireEvent.change(screen.getByPlaceholderText("0.00"), { target: { value: "185.5" } });
+    fireEvent.change(screen.getByPlaceholderText("Live premium"), { target: { value: "185.5" } });
     fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
 
     await buyCeWithConfirm();
@@ -694,7 +887,275 @@ describe("ScalperWidget", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel bracket" }));
     await waitFor(() => expect(mockCancelBracket).toHaveBeenCalledWith("brk-77"));
-    await waitFor(() => expect(screen.queryByText("Position unprotected")).not.toBeInTheDocument());
+    // The broker acknowledged the leg cancels. That is a request, not a cancel:
+    // the banner stays, and the cancel is not offered again.
+    expect(await screen.findByText("Cancellation requested")).toBeInTheDocument();
+    expect(screen.getByText("Position unprotected")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel bracket" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Bracket cancelled")).not.toBeInTheDocument();
+    expect(screen.queryByText("Order cancelled")).not.toBeInTheDocument();
+    expect(mockCancelBracket).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats a lost bracket cancel reply as a cancellation request", async () => {
+    mockPlaceBracketOrder.mockRejectedValue(
+      Object.assign(new Error("Entry leg placed but the protective exit leg failed"), {
+        code: "",
+        data: { bracket_id: "brk-78", symbol: "NIFTY24APR24000CE", action: "BUY", quantity: 75, status: "partial" },
+      }),
+    );
+    mockCancelBracket.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+
+    setLimit("185.5");
+    fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
+    await buyCeWithConfirm();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel bracket" }));
+    expect(await screen.findByText("Cancellation requested")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel bracket" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+    expect(mockCancelBracket).toHaveBeenCalledTimes(1);
+  });
+
+  // ── Lost submits: one request per intent, locked until a read settles it ──
+
+  const LOST_SUBMITS: [string, () => Error][] = [
+    ["a dropped connection", () => new TypeError("Failed to fetch")],
+    ["a hang that ends in a gateway timeout", () => Object.assign(new Error("Gateway Timeout"), { status: 504, body: null })],
+    ["an HTTP 500 after the broker accepted it", () => Object.assign(new Error("Internal Server Error"), { status: 500, body: null })],
+  ];
+
+  async function armOneClick(): Promise<void> {
+    await screen.findByText("1 (75)");
+    setLimit("185.5");
+    fireEvent.click(screen.getByTitle(/one-click off/i));
+    await waitFor(() => {
+      const btn = screen.getByText("Buy CE").closest("button") as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+    });
+  }
+
+  function expectCeLocked(): void {
+    expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText("Sell CE").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText("Order status unknown. Check Orders before trying again.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Open Orders" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry/i })).not.toBeInTheDocument();
+  }
+
+  it.each(LOST_SUBMITS)("locks the contract after a one-click submit lost to %s", async (_label, lost) => {
+    mockPlaceOrder.mockRejectedValue(lost());
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+
+    fireEvent.click(screen.getByText("Buy CE"));
+    await waitFor(() => expectCeLocked());
+    // Clicking again sends nothing; the PE side stays available.
+    fireEvent.click(screen.getByText("Buy CE"));
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+    expect((screen.getByText("Buy PE").closest("button") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each(LOST_SUBMITS)("locks the contract after a hotkey submit lost to %s", async (_label, lost) => {
+    mockPlaceOrder.mockRejectedValue(lost());
+    const { container } = render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+    fireEvent.focus(container.firstChild as HTMLElement);
+
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    await waitFor(() => expectCeLocked());
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains the locked CE and PE buttons through a tooltip the keyboard reaches after a lost submit", async () => {
+    mockPlaceOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+    fireEvent.click(screen.getByText("Buy CE"));
+    await waitFor(() => expectCeLocked());
+
+    for (const label of ["Buy CE", "Sell CE"]) {
+      const button = screen.getByText(label).closest("button") as HTMLButtonElement;
+      await tabTo(user, button.parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Order status unknown. Check Orders before trying again.");
+    }
+    const peWrapper = (screen.getByText("Buy PE").closest("button") as HTMLButtonElement).parentElement;
+    expect(peWrapper).not.toHaveAttribute("tabindex");
+  });
+
+  it("says the order was sent on the CE buttons while the request has no reply", async () => {
+    let release!: () => void;
+    mockPlaceOrder.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+    const user = userEvent.setup();
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+    fireEvent.click(screen.getByText("Buy CE"));
+
+    const sell = screen.getByText("Sell CE").closest("button") as HTMLButtonElement;
+    await waitFor(() => expect(sell.disabled).toBe(true));
+    await tabTo(user, sell.parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Order sent. Waiting for reply.");
+
+    await act(async () => release());
+    await screen.findByText(/placed$/);
+  });
+
+  it("gives the Explore reason on the order buttons through a tooltip the keyboard reaches", async () => {
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
+      selector({ mode: "explore" }),
+    );
+    const user = userEvent.setup();
+    render(<ScalperWidget {...defaultProps} />);
+
+    const buy = screen.getByText("Buy CE").closest("button") as HTMLButtonElement;
+    expect(buy).toBeDisabled();
+    await tabTo(user, buy.parentElement as HTMLElement);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(EXPLORE_SCALPER_ORDER_HELPER);
+  });
+
+  it("asks for a strike on the CE and PE buttons while none is resolved", async () => {
+    mockGetQuotes.mockRejectedValue(new Error("no quote"));
+    const user = userEvent.setup();
+    render(<ScalperWidget {...defaultProps} />);
+
+    for (const label of ["Buy CE", "Sell CE", "Buy PE", "Sell PE"]) {
+      const button = screen.getByText(label).closest("button") as HTMLButtonElement;
+      expect(button).toBeDisabled();
+      await tabTo(user, button.parentElement as HTMLElement);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("No strike selected. Pick a strike.");
+    }
+  });
+
+  it("sends one place request for a double-click", async () => {
+    let release!: () => void;
+    mockPlaceOrder.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+
+    const buy = screen.getByText("Buy CE").closest("button") as HTMLButtonElement;
+    fireEvent.click(buy);
+    fireEvent.click(buy);
+    fireEvent.doubleClick(buy);
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+    await act(async () => release());
+    await screen.findByText(/placed$/);
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries the lot quantity on the place request and the submit intent", async () => {
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+
+    fireEvent.click(screen.getByText("Buy CE"));
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+    expect(mockPlaceOrder).toHaveBeenCalledWith(expect.objectContaining({ action: "BUY", quantity: 75 }));
+    const intent = vi.mocked(submitOrderOnce).mock.calls[0][1];
+    expect(intent).toMatchObject({ action: "BUY", exchange: "NFO", quantity: 75 });
+  });
+
+  it("sends one place request for a fast double hotkey press", async () => {
+    let release!: () => void;
+    mockPlaceOrder.mockImplementation(() => new Promise<void>((resolve) => { release = resolve; }));
+    const { container } = render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+    fireEvent.focus(container.firstChild as HTMLElement);
+
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(window, { key: "ArrowUp", shiftKey: true });
+    await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalledTimes(1));
+    await act(async () => release());
+    await screen.findByText(/placed$/);
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("unlocks only after a newer order read settles a lost submit", async () => {
+    mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
+      selector({ mode: "practice" }),
+    );
+    const readStarts: number[] = [];
+    let answerFirstRead: (rows: unknown[]) => void = () => undefined;
+    let lostAt = 0;
+    mockGetOrderbook.mockImplementation(() => {
+      readStarts.push(Date.now());
+      if (readStarts.length > 1) return new Promise((resolve) => { setTimeout(() => resolve([]), 100); });
+      return new Promise((resolve) => { answerFirstRead = resolve; });
+    });
+    mockPlaceOrder.mockImplementation(async () => {
+      lostAt = Date.now();
+      throw new TypeError("Failed to fetch");
+    });
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+
+    fireEvent.click(screen.getByText("Buy CE"));
+    await waitFor(() => expectCeLocked());
+    await waitFor(() => expect(readStarts.length).toBeGreaterThanOrEqual(1));
+    // An empty read that started immediately after the loss does not unlock.
+    await act(async () => answerFirstRead([]));
+    expectCeLocked();
+
+    let unlockedAt = 0;
+    await waitFor(
+      () => {
+        expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
+        unlockedAt = Date.now();
+      },
+      { timeout: 15_000 },
+    );
+    // Only a read that started after the settle delay may have cleared the lock.
+    expect(unlockedAt - lostAt).toBeGreaterThanOrEqual(UNKNOWN_SUBMIT_SETTLE_MS);
+    expect(readStarts.some((startedAt) => startedAt - lostAt >= UNKNOWN_SUBMIT_SETTLE_MS)).toBe(true);
+    // The overlay leaves with the lock and no empty slot remains.
+    expect(screen.queryByTestId("scalper-ce-status-slot")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open Orders" })).not.toBeInTheDocument();
+    expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
+  it("does not lock after a definite refusal", async () => {
+    mockPlaceOrder.mockRejectedValue(Object.assign(new Error("Quantity exceeds the freeze limit"), { status: 400, body: { message: "Quantity exceeds the freeze limit" } }));
+    render(<ScalperWidget {...defaultProps} />);
+    await armOneClick();
+
+    fireEvent.click(screen.getByText("Buy CE"));
+    await screen.findByText("Quantity exceeds the freeze limit");
+    expect((screen.getByText("Buy CE").closest("button") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText("Order status unknown. Check Orders before trying again.")).not.toBeInTheDocument();
+  });
+
+  it("locks the contract after a lost bracket submit", async () => {
+    mockPlaceBracketOrder.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+    setLimit("185.5");
+    fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
+    await buyCeWithConfirm();
+
+    await waitFor(() => expectCeLocked());
+    expect(mockPlaceBracketOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("locks the contract after a lost exit leg instead of calling it failed", async () => {
+    const lostExit = Object.assign(new Error("Order status unknown. Check Orders before trying again."), {
+      status: 502,
+      data: { bracket_id: "br-lost", status: "partial", action: "BUY", quantity: 75, symbol: "NIFTY" },
+      body: { order_outcome: "unknown", leg_outcomes: { entry: "confirmed", stop_loss: "unknown" } },
+    });
+    mockPlaceBracketOrder.mockRejectedValue(lostExit);
+    render(<ScalperWidget {...defaultProps} />);
+    await screen.findByText("1 (75)");
+    setLimit("185.5");
+    fireEvent.change(screen.getByLabelText("Stop-loss points"), { target: { value: "20" } });
+    await buyCeWithConfirm();
+
+    await waitFor(() => expectCeLocked());
+    expect(screen.getByText("Order status unknown. Check Orders before trying again.")).toBeInTheDocument();
+    expect(screen.queryByText(/protective exit leg failed/)).not.toBeInTheDocument();
+    expect(mockPlaceBracketOrder).toHaveBeenCalledTimes(1);
   });
 
   it("shows the SL leg in the confirm modal before placing", async () => {

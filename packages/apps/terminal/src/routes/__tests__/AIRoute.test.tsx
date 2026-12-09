@@ -174,8 +174,9 @@ vi.mock("@/services/ftApi", () => ({
 // ---------------------------------------------------------------------------
 
 import AIRoute, { signalEventToCard } from "../AIRoute";
-import { getAgentStatus, getRecentSignals, queryKnowledge, startAgent } from "@/services/ftApi";
+import { analyzeSentiment, getAgentStatus, getRecentSignals, queryKnowledge, startAgent } from "@/services/ftApi";
 import type { SignalEvent } from "@/services/ftApi";
+import { post as postJson } from "@/services/ftApi.helpers";
 import { useSkillLevel } from "@/hooks/useSkillLevel";
 import { useModeStore } from "@/stores/modeStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -550,8 +551,80 @@ describe("AIRoute", () => {
 
     await user.click(screen.getByLabelText("Settings"));
     expect(screen.getByText(/Local vector-store path, embedding model/)).toBeInTheDocument();
-    expect(screen.getByText(/local vector-store paths/)).toBeInTheDocument();
     expect(screen.queryByText(/ChromaDB/i)).not.toBeInTheDocument();
+  });
+
+  it("points the settings tab at workspace.json without a Coming soon badge", async () => {
+    vi.mocked(useSkillLevel).mockReturnValue("advanced");
+    const user = userEvent.setup();
+    renderAI();
+
+    await user.click(screen.getByLabelText("Settings"));
+    expect(
+      screen.getByText(/LLM provider, model, API keys and RAG settings come from\s+workspace\.json\. Edit that file to change them\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/coming soon|next release|in the meantime/i);
+  });
+
+  const CORE_DOWN = "Core not reachable. Start Core, then retry.";
+  const LLM_FAILED = "Sentiment analysis failed. Check the LLM in workspace.json, then retry.";
+
+  async function failSentimentWith(reply: Response | Error): Promise<void> {
+    vi.mocked(useSkillLevel).mockReturnValue("advanced");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply),
+    );
+    vi.mocked(analyzeSentiment).mockImplementation(() => postJson("sentiment/analyse", { text: "NIFTY" }));
+    const user = userEvent.setup();
+    renderAI();
+
+    await user.click(screen.getByLabelText("Sentiment"));
+    await user.type(screen.getByLabelText("Symbol for sentiment analysis"), "NIFTY{Enter}");
+  }
+
+  it.each([
+    ["a failed fetch", () => new TypeError("Failed to fetch")],
+    ["a proxy 502 with an HTML body", () => new Response("<h1>Bad Gateway</h1>", { status: 502 })],
+    ["a proxy 503 with a JSON body that is not Core's", () =>
+      new Response(JSON.stringify({ error: "service unavailable" }), { status: 503 })],
+    ["a proxy 504 with an empty body", () => new Response(null, { status: 504 })],
+    ["a dev-server 500 for a refused connection", () =>
+      new Response("Error: connect ECONNREFUSED 127.0.0.1:5100", { status: 500 })],
+  ])("says Core is not reachable for %s, never the raw error", async (_label, reply) => {
+    await failSentimentWith(reply());
+
+    expect(await screen.findByText(CORE_DOWN)).toBeInTheDocument();
+    expect(screen.queryByText(/Sentiment analysis failed/)).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/ECONNREFUSED|Bad Gateway|Failed to fetch|AI backend|FT Python server/i);
+  });
+
+  it("points at the LLM in workspace.json when Core itself answers with a 500 error", async () => {
+    await failSentimentWith(
+      new Response(JSON.stringify({ status: "error", message: "LLM provider rejected the key" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    expect(await screen.findByText(LLM_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText(CORE_DOWN)).not.toBeInTheDocument();
+    expect(screen.queryByText(/LLM provider rejected the key/)).not.toBeInTheDocument();
+  });
+
+  it("names Core when the LLM status request fails", async () => {
+    vi.mocked(useSkillLevel).mockReturnValue("advanced");
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}", { status: 503 }));
+    const user = userEvent.setup();
+    renderAI();
+
+    await user.click(screen.getByLabelText("Settings"));
+
+    expect(await screen.findByText("Core not reachable. Start Core, then retry.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/AI backend|FT Python server/i);
+    fetchSpy.mockRestore();
   });
 
   it("accepts the older response envelope when answer is absent", async () => {

@@ -1,7 +1,6 @@
 # FlintTrade Architecture
 
-Broker connections use six native adapters: Dhan, Upstox, Kotak Neo,
-INDmoney, Groww, and Delta Exchange. A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
 
 > Reflects `v0.0.1`. 18 package surfaces (13 Python + 3 apps: React
@@ -492,8 +491,8 @@ and orders unchanged.
 ## 6. WSGI prefix strip
 
 The terminal calls FlintTrade through the `/ft-api` prefix. The Vite
-dev proxy and the production reverse proxy forward that to the FlintTrade
-backend on port 5100. The WSGI middleware in
+dev proxy and the production reverse proxy forward that to Core on its default
+port 5100 (`FLINTTRADE_BACKEND_PORT` overrides it). The WSGI middleware in
 `packages/core/core/src/flinttrade_core/app.py` strips `/ft-api` before
 URL dispatch.
 
@@ -587,8 +586,8 @@ paths are distinct from specialised env overrides: `DATA_DIR` only affects
   (`POST /v1/auth/totp/enable`). `POST /v1/auth/live` refuses with
   `totp_required` until enrolment is confirmed. Quick Unlock of a session
   that is already Live keeps that check and keeps Live.
-- **Expires at 8 AM IST the next day.** No refresh tokens — sign in
-  again.
+- **Expires at the next 08:00 IST.** A sign-in in the hour before 08:00 IST
+  lasts until 08:00 IST the following day. No refresh tokens. Sign in again.
 - Carries `sub` (user), `exp` (expiry), `mode` (`explore` for example data, `practice`, or
   `live`), `jti` (unique ID), plus `oid` and `epoch`. The Mode chip is taken from that claim. Operators see Example, Practice, Live, or Unavailable. A missing or unusable claim shows Unavailable, never Example. Connected (read) is a broker status, not a session Mode.
 - PIN unlock (`POST /v1/auth/pin`) revokes the presented `jti` and
