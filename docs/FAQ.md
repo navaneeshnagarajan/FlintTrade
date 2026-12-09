@@ -58,10 +58,9 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 
 ### Which brokers are available?
 
-The terminal broker list offers Dhan and Kotak Neo. Adapter code exists for Dhan,
-Upstox, Kotak Neo, INDmoney, Groww and Delta Exchange. Upstox adapter code exists
-but is not offered in the UI. See [Compatibility](COMPATIBILITY.md) and the
-Brokers section of the [User Guide](USER_GUIDE.md).
+Dhan, Groww, INDmoney, Kotak Neo and Upstox. All five connect read-only, shown as
+Connected (read). Live orders are not sent to any broker. Setup steps are in
+[First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
 
