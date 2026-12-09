@@ -2502,13 +2502,13 @@ describe("Native FlintTrade API client (api.ts)", () => {
     }
   });
 
-  it("moves the Example SENSEX lot to 25 from 7 January 2027", async () => {
+  it("moves the Example SENSEX lot to 25 when the December contract expires", async () => {
     mockConnectionState.apiKey = "";
     mockModeState.mode = "explore";
     try {
-      vi.setSystemTime(new Date("2027-01-06T23:00:00+05:30"));
+      vi.setSystemTime(new Date("2026-12-31T23:00:00+05:30"));
       await expect(getSymbol("SENSEX 80000 CE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 20 }));
-      vi.setSystemTime(new Date("2027-01-07T00:30:00+05:30"));
+      vi.setSystemTime(new Date("2027-01-01T00:30:00+05:30"));
       await expect(getSymbol("SENSEX 80000 CE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 25 }));
       await expect(getSymbol("SENSEX", "BSE_INDEX")).resolves.toEqual(expect.objectContaining({ lotsize: 25 }));
       await expect(getSymbol("BANKEX 60000 PE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 30 }));

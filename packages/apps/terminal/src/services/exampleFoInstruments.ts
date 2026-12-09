@@ -1,11 +1,18 @@
 /**
  * Offline F&O contracts for Example and Practice.
  *
- * Lot sizes follow the screener fallback table. Freeze quantities follow
- * NSE/FAOP/77683 for NSE indices and the BSE notices for SENSEX, BANKEX and
- * SENSEX50. The order pad can then refuse both a quantity that is not a whole
- * lot and a lot multiple above the freeze, without a broker instrument master.
+ * NIFTY, BANKNIFTY and SENSEX lots come from the core instrument master once it
+ * has loaded; the table below is the offline fallback and is pinned to that
+ * master by tests. Other lots follow the screener fallback table. Freeze
+ * quantities are read from the order guards, which are pinned to the engine.
  */
+
+import { lotSizeFromMaster } from "@/lib/instrumentLots";
+import {
+  BSE_FUTURE_FREEZE_QUANTITY,
+  BSE_OPTION_FREEZE_QUANTITY,
+  NSE_INDEX_FREEZE_QUANTITY,
+} from "@/lib/orderGuards";
 
 export interface ExampleFoInstrument {
   symbol: string;
@@ -22,36 +29,49 @@ interface ExampleIndex {
   name: string;
   exchange: "NFO" | "BFO";
   lotsize: number;
-  futureFreeze: number;
-  /** Absent when the index has no listed options. */
-  option?: { freeze: number; strike: number };
+  /** Example strike; absent when the index has no listed options. */
+  strike?: number;
 }
 
-const EXAMPLE_INDICES: readonly ExampleIndex[] = [
-  { name: "NIFTY", exchange: "NFO", lotsize: 65, futureFreeze: 1800, option: { freeze: 1800, strike: 24500 } },
-  { name: "BANKNIFTY", exchange: "NFO", lotsize: 30, futureFreeze: 600, option: { freeze: 600, strike: 52000 } },
-  { name: "FINNIFTY", exchange: "NFO", lotsize: 60, futureFreeze: 1200, option: { freeze: 1200, strike: 24000 } },
-  { name: "MIDCPNIFTY", exchange: "NFO", lotsize: 120, futureFreeze: 2800, option: { freeze: 2800, strike: 12000 } },
-  { name: "NIFTYNXT50", exchange: "NFO", lotsize: 25, futureFreeze: 600, option: { freeze: 600, strike: 68000 } },
-  { name: "NIFTYFPI", exchange: "NFO", lotsize: 1100, futureFreeze: 8500 },
-  { name: "SENSEX", exchange: "BFO", lotsize: 20, futureFreeze: 500, option: { freeze: 1000, strike: 80000 } },
-  { name: "BANKEX", exchange: "BFO", lotsize: 30, futureFreeze: 600, option: { freeze: 900, strike: 60000 } },
-  { name: "SENSEX50", exchange: "BFO", lotsize: 75, futureFreeze: 1800, option: { freeze: 1800, strike: 30000 } },
+export const EXAMPLE_INDICES: readonly ExampleIndex[] = [
+  { name: "NIFTY", exchange: "NFO", lotsize: 65, strike: 24500 },
+  { name: "BANKNIFTY", exchange: "NFO", lotsize: 30, strike: 52000 },
+  { name: "FINNIFTY", exchange: "NFO", lotsize: 60, strike: 24000 },
+  { name: "MIDCPNIFTY", exchange: "NFO", lotsize: 120, strike: 12000 },
+  { name: "NIFTYNXT50", exchange: "NFO", lotsize: 25, strike: 68000 },
+  { name: "NIFTYFPI", exchange: "NFO", lotsize: 1100 },
+  { name: "SENSEX", exchange: "BFO", lotsize: 20, strike: 80000 },
+  { name: "BANKEX", exchange: "BFO", lotsize: 30, strike: 60000 },
+  { name: "SENSEX50", exchange: "BFO", lotsize: 75, strike: 30000 },
 ];
+
+function freezeOf(index: ExampleIndex, kind: "FUT" | "OPT"): number {
+  const table = index.exchange === "NFO"
+    ? NSE_INDEX_FREEZE_QUANTITY
+    : kind === "FUT" ? BSE_FUTURE_FREEZE_QUANTITY : BSE_OPTION_FREEZE_QUANTITY;
+  const freeze = table[index.name];
+  if (freeze === undefined) throw new Error(`No freeze quantity for ${index.name}`);
+  return freeze;
+}
 
 /** Lot size changes by underlying, as an IST calendar date. */
 const LOT_CHANGES: Readonly<Record<string, { from: string; lotsize: number }>> = {
-  SENSEX: { from: "2027-01-07", lotsize: 25 },
+  SENSEX: { from: "2027-01-01", lotsize: 25 },
 };
 
 function istDate(now: Date): string {
   return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
-/** Lot size of an Example underlying on the given day. */
-function lotSizeOn(index: ExampleIndex, now: Date): number {
+/** Offline lot size of an Example underlying on the given day. */
+export function fallbackLotSizeOn(index: ExampleIndex, now: Date): number {
   const change = LOT_CHANGES[index.name];
   return change && istDate(now) >= change.from ? change.lotsize : index.lotsize;
+}
+
+/** Lot size of an Example underlying on the given day, from the master when it has the index. */
+function lotSizeOn(index: ExampleIndex, now: Date): number {
+  return lotSizeFromMaster(index.name, undefined, istDate(now)) ?? fallbackLotSizeOn(index, now);
 }
 
 function contractsOf(index: ExampleIndex): ExampleFoInstrument[] {
@@ -65,16 +85,16 @@ function contractsOf(index: ExampleIndex): ExampleFoInstrument[] {
     symbol: `${index.name}-OCT2026-FUT`,
     name: `${index.name} OCT 2026 FUT`,
     instrumenttype: "FUTIDX",
-    freezeQty: index.futureFreeze,
+    freezeQty: freezeOf(index, "FUT"),
   };
-  const { option } = index;
-  if (!option) return [future];
+  const { strike } = index;
+  if (strike === undefined) return [future];
   const legs = (["CE", "PE"] as const).map((side): ExampleFoInstrument => ({
     ...base,
-    symbol: `${index.name} ${option.strike} ${side}`,
-    name: `${index.name} ${option.strike} ${side}`,
+    symbol: `${index.name} ${strike} ${side}`,
+    name: `${index.name} ${strike} ${side}`,
     instrumenttype: "OPTIDX",
-    freezeQty: option.freeze,
+    freezeQty: freezeOf(index, "OPT"),
   }));
   return [future, ...legs];
 }
