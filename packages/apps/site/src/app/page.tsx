@@ -20,7 +20,7 @@ const featureCards = [
   {
     icon: ShieldCheck,
     title: 'Safety before automation',
-    copy: 'Practice and Live are session modes. Connected (read) is a broker status. Example data is not a Mode.',
+    copy: 'Practice and Live are session modes. Connected (read) is a broker status.',
   },
   {
     icon: Bot,
@@ -164,7 +164,11 @@ export default async function HomePage() {
         <div className="metric-rail" aria-label="Project facts">
           <div>
             <strong>Gateway</strong>
-            <span>Broker connections use the native gateway. {BRAND_MODES_LINE} Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+            <span>Broker connections use the native gateway. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+          </div>
+          <div>
+            <strong>Modes</strong>
+            <span>{BRAND_MODES_LINE}</span>
           </div>
           <div>
             <strong>18</strong>
