@@ -3,6 +3,11 @@
  * and the Positions book. The age wording matches the server.
  */
 
+import table from "@flinttrade/order-rules";
+
+/** Refusal when a Practice market order marks a live price and no broker is connected. */
+export const PRACTICE_NO_LIVE_PRICE: string = table.messages.practice_no_live_price;
+
 /** Render a stored-close age as days, else hours, else minutes. */
 export function formatPriceAge(ageS: number): string {
   const seconds = Math.max(0, Math.floor(ageS));

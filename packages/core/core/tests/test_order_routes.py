@@ -830,7 +830,8 @@ class TestPracticeMode:
         assert "No price for NIFTY" in resp.get_json()["message"]
         mock_sandbox.place_order.assert_not_called()
 
-    def test_marked_live_price_is_the_practice_fill(self, flask_app, client):
+    def test_marked_live_price_is_the_practice_fill(self, flask_app, client, monkeypatch):
+        monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=True))
         mock_sandbox = MagicMock()
         mock_sandbox.place_order.return_value = {
             "order_id": "SB-LTP",
@@ -1264,6 +1265,7 @@ class TestPracticeMode:
 
         engine = SandboxEngine(db_path=":memory:")
         flask_app.config["DATA_SANDBOX_ENGINE"] = engine
+        flask_app.config["REGISTRY"] = _practice_registry(connected=True)
         headers = _auth_headers(mode="practice")
 
         def place(symbol: str, action: str, quantity: int, price: float) -> None:
@@ -1666,3 +1668,88 @@ def test_gated_verb_write_keeps_raw_account_id_out_of_logs(flask_app, monkeypatc
     assert status == 503
     assert raw_account not in caplog.text
     assert account_ref(raw_account) in caplog.text
+
+
+PRACTICE_NO_LIVE_PRICE = "No live price. Connect a broker to trade in Practice."
+
+
+def _practice_registry(connected: bool):
+    from types import SimpleNamespace
+
+    state = SimpleNamespace(status="connected" if connected else "expired")
+    return SimpleNamespace(list_exact_states=lambda: (state,))
+
+
+def _practice_sandbox():
+    sandbox = MagicMock()
+    sandbox.place_order.return_value = {
+        "order_id": "SB-LTP",
+        "status": "COMPLETE",
+        "message": "Practice order filled",
+    }
+    return sandbox
+
+
+def _place_practice_ltp(client, **overrides):
+    return client.post(
+        "/api/v1/orders/place",
+        json={**_SAMPLE_ORDER_BODY, "price": 812.4, "price_basis": "ltp", **overrides},
+        headers=_auth_headers(mode="practice"),
+    )
+
+
+def test_marked_live_price_without_a_broker_is_refused(flask_app, client):
+    sandbox = _practice_sandbox()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = _place_practice_ltp(client)
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    sandbox.place_order.assert_not_called()
+
+
+def test_marked_live_price_with_an_expired_broker_is_refused(flask_app, client, monkeypatch):
+    sandbox = _practice_sandbox()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=False))
+
+    resp = _place_practice_ltp(client)
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    sandbox.place_order.assert_not_called()
+
+
+def test_marked_live_price_with_a_connected_broker_fills(flask_app, client, monkeypatch):
+    sandbox = _practice_sandbox()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=True))
+
+    resp = _place_practice_ltp(client)
+
+    assert resp.status_code == 200
+    assert sandbox.place_order.call_args.kwargs["price"] == 812.4
+    assert sandbox.place_order.call_args.kwargs["price_source"] == "ltp"
+
+
+def test_practice_limit_order_marked_live_price_is_not_refused(flask_app, client):
+    sandbox = _practice_sandbox()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = _place_practice_ltp(client, order_type="LIMIT")
+
+    assert resp.status_code == 503
+    assert resp.get_json()["message"] == "Practice LIMIT and stop orders require tick capture to be running"
+
+
+def test_no_live_price_copy_has_one_source_in_core():
+    import json
+    from pathlib import Path
+
+    from flinttrade_core import order_routes
+
+    table = Path(order_routes.__file__).parent / "data" / "order_rules.json"
+    messages = json.loads(table.read_text(encoding="utf-8"))["messages"]
+    assert messages["practice_no_live_price"] == PRACTICE_NO_LIVE_PRICE
+    assert order_routes.PRACTICE_NO_LIVE_PRICE == messages["practice_no_live_price"]

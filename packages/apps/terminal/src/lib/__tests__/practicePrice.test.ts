@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   RAW_MISSING_LTP_MESSAGE,
+  PRACTICE_NO_LIVE_PRICE,
   lastCloseFillLabel,
   practicePriceUnavailable,
   visiblePracticeFill,
@@ -35,5 +36,17 @@ describe("practicePrice", () => {
       message: "Practice order filled",
       price: 812.4,
     })).toBe("Practice order filled");
+  });
+});
+
+describe("Practice no-live-price copy", () => {
+  it("reads the no-live-price refusal from the core order rules table", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const core = JSON.parse(
+      readFileSync(resolve(process.cwd(), "../../core/core/src/flinttrade_core/data/order_rules.json"), "utf8"),
+    ) as { messages: { practice_no_live_price: string } };
+    expect(PRACTICE_NO_LIVE_PRICE).toBe(core.messages.practice_no_live_price);
+    expect(PRACTICE_NO_LIVE_PRICE).toBe("No live price. Connect a broker to trade in Practice.");
   });
 });

@@ -31,8 +31,10 @@ Blueprint prefix: ``/v1/orders``
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
+import os
 import re
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -3015,6 +3017,37 @@ def _resolve_practice_exit_fill(
     return resolved
 
 
+_PRACTICE_MARKET_TYPES = frozenset({"MARKET", "SL-M"})
+
+
+def _practice_messages() -> Mapping[str, str]:
+    table = os.path.join(os.path.dirname(__file__), "data", "order_rules.json")
+    with open(table, encoding="utf-8") as handle:
+        return json.load(handle)["messages"]
+
+
+PRACTICE_NO_LIVE_PRICE: str = _practice_messages()["practice_no_live_price"]
+
+
+def _broker_connected() -> bool:
+    registry = current_app.config.get("REGISTRY")
+    try:
+        states = registry.list_exact_states()
+    except Exception:  # noqa: BLE001 - an unreadable registry counts as no broker
+        return False
+    return any(state.status == "connected" for state in states)
+
+
+def _unverified_practice_ltp(body: Mapping[str, Any], order_type: str) -> bool:
+    if order_type not in _PRACTICE_MARKET_TYPES:
+        return False
+    if str(body.get("price_basis") or "").strip().lower() != "ltp":
+        return False
+    if callable(request.environ.get("flinttrade.practice_agent_guard")):
+        return False
+    return not _broker_connected()
+
+
 def _resolve_practice_market_fill(
     body: Mapping[str, Any],
     *,
@@ -3177,6 +3210,8 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     except (TypeError, ValueError):
         trigger_price = 0.0
 
+    if _unverified_practice_ltp(body, order_type):
+        return jsonify({"status": "error", "message": PRACTICE_NO_LIVE_PRICE}), 400
     fill = _resolve_practice_market_fill(body, price=price, order_type=order_type)
     if fill is None and exit_place:
         fill = _resolve_practice_exit_fill(body, limit=price, order_type=order_type)
