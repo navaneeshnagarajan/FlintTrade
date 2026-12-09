@@ -479,25 +479,29 @@ class AccountSetup:
         self.workspace.assert_coherent()
 
     def _admit_legacy_reconnect(self, request: AccountMutationRequest) -> None:
-        """Adopt only an exact migrated row through fresh explicit authentication.
+        """Adopt only an exact migrated row, by fresh authentication or by removal.
 
         Legacy candidate/interim provenance is not a migration proof. Existing
         encrypted credentials and ACLs stay untouched until the normal witness
-        commits; this callback grants neither reads nor execution.
+        commits; this callback grants neither reads nor execution. Removal needs
+        no credentials and never authenticates.
         """
         self.require_current()
         state = self.credentials.selector_state(request.selector)
+        removing = request.kind is AccountMutationKind.REMOVE
         if (
             not self.production
-            or request.kind is not AccountMutationKind.RECONNECT
-            or request.credentials is None
+            or request.kind not in (AccountMutationKind.RECONNECT, AccountMutationKind.REMOVE)
+            or (request.credentials is None) is not removing
             or state.origin != "legacy_pre_workspace_authority"
             or state.version != request.expected_credential
             or f"{request.selector.adapter_id}:{request.selector.account_id}"
             not in self.workspace.assert_coherent().as_dict()["brokers"]["registered"]
         ):
             raise BrokerAccountCutoverUnavailable
-        self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
+        if not removing:
+            self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
+
 
     def connect(
         self,

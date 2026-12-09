@@ -220,3 +220,32 @@ def test_only_unambiguous_replies_count_as_rejection() -> None:
     assert not _kotak_rejected_credentials(CredentialsInvalid("did not succeed", broker_id="kotakneo"))
     assert not _kotak_rejected_credentials(SessionExpired("expired", broker_id="kotakneo", broker_code="401"))
     assert not _kotak_rejected_credentials(requests.Timeout("synthetic no reply"))
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_legacy_row_allows_disconnect_without_authentication(workspace: Path, restart: bool) -> None:
+    """A migrated row is removed on Disconnect with no credentials and no broker call."""
+    if restart:
+        _run(workspace, "legacy", "list")
+        (disconnect,) = _run(workspace, "reopen", "disconnect")
+    else:
+        (disconnect,) = _run(workspace, "legacy", "disconnect")
+    assert disconnect["status"] == 200, disconnect["body"]
+    assert disconnect["body"]["receipt"]["kind"] == "remove"
+    assert disconnect["body"]["receipt"]["state"] == "committed"
+    assert disconnect["body"]["runtimeStatus"] == "removed"
+    assert disconnect["provider_calls"] == 0
+    assert not disconnect["credential_present"] and not disconnect["held"]
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_legacy_row_rejected_token_allows_disconnect(workspace: Path, restart: bool) -> None:
+    """Fresh credentials on a migrated row follow the same rejection rule as a managed row."""
+    if restart:
+        _run(workspace, "legacy", "list")
+        phase = "reopen"
+    else:
+        phase = "legacy"
+    reconnect, disconnect = _run(workspace, phase, "relogin:rejected", "disconnect")
+    assert reconnect["body"]["receipt"]["state"] == "rejected", reconnect["body"]
+    assert disconnect["body"]["runtimeStatus"] == "removed"
