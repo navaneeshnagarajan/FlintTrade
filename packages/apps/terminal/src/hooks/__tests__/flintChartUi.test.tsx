@@ -886,9 +886,12 @@ describe("core Flint chart UI primitives", () => {
 
     expect(screen.getByText("Locked")).toBeInTheDocument();
     expect(screen.getByText("Hidden")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete Horizontal Line 22,100.00" })).toBeDisabled();
+    const deleteLocked = screen.getByRole("button", { name: "Delete Horizontal Line 22,100.00" });
+    expect(deleteLocked).not.toBeDisabled();
+    expect(deleteLocked).toHaveAttribute("aria-disabled", "true");
+    expect(deleteLocked).toHaveAccessibleDescription("Locked drawing cannot be deleted");
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete Horizontal Line 22,100.00" }));
+    fireEvent.click(deleteLocked);
     expect(onDeleteDrawing).not.toHaveBeenCalled();
   });
 
@@ -925,8 +928,13 @@ describe("core Flint chart UI primitives", () => {
     );
 
     const tealButton = screen.getByRole("button", { name: "Set drawing colour teal" });
-    expect(tealButton).toBeDisabled();
-    fireEvent.click(tealButton);
+    const dashedButton = screen.getByRole("button", { name: "Set drawing line style dashed" });
+    const widthButton = screen.getByRole("button", { name: "Set drawing line width 3" });
+    for (const control of [tealButton, dashedButton, widthButton]) {
+      expect(control).not.toBeDisabled();
+      expect(control).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(control);
+    }
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -986,8 +994,16 @@ describe("core Flint chart UI primitives", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unlock Horizontal Line 22,100.00" }));
     expect(onToggleLocked).toHaveBeenCalledWith("support", false);
 
-    expect(screen.getByRole("button", { name: "Delete selected Horizontal Line 22,100.00" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Set drawing colour teal" })).toBeDisabled();
+    const deleteLocked = screen.getByRole("button", { name: "Delete selected Horizontal Line 22,100.00" });
+    expect(deleteLocked).not.toBeDisabled();
+    expect(deleteLocked).toHaveAttribute("aria-disabled", "true");
+    expect(deleteLocked).toHaveAccessibleDescription("Locked drawing cannot be deleted");
+    fireEvent.click(deleteLocked);
+    expect(onDeleteDrawing).not.toHaveBeenCalled();
+    const tealButton = screen.getByRole("button", { name: "Set drawing colour teal" });
+    expect(tealButton).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(tealButton);
+    expect(onStyleChange).not.toHaveBeenCalled();
   });
 
   it("maps chart keyboard shortcuts in core while ignoring editable fields", () => {

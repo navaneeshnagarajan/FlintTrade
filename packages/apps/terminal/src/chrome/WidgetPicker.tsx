@@ -237,10 +237,11 @@ function WidgetButton({ widget, onAdd, onLocked, searchQuery = "" }: WidgetButto
             ? `${widget.name} — preview`
             : `Add ${widget.name} widget`
       }
+      aria-disabled={isLocked || undefined}
       className={cn(
         "relative flex flex-col items-start gap-1.5 p-3 rounded transition-colors group text-left",
         isLocked
-          ? "opacity-40 cursor-not-allowed hover:bg-surface-hover/40"
+          ? "cursor-not-allowed bg-surface-card text-text-disabled"
           : "hover:bg-surface-hover cursor-pointer",
       )}
     >
@@ -288,7 +289,7 @@ function WidgetButton({ widget, onAdd, onLocked, searchQuery = "" }: WidgetButto
         <span
           className={cn(
             "text-xs leading-snug transition-colors line-clamp-2",
-            isLocked ? "text-text-muted/60" : "text-text-muted group-hover:text-text-secondary",
+            isLocked ? "text-text-disabled" : "text-text-muted group-hover:text-text-secondary",
           )}
         >
           {widget.description}

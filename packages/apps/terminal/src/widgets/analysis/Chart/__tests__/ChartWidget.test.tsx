@@ -1345,8 +1345,10 @@ describe("ChartWidget", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lock drawings" }));
 
     expect(screen.getAllByText("Locked").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Delete Horizontal Line 22,100.00" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Set drawing colour teal" })).toBeDisabled();
+    const deleteLocked = screen.getByRole("button", { name: "Delete Horizontal Line 22,100.00" });
+    expect(deleteLocked).toHaveAttribute("aria-disabled", "true");
+    expect(deleteLocked).toHaveAccessibleDescription("Locked drawing cannot be deleted");
+    expect(screen.getByRole("button", { name: "Set drawing colour teal" })).toHaveAttribute("aria-disabled", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Hide drawings" }));
     expect(screen.getAllByText("Hidden").length).toBeGreaterThan(0);
@@ -1382,7 +1384,9 @@ describe("ChartWidget", () => {
     expect(screen.getByText("Selected drawing")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unlock Horizontal Line 22,100.00" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show Horizontal Line 22,100.00" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete selected Horizontal Line 22,100.00" })).toBeDisabled();
+    const deleteLocked = screen.getByRole("button", { name: "Delete selected Horizontal Line 22,100.00" });
+    expect(deleteLocked).toHaveAttribute("aria-disabled", "true");
+    expect(deleteLocked).toHaveAccessibleDescription("Locked drawing cannot be deleted");
 
     fireEvent.click(screen.getByRole("button", { name: "Unlock Horizontal Line 22,100.00" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete selected Horizontal Line 22,100.00" }));

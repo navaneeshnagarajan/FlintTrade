@@ -5,19 +5,14 @@
  * Wire-up: registered as "/" inside AppLayout in main.tsx.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { BentoGrid, BentoGridContainer } from "@/components/bento/BentoGrid";
 import { AddWidgetCard } from "@/components/bento/AddWidgetCard";
 import { BentoCard } from "@/components/bento/BentoCard";
 import type { BentoCardSize } from "@/components/bento/BentoCard";
 import { HomeWidgetFrame } from "@/routes/home/HomeWidgetFrame";
-import { HomeWidgetPicker } from "@/routes/home/HomeWidgetPicker";
 import { HOME_WIDGET_CATALOG, HOME_WIDGET_COMPONENTS } from "@/routes/home/homeWidgetRegistry";
-import {
-  presentHomeComponentIds,
-  resolveHomeWidgetPlacement,
-} from "@/routes/home/homeWidgetPresence";
 import { useBentoStore } from "@/stores/bentoStore";
 import StatusBar from "@/chrome/StatusBar";
 import { Plus } from "lucide-react";
@@ -38,12 +33,9 @@ function UnknownHomeWidgetCard({ componentId }: { componentId: string }) {
 }
 
 export default function HomeRoute() {
-  const [isWidgetPickerOpen, setIsWidgetPickerOpen] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
   const [dragOverCardId, setDragOverCardId] = useState<string | null>(null);
-  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
   const cards = useBentoStore((s) => s.cards);
-  const addCard = useBentoStore((s) => s.addCard);
   const removeCard = useBentoStore((s) => s.removeCard);
   const reorderCards = useBentoStore((s) => s.reorderCards);
   const resizeCard = useBentoStore((s) => s.resizeCard);
@@ -55,32 +47,6 @@ export default function HomeRoute() {
     () => new Map(HOME_WIDGET_CATALOG.map((widget) => [widget.componentId, widget.name])),
     [],
   );
-  const presentComponentIds = useMemo(() => presentHomeComponentIds(cards), [cards]);
-
-  useEffect(() => {
-    if (!highlightedCardId) return undefined;
-
-    const animationFrame = window.requestAnimationFrame(() => {
-      const frame = document.querySelector<HTMLElement>(
-        `[data-home-card-id="${highlightedCardId}"]`,
-      );
-      frame?.scrollIntoView({ block: "center", behavior: "smooth" });
-      frame?.focus({ preventScroll: true });
-    });
-    const timeout = window.setTimeout(() => setHighlightedCardId(null), 1800);
-
-    return () => {
-      window.cancelAnimationFrame(animationFrame);
-      window.clearTimeout(timeout);
-    };
-  }, [highlightedCardId]);
-
-  function handleAddWidget(componentId: string) {
-    const placement = resolveHomeWidgetPlacement(cards, componentId);
-    const cardId = placement.kind === "focus" ? placement.cardId : addCard(componentId);
-    setIsWidgetPickerOpen(false);
-    setHighlightedCardId(cardId);
-  }
 
   function handleDragStart(cardId: string, event: DragEvent<HTMLButtonElement>) {
     setDraggedCardId(cardId);
@@ -179,7 +145,6 @@ export default function HomeRoute() {
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setIsWidgetPickerOpen(true)}
             data-testid="home-add-card"
           >
             <Plus aria-hidden="true" />
@@ -198,7 +163,6 @@ export default function HomeRoute() {
                 card={card}
                 label={label}
                 isDragOver={dragOverCardId === card.id && draggedCardId !== card.id}
-                isHighlighted={highlightedCardId === card.id}
                 onDragStart={handleDragStart}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -212,17 +176,11 @@ export default function HomeRoute() {
               </HomeWidgetFrame>
             );
           })}
-          <AddWidgetCard onClick={() => setIsWidgetPickerOpen(true)} />
+          <AddWidgetCard />
         </BentoGrid>
       </BentoGridContainer>
 
       <StatusBar cardCount={sortedCards.length} layoutName="Default" />
-      <HomeWidgetPicker
-        isOpen={isWidgetPickerOpen}
-        onClose={() => setIsWidgetPickerOpen(false)}
-        onAdd={handleAddWidget}
-        presentComponentIds={presentComponentIds}
-      />
     </Page>
   );
 }

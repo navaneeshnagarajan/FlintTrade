@@ -1834,7 +1834,7 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           onClick={isReplaying ? exitReplay : enterReplay}
           title={isReplaying ? "Exit replay mode" : "Replay loaded OHLCV bars"}
           disabled={barsRef.current.length === 0}
-          className={`flex items-center gap-1 px-2 py-1 h-auto rounded text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+          className={`flex items-center gap-1 px-2 py-1 h-auto rounded text-xs transition-colors disabled:cursor-not-allowed ${
             isReplaying
               ? "bg-accent/15 text-accent border border-accent/40"
               : "text-text-secondary hover:text-text-primary hover:bg-surface-hover"

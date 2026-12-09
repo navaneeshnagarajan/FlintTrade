@@ -2941,17 +2941,22 @@ export function FlintChartDrawingList<TTime = unknown>({
               type="button"
               aria-label={`Delete ${summary.label}`}
               title={summary.locked ? "Locked drawing cannot be deleted" : `Delete ${summary.label}`}
-              disabled={summary.locked}
               onClick={(event) => {
                 event.stopPropagation()
                 if (summary.locked) return
                 onDeleteDrawing(summary.id)
               }}
               aria-disabled={summary.locked}
-              className="mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border-default bg-surface-card text-text-muted transition-colors hover:bg-surface-hover hover:text-loss disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled"
+              aria-describedby={summary.locked ? `locked-drawing-list-${summary.id}` : undefined}
+              className="mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border-default bg-surface-card text-text-muted transition-colors hover:bg-surface-hover hover:text-loss"
             >
               <Trash2 size={10} />
             </button>
+            {summary.locked ? (
+              <span id={`locked-drawing-list-${summary.id}`} className="sr-only">
+                Locked drawing cannot be deleted
+              </span>
+            ) : null}
           </div>
         )
       })}
@@ -2984,9 +2989,11 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             aria-label={`Set drawing colour ${color.label}`}
             aria-pressed={value.color === color.value}
             title={color.label}
-            disabled={disabled}
             aria-disabled={disabled}
-            onClick={() => !disabled && onChange({ color: color.value })}
+            onClick={() => {
+              if (disabled) return
+              onChange({ color: color.value })
+            }}
             className={cn(
               "h-5 w-5 rounded-sm border transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:hover:scale-100 disabled:hover:border-border-default disabled:hover:bg-surface-card",
               value.color === color.value ? "border-text-primary" : "border-border-default",
@@ -3005,9 +3012,11 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             type="button"
             aria-label={`Set drawing line style ${lineStyle}`}
             aria-pressed={value.lineStyle === lineStyle}
-            disabled={disabled}
             aria-disabled={disabled}
-            onClick={() => !disabled && onChange({ lineStyle })}
+            onClick={() => {
+              if (disabled) return
+              onChange({ lineStyle })
+            }}
             className={cn(
               "flex h-5 w-7 items-center justify-center rounded border text-xxs leading-none transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled",
               value.lineStyle === lineStyle
@@ -3036,7 +3045,6 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             type="button"
             aria-label={`Set drawing line width ${lineWidth}`}
             aria-pressed={value.lineWidth === lineWidth}
-            disabled={disabled}
             aria-disabled={disabled}
             onClick={() => !disabled && onChange({ lineWidth })}
             className={cn(
@@ -3128,13 +3136,21 @@ export function FlintChartDrawingInspector<TTime = unknown>({
         type="button"
         aria-label={`Delete selected ${label}`}
         title={locked ? "Locked drawing cannot be deleted" : `Delete ${label}`}
-        disabled={locked}
         aria-disabled={locked}
-        onClick={() => !locked && onDeleteDrawing(drawing.id)}
+        aria-describedby={locked ? `locked-drawing-inspector-${drawing.id}` : undefined}
+        onClick={() => {
+          if (locked) return
+          onDeleteDrawing(drawing.id)
+        }}
         className={cn(actionButtonClass, "hover:text-loss")}
       >
         <Trash2 size={12} />
       </button>
+      {locked ? (
+        <span id={`locked-drawing-inspector-${drawing.id}`} className="sr-only">
+          Locked drawing cannot be deleted
+        </span>
+      ) : null}
     </div>
   )
 }

@@ -11,7 +11,7 @@ import "@testing-library/jest-dom";
 // ---------------------------------------------------------------------------
 
 // Layout store
-const { layoutState, dialogContentProps } = vi.hoisted(() => ({
+const { layoutState, dialogContentProps, featureGates } = vi.hoisted(() => ({
   layoutState: {
     workspaceApi: null as null | {
       addPanel: (options: unknown) => void;
@@ -21,6 +21,7 @@ const { layoutState, dialogContentProps } = vi.hoisted(() => ({
   dialogContentProps: {
     current: {} as { onCloseAutoFocus?: (event: Event) => void },
   },
+  featureGates: { current: "unlocked" as "unlocked" | "locked" },
 }));
 
 vi.mock("@/stores/layoutStore", () => ({
@@ -33,7 +34,7 @@ vi.mock("@/layout/widgetFactory", () => ({
   widgetCatalog: [
     { id: "dashboard", name: "Dashboard", icon: "LayoutDashboard", category: "Trading" },
     { id: "scalper", name: "Scalper", icon: "Zap", category: "Trading" },
-    { id: "chart", name: "Chart", icon: "CandlestickChart", category: "Analysis" },
+    { id: "chart", name: "Chart", icon: "CandlestickChart", category: "Analysis", description: "Price bars" },
     { id: "optionchain", name: "Option Chain", icon: "Grid3x3", category: "Analysis" },
     { id: "watchlist", name: "Watchlist", icon: "Star", category: "Utility" },
     { id: "orderpad", name: "Order Pad", icon: "FileEdit", category: "Trading" },
@@ -43,7 +44,7 @@ vi.mock("@/layout/widgetFactory", () => ({
 
 // Feature gate — all widgets unlocked
 vi.mock("@/hooks/useFeatureGate", () => ({
-  useFeatureGate: () => "unlocked" as const,
+  useFeatureGate: () => featureGates.current,
 }));
 
 // shadcn Dialog — render content directly when open
@@ -88,6 +89,7 @@ import WidgetPicker from "../WidgetPicker";
 describe("WidgetPicker", () => {
   beforeEach(() => {
     layoutState.workspaceApi = null;
+    featureGates.current = "unlocked";
   });
 
   it("renders the widget catalog when open", () => {
@@ -249,5 +251,23 @@ describe("WidgetPicker", () => {
     const focusEvent = new Event("closeAutoFocus", { cancelable: true });
     dialogContentProps.current.onCloseAutoFocus?.(focusEvent);
     expect(focusEvent.defaultPrevented).toBe(true);
+  });
+
+  it("marks a locked catalogue entry with aria-disabled and does not add it", () => {
+    featureGates.current = "locked";
+    const addPanel = vi.fn();
+    layoutState.workspaceApi = { addPanel, retargetOrderPad: vi.fn(() => false) };
+    render(<WidgetPicker isOpen={true} onClose={vi.fn()} />);
+
+    const chart = screen.getByRole("button", { name: "Chart — locked" });
+    expect(chart).toHaveAttribute("aria-disabled", "true");
+    expect(chart.className).toContain("cursor-not-allowed");
+    expect(chart.className).toContain("bg-surface-card");
+    expect(chart.className).toContain("text-text-disabled");
+    expect(chart.className).not.toMatch(/opacity-/);
+    expect(chart.querySelector(".text-text-disabled")).toHaveTextContent("Price bars");
+
+    fireEvent.click(chart);
+    expect(addPanel).not.toHaveBeenCalled();
   });
 });
