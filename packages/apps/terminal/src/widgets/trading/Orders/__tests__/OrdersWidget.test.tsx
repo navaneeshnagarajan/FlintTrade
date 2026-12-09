@@ -263,6 +263,21 @@ describe("OrdersWidget", () => {
     expect(screen.getByText("complete")).toBeInTheDocument();
   });
 
+  it("shows Chart in the last Source column and a dash for any other order", () => {
+    mockUseOrders.mockReturnValue(queryResult({
+      data: [
+        { ...OPEN_ORDER, strategy: "Chart" },
+        { ...COMPLETE_ORDER, strategy: "FlintOrderPad" },
+      ],
+    }));
+    renderWidget();
+
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.at(-1)).toBe("Source");
+    expect(screen.getByText("Chart")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
   it("sorts decimal order prices and quantities numerically while preserving broker display values", () => {
     mockUseOrders.mockReturnValue(queryResult({
       data: [
