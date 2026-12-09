@@ -4,14 +4,20 @@
 
 import { OrderApiError } from "@/services/api";
 
-export interface LayaAdmissionNotice {
-  kind: "deny" | "clamp";
-  /** Deny headline, or the server clamp sentence. */
-  headline: string;
-  reason: string;
-  limitsLine: string | null;
-  appliedQuantity: number | null;
-}
+export type LayaAdmissionNotice =
+  | {
+      kind: "deny";
+      /** The server reason as returned, or the fixed refusal when it sent none. */
+      reason: string;
+      limitsLine: string | null;
+      appliedQuantity: null;
+    }
+  | {
+      kind: "clamp";
+      /** The server clamp sentence. */
+      headline: string;
+      appliedQuantity: number | null;
+    };
 
 function readRecord(body: unknown): Record<string, unknown> | null {
   if (!body || typeof body !== "object") return null;
@@ -60,7 +66,6 @@ export function layaNoticeFromOrderError(
       : readMaxQuantity(body);
     return {
       kind: "deny",
-      headline: "Denied by decision model",
       reason: reason || LAYA_DENIED_NO_REASON,
       limitsLine: max === null ? null : `Max quantity ${max}.`,
       appliedQuantity: null,
@@ -72,8 +77,7 @@ export function layaNoticeFromOrderError(
       : LAYA_DECISION_UNVERIFIED;
     return {
       kind: "deny",
-      headline: message,
-      reason: "",
+      reason: message,
       limitsLine: null,
       appliedQuantity: null,
     };
@@ -88,17 +92,16 @@ export function layaNoticeFromOrderError(
     return {
       kind: "clamp",
       headline,
-      reason: "",
-      limitsLine: null,
       appliedQuantity: applied,
     };
   }
   return null;
 }
 
-/** The deny lines as they read on screen, in order, on one line. */
+/** The notice as it reads on screen, on one line. */
 export function layaDenialText(notice: LayaAdmissionNotice): string {
-  return [notice.headline, notice.reason, notice.limitsLine].filter(Boolean).join(" ");
+  if (notice.kind === "clamp") return notice.headline;
+  return [notice.reason, notice.limitsLine].filter(Boolean).join(" ");
 }
 
 export const LAYA_DEGRADED_LIMITS = "Decision model degraded. Tighter limits apply.";

@@ -746,10 +746,9 @@ carries no proof, the refusal code is `decision_model_unverified` and the decisi
 Down before an in-flight probe can publish Ready. An empty note is
 uncertain and is not a hard reject:
 Practice clamps and Live denies. The Practice server reason is "Decision model uncertain. Quantity held to the tighter limit." The Live server
-reason is "Decision model uncertain. Live stays closed." On a denial, Order Pad
-and Quick Trade show that server reason inside one alert (`role="alert"`),
-the only live region. The reason line is named "Decision model check" and is not
-its own status.
+reason is "Decision model uncertain. Live stays closed." On a denial, Order Pad, Positions
+and Quick Trade show that server reason as one line inside one alert (`role="alert"`),
+the only live region, then ` Max quantity N.` when the server sends a quantity limit. There is no headline.
 A clamp is only when the requested quantity is greater than the allowed one. The desk clamp
 sentence is "Not placed. Decision model allows up to N." Place N sends that
 quantity. On Order Pad, "Review Practice order" then shows the placed
@@ -938,8 +937,8 @@ that do not refuse an order show only `lot_unknown_message`:
 `The lot size for <name> isn't verified.` The Order Pad also shows a lot-multiple refusal once, inline:
 `Quantity must be a multiple of the lot size (N).`
 A quantity that is not a positive multiple of the lot is refused before
-the decision model, with HTTP 400 `quantity_admission`. NIFTY 1,800, BANKNIFTY 900,
-FINNIFTY 1,800, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each
+the decision model, with HTTP 400 `quantity_admission`. NIFTY 1,800, BANKNIFTY 600,
+FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each
 refuse an order above the cap with that HTTP 400 and code
 `quantity_admission`. A broker `freeze_qty` on the body refuses the same
 way and is used ahead of that table. `message` is
@@ -947,8 +946,7 @@ way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when the lot size is known,
 and the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, and BANKEX options 900 are
-unverified and do not refuse when the body has no `freeze_qty`. Above
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. Above
 one of them, the Order Pad shows one line under Quantity,
 `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`,
 and the order continues. `{symbol}` is that index. `{freeze}` is that

@@ -12,22 +12,12 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { z } from "zod";
 import {
-  createPendingOrderStore,
-  onPendingOrderOutcomesCleared,
-  ORDER_PENDING_CANCELS_PREFIX,
-} from "@/lib/pendingOrderStore";
-
-const pendingCancelSchema = z.object({
-  orderId: z.string().min(1),
-  receivedAt: z.number().finite(),
-  listUpdatedAt: z.number().finite(),
-});
-
-export type PendingOrderCancel = z.infer<typeof pendingCancelSchema>;
-
-const store = createPendingOrderStore(ORDER_PENDING_CANCELS_PREFIX, pendingCancelSchema);
+  onPendingCancelsAdded,
+  pendingCancelStore as store,
+  type PendingOrderCancel,
+} from "@/lib/pendingOrderCancels";
+import { onPendingOrderOutcomesCleared } from "@/lib/pendingOrderStore";
 
 export type PendingCancelSettlement = "cancelled" | "open" | "ended";
 
@@ -36,13 +26,15 @@ interface Options<Row> {
   /** Rows from the latest successful, complete order read. Null while unavailable. */
   rows: readonly Row[] | null;
   dataUpdatedAt: number;
+  /** When the read behind `rows` began. */
+  dataStartedAt: number;
   orderId: (row: Row) => string | null;
   settle: (row: Row) => PendingCancelSettlement;
   onConfirmed: (orderId: string) => void;
 }
 
 export function usePendingOrderCancels<Row>({
-  scope, rows, dataUpdatedAt, orderId, settle, onConfirmed,
+  scope, rows, dataUpdatedAt, dataStartedAt, orderId, settle, onConfirmed,
 }: Options<Row>) {
   const [state, setState] = useState(() => ({ scope, pending: store.read(scope) }));
   const [confirmed, setConfirmed] = useState<{ scope: string; ids: string[] }>({ scope, ids: [] });
@@ -76,6 +68,22 @@ export function usePendingOrderCancels<Row>({
     setLeft((current) => ({ scope: current.scope, ids: current.ids.filter((item) => item !== id) }));
   }, [update]);
 
+  useEffect(() => onPendingCancelsAdded((addedScope, added) => {
+    const ids = added.map((record) => record.orderId);
+    setState((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      pending: [...current.pending.filter((record) => !ids.includes(record.orderId)), ...added],
+    }));
+    setConfirmed((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      ids: current.ids.filter((item) => !ids.includes(item)),
+    }));
+    setLeft((current) => (current.scope !== addedScope ? current : {
+      scope: current.scope,
+      ids: current.ids.filter((item) => !ids.includes(item)),
+    }));
+  }), []);
+
   const confirm = useCallback((id: string) => {
     update((pending) => (pending.some((record) => record.orderId === id)
       ? pending.filter((record) => record.orderId !== id)
@@ -93,6 +101,7 @@ export function usePendingOrderCancels<Row>({
     let changed = false;
     const next = state.pending.filter((record) => {
       if (!(dataUpdatedAt > record.receivedAt) || !(dataUpdatedAt > record.listUpdatedAt)) return true;
+      if (record.sentAt !== undefined && !(dataStartedAt > record.sentAt)) return true;
       const row = rows.find((candidate) => orderId(candidate) === record.orderId);
       // A newer complete list without the order does not say it was cancelled.
       if (!row) {
@@ -121,7 +130,7 @@ export function usePendingOrderCancels<Row>({
         ids: [...current.ids.filter((id) => !settledLeft.includes(id)), ...settledLeft],
       }));
     }
-  }, [rows, dataUpdatedAt, scope, state, orderId, settle, onConfirmed, update]);
+  }, [rows, dataUpdatedAt, dataStartedAt, scope, state, orderId, settle, onConfirmed, update]);
 
   return {
     pending: state.scope === scope ? state.pending : [],
