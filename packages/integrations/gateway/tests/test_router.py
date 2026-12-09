@@ -8,6 +8,7 @@ adapter (contract §8.0) and its one-shot gate has not already been consumed.
 from __future__ import annotations
 
 import asyncio
+import time
 import types
 from datetime import datetime, timezone
 
@@ -1015,3 +1016,32 @@ async def test_live_modify_and_cancel_throttle_refusals_use_action_messages(
     assert adapter.placed == []
     assert adapter.modified == []
     assert adapter.cancelled == []
+
+
+async def test_dhan_order_budget_names_the_refused_action_and_never_refuses_a_cancel(
+    *, backend_lease_factory
+) -> None:
+    adapter = _FakeAdapter()
+    router = _router(adapter, backend_lease_factory=backend_lease_factory)
+    for _ in range(10):
+        router._order_budget.record("dhan", now=time.monotonic())
+
+    place_order = _order()
+    with pytest.raises(OrderBudgetExceeded) as place:
+        await router.place_order(
+            _request_ctx(),
+            adapter_id="dhan",
+            account_id="acct-1",
+            order=place_order,
+            safety_ctx=_mint(place_order, backend_lease_factory=backend_lease_factory),
+        )
+    assert str(place.value) == "Dhan · Not placed. Limit is 10 orders per second. Retry in 1 second."
+
+    with pytest.raises(OrderBudgetExceeded) as modify:
+        await _modify(router, "OID-1", backend_lease_factory=backend_lease_factory)
+    assert str(modify.value) == "Dhan · Not modified. Limit is 10 orders per second. Retry in 1 second."
+    assert adapter.placed == []
+    assert adapter.modified == []
+
+    await _cancel(router, "OID-1", backend_lease_factory=backend_lease_factory)
+    assert adapter.cancelled == ["OID-1"]

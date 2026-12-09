@@ -4,7 +4,7 @@
  * screen-reader users reach it with Tab.
  */
 
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,12 +21,40 @@ interface DisabledReasonProps {
   children: ReactNode;
 }
 
+function isKeyboardFocus(element: HTMLElement): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
 export function DisabledReason({ reason, className, children }: DisabledReasonProps) {
+  const [open, setOpen] = useState(false);
+  const focused = useRef(false);
+  const dismissed = useRef(false);
+
+  // Tab can scroll the panel, and a scroll closes a Radix tooltip. While the
+  // span has focus the reason stays open until Escape or blur.
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      setOpen(true);
+      return;
+    }
+    if (focused.current && !dismissed.current) return;
+    setOpen(false);
+  };
+
   return (
     <TooltipProvider delayDuration={200}>
-      <Tooltip>
+      <Tooltip open={open} onOpenChange={handleOpenChange}>
         <TooltipTrigger asChild>
-          <span tabIndex={reason ? 0 : undefined} className={className}>
+          <span
+            tabIndex={reason ? 0 : undefined}
+            className={className}
+            onFocus={(event) => { focused.current = isKeyboardFocus(event.currentTarget); dismissed.current = false; }}
+            onBlur={() => { focused.current = false; dismissed.current = false; setOpen(false); }}
+          >
             {children}
           </span>
         </TooltipTrigger>
@@ -34,6 +62,7 @@ export function DisabledReason({ reason, className, children }: DisabledReasonPr
           <TooltipContent
             side="top"
             className="bg-surface-card border-border-default text-text-secondary text-xs max-w-52"
+            onEscapeKeyDown={() => { dismissed.current = true; setOpen(false); }}
           >
             {reason}
           </TooltipContent>
