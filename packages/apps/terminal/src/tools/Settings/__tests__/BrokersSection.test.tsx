@@ -1892,6 +1892,21 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
     await waitFor(() => expect(screen.getAllByText(/^Not sent\. Retry in [1-5]s\.$/).length).toBeGreaterThan(1));
   });
 
+  it("keeps Set primary focusable and muted while the request runs, and sends it once", async () => {
+    listed(makeNativeAccount({ account_id: "UPX1", status: "connected", is_primary: false }));
+    (setPrimaryBrokerAccount as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
+    renderSection();
+
+    const star = await screen.findByLabelText(/set dhan UPX1 as primary/i);
+    fireEvent.click(star);
+
+    await waitFor(() => expect(star).toHaveAttribute("aria-disabled", "true"));
+    expect(star).toHaveClass("text-text-muted");
+    expect(star).not.toBeDisabled();
+    fireEvent.click(star);
+    expect(setPrimaryBrokerAccount).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a held Disconnect focusable and muted without dimming", async () => {
     listed(makeNativeAccount({ status: "disconnected", sign_in: "unconfirmed" }));
     renderSection();

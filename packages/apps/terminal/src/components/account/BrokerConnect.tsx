@@ -213,6 +213,19 @@ export interface BrokerConnectProps {
   pollAccounts?: boolean;
 }
 
+const HELD_CLASS = "cursor-not-allowed text-text-muted";
+
+/** A control that stays focusable while its request runs: muted, aria-disabled, and inert on click. */
+function whileHeld(held: boolean, action: () => void) {
+  return {
+    "aria-disabled": held ? ("true" as const) : undefined,
+    className: held ? HELD_CLASS : undefined,
+    onClick: () => {
+      if (!held) action();
+    },
+  };
+}
+
 export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
   const qc = useQueryClient();
   const captureResultFence = useAccountResultFence();
@@ -1006,8 +1019,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       variant="ghost"
                       size="sm"
                       aria-label={`Set ${brokerName} ${a.account_id} as primary`}
-                      onClick={() => setPrimaryMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                      disabled={setPrimaryMutation.isPending}
+                      {...whileHeld(setPrimaryMutation.isPending, () =>
+                        setPrimaryMutation.mutate({ adapter: a.broker, account: a.account_id }))}
                     >
                       <Star className="size-4" aria-hidden="true" />
                     </Button>
@@ -1035,8 +1048,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       variant="ghost"
                       size="sm"
                       aria-label={`Re-authenticate ${a.broker} ${a.account_id}`}
-                      onClick={() => reloginMutation.mutate({ adapter: a.broker, account: a.account_id })}
-                      disabled={reloginMutation.isPending}
+                      {...whileHeld(reloginMutation.isPending, () =>
+                        reloginMutation.mutate({ adapter: a.broker, account: a.account_id }))}
                     >
                       <RefreshCw
                         className={`size-4 ${reloginMutation.isPending ? "animate-spin" : ""}`}
@@ -1053,7 +1066,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                             size="sm"
                             aria-label={`Disconnect ${brokerName} ${a.account_id}`}
                             aria-disabled="true"
-                            className="cursor-not-allowed text-text-muted"
+                            className={HELD_CLASS}
                           >
                             <Trash2 className="size-4" aria-hidden="true" />
                           </Button>
@@ -1068,12 +1081,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                       variant="ghost"
                       size="sm"
                       aria-label={`Disconnect ${brokerName} ${a.account_id}`}
-                      aria-disabled={removeMutation.isPending ? "true" : undefined}
-                      className={removeMutation.isPending ? "cursor-not-allowed text-text-muted" : undefined}
-                      onClick={() => {
-                        if (removeMutation.isPending) return;
-                        removeMutation.mutate({ adapter: a.broker, account: a.account_id });
-                      }}
+                      {...whileHeld(removeMutation.isPending, () =>
+                        removeMutation.mutate({ adapter: a.broker, account: a.account_id }))}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
                     </Button>
