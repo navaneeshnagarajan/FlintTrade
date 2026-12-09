@@ -65,7 +65,7 @@ const REPO_ROOT_FILES = new Set([
   'VERSION',
   'CHANGELOG.md',
   'CONTRIBUTING.md',
-  'disclaimer.md',
+  'DISCLAIMER.md',
   'flint.toml',
   'README.md',
   'SECURITY.md',

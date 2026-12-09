@@ -7,7 +7,7 @@
  * Scanned surfaces:
  *   1. Every generated docs-index entry (docs[].content and
  *      packages[].content) — what the site and docs MCP actually publish.
- *   2. The repo files README.md, CHANGELOG.md, disclaimer.md, PLAN.md,
+ *   2. The repo files README.md, CHANGELOG.md, DISCLAIMER.md, PLAN.md,
  *      ROADMAP.md, RETICLE.md, and every docs/*.md and docs/*.mdx on disk.
  */
 
@@ -94,7 +94,7 @@ describe('no private references on public surfaces', () => {
   });
 
   it('keeps repo-root markdown and docs/ free of private references', () => {
-    const rootFiles = ['README.md', 'CHANGELOG.md', 'disclaimer.md', 'PLAN.md', 'ROADMAP.md', 'RETICLE.md'];
+    const rootFiles = ['README.md', 'CHANGELOG.md', 'DISCLAIMER.md', 'PLAN.md', 'ROADMAP.md', 'RETICLE.md'];
     const files = [
       ...rootFiles.map((file) => resolve(REPO_ROOT, file)),
       ...listMarkdownFiles(resolve(REPO_ROOT, 'docs')),

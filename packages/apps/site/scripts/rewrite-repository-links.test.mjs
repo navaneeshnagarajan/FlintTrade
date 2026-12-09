@@ -27,7 +27,7 @@ function rewriteOptions(overrides = {}) {
     ...GITHUB,
     docRouteBySourcePath: new Map([
       ['docs/DESKTOP.md', '/docs/desktop'],
-      ['disclaimer.md', '/docs/disclaimer'],
+      ['DISCLAIMER.md', '/docs/disclaimer'],
       ['docs/setup/linux.md', '/docs/setup/linux'],
     ]),
     repositoryFileUrls: new Map(),
@@ -63,7 +63,7 @@ describe('rewriteRepositoryLink', () => {
   });
 
   it('keeps generated docs pages on-site instead of sending them to GitHub', () => {
-    expect(rewriteRepositoryLink('../disclaimer.md', 'docs/USER_GUIDE.md', rewriteOptions())).toBe(
+    expect(rewriteRepositoryLink('../DISCLAIMER.md', 'docs/USER_GUIDE.md', rewriteOptions())).toBe(
       '/docs/disclaimer',
     );
     expect(rewriteRepositoryLink('../DESKTOP.md', 'docs/setup/QUICKSTART.md', rewriteOptions())).toBe(

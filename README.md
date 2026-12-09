@@ -54,7 +54,7 @@ Practice mode and example data work without a broker. The public roadmap is
 Desktop, source, Docker, uninstall and the site-unreachable fallback: [Install options](docs/setup/install-options.md).
 
 > [!WARNING]
-> v0.0.1 is pre-release and not production ready. Trading involves the risk of loss, and nothing here is financial advice. Read the [disclaimer](disclaimer.md) before enabling Live mode.
+> v0.0.1 is pre-release and not production ready. Trading involves the risk of loss, and nothing here is financial advice. Read the [disclaimer](DISCLAIMER.md) before enabling Live mode.
 
 ## Desk
 

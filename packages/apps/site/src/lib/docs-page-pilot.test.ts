@@ -223,7 +223,7 @@ describe('docs.page pilot publication guards', () => {
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/DEVELOPER_GUIDE.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/CI.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/ORDER_SAFETY.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/disclaimer.md',
+      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/DISCLAIMER.md',
     ];
     for (const url of required) {
       expect(allContent).toContain(url);

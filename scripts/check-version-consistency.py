@@ -25,7 +25,7 @@ CARGO_MANIFESTS = [
 
 CURRENT_TAG_FILES = [
     "README.md",
-    "disclaimer.md",
+    "DISCLAIMER.md",
     "PLAN.md",
     "docs/ARCHITECTURE.md",
     "docs/DESKTOP.md",
