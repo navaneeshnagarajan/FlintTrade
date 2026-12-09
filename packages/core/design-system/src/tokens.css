@@ -112,7 +112,7 @@
     --color-surface-elevated: #161a1f;
     --color-surface-hover: #1c2127;
     --color-surface-active: #2e2e3a;
-    --color-surface-stripe: #0e0e16;
+    --color-surface-stripe: var(--color-surface-card);
     --color-border-default: #2f3842;
     --color-border-subtle: #232a31;
     --color-border-strong: #3a3a4a;
@@ -386,7 +386,7 @@ html.theme-light .text-blue-500 {
   --radius-xl: calc(var(--radius) + 4px);
 
   /* --- Fonts (3-tier: heading / body / data) --- */
-  --font-heading: 'Geist', system-ui, sans-serif;
+  --font-heading: var(--font-sans);
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 

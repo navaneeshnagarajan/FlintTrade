@@ -76,7 +76,7 @@ export default function TickerBar({ mode = "marquee" }: TickerBarProps) {
       data-testid="ticker-strip"
     >
       <div className="h-7 flex items-center overflow-hidden">
-        <div className="flex items-center px-1.5 shrink-0 border-r border-border-default h-full">
+        <div className="flex items-center px-2 shrink-0 border-r border-border-default h-full">
           <FeedFreshnessChip />
         </div>
 

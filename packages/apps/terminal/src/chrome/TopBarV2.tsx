@@ -128,7 +128,7 @@ function MarketSessionStatus() {
   return (
     <div className="flex items-center gap-1 shrink-0">
       <div
-        className="flex items-center gap-1.5 rounded-md px-1.5 py-0.5"
+        className="flex items-center gap-1.5 rounded-md px-2 py-0.5"
         aria-label={`Market status: ${label}`}
         title={
           statusInfo.status === "closed" || statusInfo.status === "unavailable"
@@ -163,7 +163,7 @@ function MarketSessionStatus() {
       </div>
       {statusInfo.foSecondary ? (
         <div
-          className="flex items-center rounded-md border border-border-default px-1.5 py-0.5"
+          className="flex items-center rounded-md border border-border-default px-2 py-0.5"
           aria-label={statusInfo.foSecondary}
           title={statusInfo.foSecondary}
           data-testid="fo-session-status"
@@ -320,7 +320,7 @@ function SearchButton({ variant = "field" }: { variant?: "field" | "row" }) {
         Search symbols, pages, commands…
       </span>
       <kbd
-        className="hidden shrink-0 items-center rounded border border-border-default px-1.5 py-px font-mono text-xxs text-text-muted sm:inline-flex"
+        className="hidden shrink-0 items-center rounded border border-border-default px-2 py-px font-mono text-xxs text-text-muted sm:inline-flex"
         aria-hidden="true"
       >
         {shortcutHint}

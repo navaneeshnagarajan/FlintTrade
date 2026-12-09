@@ -251,7 +251,7 @@ export default function AppLayout() {
 
   return (
     <WorkspaceChromeTarget.Provider value={workspaceChrome}>
-    <div className="ft-workspace relative flex h-dvh min-h-0 flex-col bg-surface-base">
+    <div className="ft-workspace relative flex h-dvh min-h-0 flex-col bg-surface-base" data-mode={mode}>
       {/* Skip link — visible on focus with AA-compliant contrast (Issue #61).
           bg-accent is a high-saturation colour; text-white guarantees 4.5:1+. */}
       <a

@@ -428,7 +428,7 @@ const storeImpl: StateCreator<
       style.setProperty("--glass-l2-bg", glass ? "rgba(255,255,255,0.030)" : variant.colors.cardHover);
       style.setProperty("--glass-l2-border", "rgba(255,255,255,0.060)");
       style.setProperty("--glass-l3-bg", glass ? "rgba(255,255,255,0.060)" : variant.colors.cardHover);
-      style.setProperty("--glass-chrome-bg", "rgba(12,12,20,0.85)");
+      style.setProperty("--glass-chrome-bg", glass ? "rgba(12,12,20,0.85)" : variant.colors.card);
       style.setProperty("--glass-chrome-border", "rgba(255,255,255,0.05)");
       style.setProperty("--glass-hover-border", "rgba(255,255,255,0.09)");
       style.setProperty("--glass-hover-shadow", "0 8px 32px rgba(0,0,0,0.30)");
@@ -458,7 +458,7 @@ const storeImpl: StateCreator<
       variant.colors.elevated ?? elevatedSurfaceColour(variant.colors.card),
     );
     style.setProperty("--color-surface-floating", variant.colors.cardHover);
-    style.setProperty("--color-surface-stripe",   hexToRgba(variant.colors.base, 0.50));
+    style.setProperty("--color-surface-stripe",   variant.colors.card);
     style.setProperty("--color-surface-hover",    variant.colors.cardHover);
     style.setProperty("--color-surface-active",   variant.colors.cardHover);
 

@@ -2102,8 +2102,8 @@ export function FlintScatterChart({
 }
 
 function trackerToneClass(tone: FlintTrackerTone): string {
-  if (tone === "profit") return "bg-profit/75 shadow-[0_0_12px_rgba(52,211,153,0.22)]"
-  if (tone === "loss") return "bg-loss/75 shadow-[0_0_12px_rgba(248,113,113,0.2)]"
+  if (tone === "profit") return "bg-profit/75"
+  if (tone === "loss") return "bg-loss/75"
   return "bg-surface-elevated"
 }
 
@@ -2124,7 +2124,7 @@ export function FlintSegmentTracker({
         <div
           key={segment.key ?? `${segment.tone}-${index}`}
           title={segment.label}
-          className={cn("h-full min-w-2 flex-1 rounded-[3px]", trackerToneClass(segment.tone))}
+          className={cn("h-full min-w-2 flex-1 rounded-sm", trackerToneClass(segment.tone))}
           aria-hidden="true"
         />
       ))}

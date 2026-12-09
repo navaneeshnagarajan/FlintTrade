@@ -46,7 +46,7 @@ export function OrderFlowQualityBadge({ data }: OrderFlowQualityBadgeProps) {
   return (
     <Badge
       variant="outline"
-      className={`h-5 shrink-0 whitespace-nowrap px-1.5 text-xs ${presentation.className}`}
+      className={`h-5 shrink-0 whitespace-nowrap px-2 text-xs ${presentation.className}`}
       aria-label={accessibleLabel}
       title={accessibleLabel}
     >

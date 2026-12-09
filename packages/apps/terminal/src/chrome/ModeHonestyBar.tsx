@@ -42,7 +42,7 @@ function ExampleSessionAction() {
       variant="ghost"
       size="sm"
       onClick={() => navigate("/setup")}
-      className="h-6 shrink-0 px-1.5 text-xs text-info hover:bg-info/10 hover:text-info"
+      className="h-6 shrink-0 px-2 text-xs text-info hover:bg-info/10 hover:text-info"
       data-testid="mode-bar-setup"
     >
       Create your account →

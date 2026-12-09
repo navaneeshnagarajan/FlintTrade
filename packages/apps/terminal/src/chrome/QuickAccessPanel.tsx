@@ -190,7 +190,7 @@ function ConnectionCard({ connected, practiceMode, exploreMode, wsFailure }: Con
         {practiceMode && (
           <Badge
             variant="outline"
-            className="text-xxs px-1.5 py-0 border-amber-500/50 text-amber-400 bg-amber-500/10"
+            className="text-xxs px-2 py-0 border-amber-500/50 text-amber-400 bg-amber-500/10"
           >
             Practice
           </Badge>

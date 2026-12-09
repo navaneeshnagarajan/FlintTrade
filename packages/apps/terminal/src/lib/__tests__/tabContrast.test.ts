@@ -43,7 +43,7 @@ const terminalCss = readFileSync(
 /** Primary percentage on `--fl-color-tab-unselected`, as CSS writes it. */
 function declaredPrimaryWeight(css: string): number {
   const match = css.match(
-    /--fl-color-tab-unselected:\s*color-mix\(\s*in srgb\s*,\s*var\(\s*--color-text-primary\s*,\s*#[0-9a-fA-F]{3,8}\s*\)\s*(\d+(?:\.\d+)?)%/,
+    /--fl-color-tab-unselected:\s*color-mix\(\s*in srgb\s*,\s*var\(\s*--color-text-primary\s*\)\s*(\d+(?:\.\d+)?)%/,
   );
   if (!match) {
     throw new Error("terminal.css is missing the --fl-color-tab-unselected color-mix");

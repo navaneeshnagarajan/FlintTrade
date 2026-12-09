@@ -24,7 +24,7 @@ export function ExampleDataBadge({ className, label = EXAMPLE_LABEL }: ExampleDa
       data-testid="example-data-badge"
       title="Example figures"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded border border-warning/30 px-1.5 py-0.5 text-xxs font-medium text-[var(--color-warning-text,var(--color-warning))]",
+        "inline-flex shrink-0 items-center gap-1 rounded border border-warning/30 px-2 py-0.5 text-xxs font-medium text-[var(--color-warning-text,var(--color-warning))]",
         className,
       )}
     >

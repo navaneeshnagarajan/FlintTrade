@@ -17,7 +17,7 @@ export function LocalHelp() {
   const location = useLocation();
   const app = APPS.find(item => item.id === appForPath(location.pathname));
   useEffect(() => { const toggle = () => setOpen(value => !value); window.addEventListener(TOGGLE_AI_TUTOR_EVENT, toggle); return () => window.removeEventListener(TOGGLE_AI_TUTOR_EVENT, toggle); }, []);
-  const trigger = <DialogTrigger asChild><Button variant="outline" size="sm" className={footer ? "h-6 shrink-0" : "fixed bottom-12 right-4 z-30"} aria-label="Open local help" onClick={() => setOpen(true)}><BookOpen size={14} />Help</Button></DialogTrigger>;
+  const trigger = <DialogTrigger asChild><Button variant="outline" size="sm" className={footer ? "h-6 shrink-0 px-2" : "fixed bottom-12 right-4 z-30 px-2"} aria-label="Open local help" onClick={() => setOpen(true)}><BookOpen size={14} />Help</Button></DialogTrigger>;
   return <>
     <Dialog open={open} onOpenChange={setOpen}>
       {footer ? createPortal(trigger, footer) : trigger}

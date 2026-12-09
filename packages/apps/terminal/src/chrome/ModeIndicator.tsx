@@ -62,11 +62,11 @@ export interface ModeIndicatorProps {
 
 const CHIP_CLASS = {
   example:
-    "h-7 gap-1 px-2.5 rounded text-xs font-medium font-heading bg-text-muted/15 text-text-secondary border border-text-muted/25 hover:bg-text-muted/25 hover:text-text-secondary",
+    "h-7 gap-1 px-2.5 rounded text-xs font-medium bg-transparent border border-[var(--color-mode-example)] text-[var(--color-mode-example)]",
   practice:
-    "h-7 gap-1 px-2.5 rounded text-xs font-medium font-heading bg-amber-500/15 text-[var(--color-practice-chip)] border border-amber-500/30 hover:bg-amber-500/25 hover:text-[var(--color-practice-chip)]",
+    "h-7 gap-1 px-2.5 rounded text-xs font-medium bg-transparent border border-[var(--color-mode-practice)] text-[var(--color-mode-practice)]",
   live:
-    "h-7 gap-1 px-2.5 rounded text-xs font-medium font-heading bg-profit/20 text-[var(--color-live-chip)] border border-profit/40 hover:bg-profit/30 hover:text-[var(--color-live-chip)]",
+    "h-7 gap-1 px-2.5 rounded text-xs font-medium bg-transparent border border-[var(--color-mode-live)] text-[var(--color-mode-live)]",
 } as const;
 
 export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorProps = {}) {
