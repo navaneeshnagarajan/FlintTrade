@@ -745,7 +745,7 @@ reject. The server reason for that Practice clamp is **Decision model uncertain.
 Live denial is **Decision model uncertain. Live stays closed.** When the
 requested quantity is greater than the allowed one, the Order Pad
 clamp notice shows the clamp sentence below, not the Practice reason line.
-**Deny.** Order Pad, Positions and Quick Trade show one 12px line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The denial is one alert (`role="alert"`), the only live region. There is no headline. A Down refusal does not include ` Max quantity N.` The reason
+**Deny.** Order Pad, Positions and Quick Trade show one line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The denial is one alert (`role="alert"`), the only live region. There is no headline. A Down refusal does not include ` Max quantity N.` The reason
 is **Not placed. Decision model is down. Start it from Status.** Order buttons
 stay off until the decision model or the mode changes; you can then retry. Kill All
 stays reachable. A single decision with no proof, while the chip is
@@ -2387,7 +2387,7 @@ Order Pad and Quick Trade show this under the order buttons. Positions shows the
 Order Ladder, and Option Chain may still show an order error
 as a toast.
 
-1. The denial is one 12px line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The
+1. The denial is one line: the server reason as returned, then ` Max quantity N.` when the server sends a quantity limit. When no reason comes back, the line is `Not placed. Decision model denied this order.` The
    denial is one alert (`role="alert"`), the only live region. Order
    buttons stay off until the decision model or the mode changes.
    The strip reads **Decision model is down. New orders are paused until it's ready. Closing positions still works.** when Live-facing status is Down. It mutes new Live orders. Practice is not muted by that strip. A

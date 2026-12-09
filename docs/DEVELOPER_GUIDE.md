@@ -747,7 +747,7 @@ Down before an in-flight probe can publish Ready. An empty note is
 uncertain and is not a hard reject:
 Practice clamps and Live denies. The Practice server reason is "Decision model uncertain. Quantity held to the tighter limit." The Live server
 reason is "Decision model uncertain. Live stays closed." On a denial, Order Pad, Positions
-and Quick Trade show that server reason as one 12px line inside one alert (`role="alert"`),
+and Quick Trade show that server reason as one line inside one alert (`role="alert"`),
 the only live region, then ` Max quantity N.` when the server sends a quantity limit. There is no headline.
 A clamp is only when the requested quantity is greater than the allowed one. The desk clamp
 sentence is "Not placed. Decision model allows up to N." Place N sends that
