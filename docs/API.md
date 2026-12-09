@@ -754,10 +754,10 @@ curl -X POST http://127.0.0.1:5100/api/v1/orders/place \
   -H "Authorization: Bearer $FLINTTRADE_PRACTICE_JWT" \
   -H "Content-Type: application/json" \
   -d '{
-    "symbol": "NIFTY",
+    "symbol": "RELIANCE",
     "exchange": "NSE",
     "action": "BUY",
-    "quantity": 50,
+    "quantity": 1,
     "price": 0,
     "product": "MIS",
     "order_type": "MARKET"
@@ -771,10 +771,10 @@ $params = @{
   Headers     = @{ Authorization = "Bearer $env:FLINTTRADE_PRACTICE_JWT" }
   ContentType = "application/json"
   Body        = '{
-    "symbol": "NIFTY",
+    "symbol": "RELIANCE",
     "exchange": "NSE",
     "action": "BUY",
-    "quantity": 50,
+    "quantity": 1,
     "price": 0,
     "product": "MIS",
     "order_type": "MARKET"
@@ -950,7 +950,7 @@ Errors:
 | HTTP | `code` | Meaning |
 |---|---|---|
 | 400 | none | `'entry' object is required`, `'<key>' must be a number`, `Entry price must be a number`, `order_type and pricetype must agree`, or `Provide exactly one of 'stoploss' or 'target' — a bracket needs one protective exit leg.` |
-| 400 | `mode_invalid` | The JWT `mode` claim is not `explore`, `practice` or `live`. |
+| 400 | `mode_invalid` | The JWT `mode` claim is not `explore` (Example), `practice` or `live`. |
 | 401 | `auth_required` | No valid JWT with a `mode` claim. |
 | 403 | `mode_blocked` | Example session. `Order placement disabled for Example.` |
 | 403 | `practice_unsupported` | Practice session. `Advanced orders (basket, split, options-strategy, bracket) are not yet available in Practice mode. Switch to Live with PIN verified, or use single-leg orders which support practice.` |

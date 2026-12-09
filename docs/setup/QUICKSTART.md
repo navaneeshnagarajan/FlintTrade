@@ -127,7 +127,7 @@ The same three lines run unchanged in Windows PowerShell. On POSIX,
 path and size, and the version. A running backend shows
 `API: responding on http://127.0.0.1:5100`. A stopped one shows
 `API: not responding on port 5100`. `python scripts/ft.py stop` stops the
-backend. `python scripts/ft.py test tests/test_public_repo_policy_surface.py`
+backend, or prints why the stop was refused. `python scripts/ft.py test tests/test_public_repo_policy_surface.py`
 runs one test file.
 
 A one-line install has the same targets through its launcher:

@@ -58,15 +58,16 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 
 ### Which brokers are available?
 
-The broker list offers Dhan and Kotak Neo. A broker session cannot be started
-from the terminal today. A native Dhan or Kotak Neo account shows Connected (read)
-after a read check succeeds. Live orders are not sent to any broker. Practice and
+The broker list offers Dhan and Kotak Neo. A native Dhan or Kotak Neo account
+shows Connected (read) after a read check succeeds. Live order placement stays
+disabled unless Live is unlocked and every safety layer passes. Practice and
 example data work without a broker. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
 
-You register a static IP with your broker before API orders are sent. You add the IP in your broker's developer console. See
+You register a static IP with your broker before API orders are sent. You add
+the IP in your broker's developer console. See
 [Broker static IP](USER_GUIDE.md#broker-static-ip) and
 [Static IP setup](setup/static-ip-setup.md).
 

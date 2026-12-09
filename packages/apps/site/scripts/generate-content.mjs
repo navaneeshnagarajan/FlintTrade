@@ -265,6 +265,28 @@ async function withGenerationLock(task) {
   }
 }
 
+// Plain Markdown sources become .mdx pages, where a bare `{name}` is read as a
+// JavaScript expression. Escape braces outside fenced blocks and inline code.
+function escapeMdxBraces(markdown) {
+  let fence = null;
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const marker = line.match(/^\s*(`{3,}|~{3,})/);
+      if (marker) {
+        if (fence === null) fence = marker[1][0];
+        else if (marker[1][0] === fence) fence = null;
+        return line;
+      }
+      if (fence !== null) return line;
+      return line
+        .split(/(`+[^`]*`+)/)
+        .map((part) => (part.startsWith('`') ? part : part.replace(/(?<!\\)([{}])/g, '\\$1')))
+        .join('');
+    })
+    .join('\n');
+}
+
 function normaliseMarkdown(markdown, sourcePath) {
   let value = markdown.replace(/\r\n/g, '\n');
 
@@ -274,6 +296,7 @@ function normaliseMarkdown(markdown, sourcePath) {
   value = value.replace(/\]\(docs\/screenshots\/([^)]+)\)/g, '](/flinttrade/screenshots/$1)');
   value = value.replace(/\]\(assets\/logo\.svg\)/g, '](/flinttrade/logo.svg)');
   value = value.replace(/\]\(docs\/assets\/logo\.svg\)/g, '](/flinttrade/logo.svg)');
+  if (!String(sourcePath ?? '').endsWith('.mdx')) value = escapeMdxBraces(value);
   value = rewriteMarkdownRepositoryLinks(value, sourcePath, linkRewriteOptions());
 
   return value;

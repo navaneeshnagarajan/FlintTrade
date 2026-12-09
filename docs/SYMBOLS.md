@@ -69,7 +69,7 @@ The expiry parser accepts three spellings:
 
 | Spelling | Example | Date |
 |---|---|---|
-| `DDMMMYY` | `29DEC26`, `9DEC26` | 29 December 2026, 9 December 2026 |
+| `DDMMMYY` | `29DEC26`, `5JAN27` | 29 December 2026, 5 January 2027 |
 | `YYMMDD` | `261229` | 29 December 2026 |
 | ISO date | `2026-12-29` | 29 December 2026 |
 
@@ -89,7 +89,8 @@ helper accepts these exchange codes and no others:
 | Commodities | `MCX`, `NCDEX` |
 | Index | `NSE_INDEX`, `BSE_INDEX` |
 
-Other exchange codes raise `Unknown exchange`.
+Other exchange codes raise `Unknown exchange`. FlintTrade covers NSE, BSE and MCX
+instruments.
 
 ## Where symbols are used
 
