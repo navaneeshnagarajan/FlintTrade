@@ -917,6 +917,17 @@ def test_version_scripts_enforce_strict_release_semver_and_truthful_channel_copy
         assert tag_pattern.fullmatch(tag) is None, tag
 
     disclaimer = apply_version["_release_disclaimer"]
+    copy_ts = (ROOT / "packages/core/design-system/src/brand/copy.ts").read_text(encoding="utf-8")
+    modes_line = re.search(
+        r'^export const BRAND_MODES_LINE = "([^"]*)";$',
+        copy_ts,
+        re.MULTILINE,
+    )
+    assert modes_line is not None
+    pre_release = disclaimer("v0.7.0")
+    assert modes_line.group(1) in pre_release
+    assert modes_line.group(1) in disclaimer("v0.7.0-beta.1")
+    assert "use Explore and Practice modes" not in pre_release
     assert "beta prerelease" in disclaimer("v0.7.0-beta.1")
     # Pre-1.0 (0.x) is never labelled stable: SemVer treats 0.x as unstable and
     # FlintTrade marks every 0.x release as a GitHub pre-release.

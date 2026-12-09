@@ -257,6 +257,7 @@ _OLD_BRAND_VARIANTS = (
     "Practice fills at a live price or the last stored close.",
     "Practice fills at a connected broker's live price during market hours.",
     "Practice fills at the live price from a connected broker.",
+    "use Explore and Practice modes",
 )
 _MODES_SURFACES = (
     ROOT / "readme.md",
@@ -323,6 +324,14 @@ def test_brand_lines_are_read_from_copy_ts() -> None:
         problems.extend(_old_variant_hits(path))
 
     problems.extend(_old_variant_hits(_SITE_HOME))
+
+    apply_version = ROOT / "scripts/apply-version.py"
+    apply_text = _read(apply_version)
+    if "packages/core/design-system/src/brand/copy.ts" not in apply_text:
+        problems.append("scripts/apply-version.py: does not read brand/copy.ts")
+    if "BRAND_MODES_LINE" not in apply_text:
+        problems.append("scripts/apply-version.py: does not use BRAND_MODES_LINE")
+    problems.extend(_old_variant_hits(apply_version))
 
     generators = (
         ROOT / "scripts/generate-package-readmes.py",
