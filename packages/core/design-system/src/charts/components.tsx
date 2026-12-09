@@ -2174,7 +2174,7 @@ export function FlintDonutBreakdown({
         {hasCenterContent && (
           <div className="flex h-full w-full flex-col items-center justify-center px-1 text-center">
             {centerValue !== undefined && (
-              <span className="font-mono text-[11px] font-semibold leading-tight text-text-primary">
+              <span className="font-mono text-xs font-semibold leading-tight text-text-primary">
                 {centerValue}
               </span>
             )}
@@ -2947,7 +2947,8 @@ export function FlintChartDrawingList<TTime = unknown>({
                 if (summary.locked) return
                 onDeleteDrawing(summary.id)
               }}
-              className="mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-loss disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+              aria-disabled={summary.locked}
+              className="mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border-default bg-surface-card text-text-muted transition-colors hover:bg-surface-hover hover:text-loss disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled"
             >
               <Trash2 size={10} />
             </button>
@@ -2984,9 +2985,10 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             aria-pressed={value.color === color.value}
             title={color.label}
             disabled={disabled}
+            aria-disabled={disabled}
             onClick={() => !disabled && onChange({ color: color.value })}
             className={cn(
-              "h-5 w-5 rounded-sm border transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100",
+              "h-5 w-5 rounded-sm border transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:hover:scale-100 disabled:hover:border-border-default disabled:hover:bg-surface-card",
               value.color === color.value ? "border-text-primary" : "border-border-default",
             )}
             style={{ backgroundColor: color.value }}
@@ -3004,9 +3006,10 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             aria-label={`Set drawing line style ${lineStyle}`}
             aria-pressed={value.lineStyle === lineStyle}
             disabled={disabled}
+            aria-disabled={disabled}
             onClick={() => !disabled && onChange({ lineStyle })}
             className={cn(
-              "flex h-5 w-7 items-center justify-center rounded border text-xxs leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-5 w-7 items-center justify-center rounded border text-xxs leading-none transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled",
               value.lineStyle === lineStyle
                 ? "border-accent/50 bg-accent/15 text-accent"
                 : "border-border-default text-text-muted hover:bg-surface-hover hover:text-text-primary",
@@ -3034,9 +3037,10 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             aria-label={`Set drawing line width ${lineWidth}`}
             aria-pressed={value.lineWidth === lineWidth}
             disabled={disabled}
+            aria-disabled={disabled}
             onClick={() => !disabled && onChange({ lineWidth })}
             className={cn(
-              "flex h-5 w-5 items-center justify-center rounded border font-mono text-xxs transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-5 w-5 items-center justify-center rounded border font-mono text-xxs transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled",
               value.lineWidth === lineWidth
                 ? "border-accent/50 bg-accent/15 text-accent"
                 : "border-border-default text-text-muted hover:bg-surface-hover hover:text-text-primary",
@@ -3067,7 +3071,7 @@ export function FlintChartDrawingInspector<TTime = unknown>({
   const locked = drawing.locked === true
 
   const actionButtonClass =
-    "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-border-default text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-text-muted"
+    "flex h-6 w-6 shrink-0 items-center justify-center rounded border border-border-default bg-surface-card text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-card disabled:text-text-disabled disabled:hover:border-border-default disabled:hover:bg-surface-card disabled:hover:text-text-disabled"
 
   return (
     <div
@@ -3125,6 +3129,7 @@ export function FlintChartDrawingInspector<TTime = unknown>({
         aria-label={`Delete selected ${label}`}
         title={locked ? "Locked drawing cannot be deleted" : `Delete ${label}`}
         disabled={locked}
+        aria-disabled={locked}
         onClick={() => !locked && onDeleteDrawing(drawing.id)}
         className={cn(actionButtonClass, "hover:text-loss")}
       >

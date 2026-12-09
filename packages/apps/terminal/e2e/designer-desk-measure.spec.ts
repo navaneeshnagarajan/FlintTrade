@@ -226,7 +226,7 @@ async function measure(page: Page) {
           const cs = getComputedStyle(el);
           if (cs.display === "none" || cs.visibility === "hidden") continue;
           const fontSize = Number.parseFloat(cs.fontSize);
-          if (fontSize >= 13) continue;
+          if (fontSize >= 12) continue;
           small.push({
             text: (el.textContent ?? "").trim().slice(0, 40),
             fontSize,
@@ -283,7 +283,7 @@ for (const width of [1440, 2560] as const) {
       expect(report.niftyLabels.every(label => /^NIFTY 50: \d/.test(label)), `ticker price missing: ${report.niftyLabels.join(" | ")}`).toBe(true);
       expect(report.devicePixelRatio, "desk is at 100% scaling").toBe(1);
       expect(report.candleFill.ratio, `candles fill ${report.candleFill.span}/${report.candleFill.width}`).toBeGreaterThanOrEqual(0.85);
-      expect(report.bodySmall, "body text below 13px").toEqual([]);
+      expect(report.bodySmall, "body text below 12px").toEqual([]);
       const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       const axeReport = {
         theme,

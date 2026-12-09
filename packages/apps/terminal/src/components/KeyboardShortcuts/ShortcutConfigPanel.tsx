@@ -109,7 +109,7 @@ const CATEGORY_ORDER: Array<HotkeyBinding["category"]> = [
 
 function KeyBadge({ token }: { token: string }) {
   return (
-    <kbd className="inline-flex items-center justify-center rounded border border-border-default bg-glass-l1 text-text-secondary font-mono text-[11px] leading-none select-none shrink-0 h-5 px-1.5 min-w-5">
+    <kbd className="inline-flex items-center justify-center rounded border border-border-default bg-glass-l1 text-text-secondary font-mono text-xs leading-none select-none shrink-0 h-5 px-1.5 min-w-5">
       {token}
     </kbd>
   );

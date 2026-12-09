@@ -25,7 +25,7 @@ export function AIPulseCard() {
         </div>
 
         {/* Regime badge — illustrative example, not a live regime call */}
-        <span className="self-start inline-block px-2 py-0.5 rounded-full text-[11px] font-medium bg-neutral-bg text-text-muted border border-neutral-border">
+        <span className="self-start inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-neutral-bg text-text-muted border border-neutral-border">
           Example regime
         </span>
 
@@ -41,7 +41,7 @@ export function AIPulseCard() {
         <button
           type="button"
           onClick={handleChatWithAI}
-          className="flex items-center gap-1.5 text-[11px] font-medium text-accent hover:opacity-80 transition-colors mt-auto"
+          className="flex items-center gap-1.5 text-xs font-medium text-accent hover:opacity-80 transition-colors mt-auto"
           aria-label="Open AI chat"
         >
           <MessageSquare size={12} aria-hidden="true" />

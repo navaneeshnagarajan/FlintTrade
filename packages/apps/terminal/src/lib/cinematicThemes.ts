@@ -4,7 +4,7 @@
  * CinematicTheme type system and 3 built-in presets (v4).
  *
  * v4 canonical themes (3 total):
- *   graphite  — default; neutral professional with emerald green accent
+ *   graphite  — default; neutral professional with a blue accent
  *   midnight  — deep navy canvas with sky-blue highlights
  *   ember     — warm dark canvas with amber/orange accent
  *
@@ -13,8 +13,8 @@
  * colors are chosen to meet WCAG AA 4.5:1 contrast ratio on the variant's
  * base background.
  *
- * Trading semantic colors (profit green, loss red, warning amber) are
- * CONSISTENT across all themes and both modes — they are never per-theme.
+ * Trading semantic colors (profit, loss, warning) are consistent across
+ * themes. Dark and light each have their own ink. They are never per-theme.
  *
  * Particle behaviors:
  *   drift  — slow horizontal / diagonal movement
@@ -54,6 +54,8 @@ export interface ThemeVariant {
     textSecondary: string;
     /** Disabled text */
     textDisabled: string;
+    /** Raised surface. Omitted themes keep the card-derived tray. */
+    elevated?: string;
     /**
      * Per-variant accent — the primary interactive color.
      * Dark variant: vibrant, high-saturation.
@@ -64,28 +66,28 @@ export interface ThemeVariant {
     accentText: string;
   };
   trading: {
-    /** Profit green — consistent across all themes */
-    profit: "#22c55e";
-    /** Loss red — consistent across all themes */
-    loss: "#ef4444";
-    /** Warning amber — consistent across all themes */
-    warning: "#f59e0b";
-    /** WCAG-safe profit text on light surfaces (green-700) */
+    /** Signed-up ink. Shared by every theme; dark and light differ. */
+    profit: string;
+    /** Signed-down ink. Shared by every theme; dark and light differ. */
+    loss: string;
+    /** Warning ink. Shared by every theme; dark and light differ. */
+    warning: string;
+    /** WCAG-safe profit text for the active mode. */
     profitText: string;
-    /** Stable label on the mode-resolved profit action background, not profit text.
-     * Optional only for persisted pre-contract custom themes; applyTheme supplies
-     * the mode fallback and bounds unsafe custom action pairs independently. */
+    /** Label on the buy fill. Optional on persisted pre-contract custom themes. */
     profitForeground?: string;
-    /** WCAG-safe loss text (same in both modes) */
+    /** WCAG-safe loss text for the active mode. */
     lossText: string;
-    /** Opaque loss action fill, darker than `loss`, so white labels meet 4.5:1.
-     * Optional only for persisted pre-contract custom themes; applyTheme
-     * supplies #991b1b when it is missing or the pair is below 4.5:1. */
+    /** Sell fill. Optional on persisted pre-contract custom themes; applyTheme
+     * supplies #c93838 when it is missing or the pair is below 4.5:1. */
     lossAction?: string;
-    /** Stable label on the loss action background. Optional for the same reason. */
+    /** Label on the sell fill. Optional for the same reason. */
     lossForeground?: string;
-    /** WCAG-safe warning text */
+    /** WCAG-safe warning text for the active mode. */
     warningText: string;
+    /** Candle body, border, and wick. Optional on persisted custom themes. */
+    candleUp?: string;
+    candleDown?: string;
   };
   /** 5 chart data colors for multi-series charts */
   chart: [string, string, string, string, string];
@@ -182,27 +184,31 @@ function hexRgba(hex: string, alpha: number): string {
 // ---------------------------------------------------------------------------
 
 const TRADING_DARK: ThemeVariant["trading"] = {
-  profit:      "#22c55e",
-  loss:        "#ef4444",
-  warning:     "#f59e0b",
-  profitText:  "#22c55e",  // green-500 passes 4.5:1 on dark surfaces
-  profitForeground: "#0a0a0f",
-  lossText:    "#ef4444",
-  lossAction:  "#991b1b",  // red-800 — white labels clear 4.5:1 on the fill
+  profit:      "#3ecf8e",
+  loss:        "#ff6b6b",
+  warning:     "#f5b041",
+  profitText:  "#3ecf8e",
+  profitForeground: "#ffffff",
+  lossText:    "#ff6b6b",
+  lossAction:  "#c93838",
   lossForeground: "#ffffff",
-  warningText: "#f59e0b",
+  warningText: "#f5b041",
+  candleUp:    "#2fb57a",
+  candleDown:  "#e5534b",
 };
 
 const TRADING_LIGHT: ThemeVariant["trading"] = {
-  profit:      "#22c55e",
-  loss:        "#ef4444",
-  warning:     "#f59e0b",
-  profitText:  "#166534",  // green-800 — safe on white and pale green tints
+  profit:      "#0f7a43",
+  loss:        "#c62828",
+  warning:     "#8a5a00",
+  profitText:  "#0f7a43",
   profitForeground: "#ffffff",
-  lossText:    "#991b1b",  // red-800 — safe on white and pale red tints
-  lossAction:  "#991b1b",
+  lossText:    "#c62828",
+  lossAction:  "#c93838",
   lossForeground: "#ffffff",
-  warningText: "#92400e",  // amber-800 — safe on white and pale amber tints
+  warningText: "#8a5a00",
+  candleUp:    "#13985a",
+  candleDown:  "#d64541",
 };
 
 // ---------------------------------------------------------------------------
@@ -213,21 +219,22 @@ const TRADING_LIGHT: ThemeVariant["trading"] = {
 const graphite: CinematicTheme = {
   id:          "graphite",
   name:        "Graphite",
-  description: "Neutral professional look with emerald green accent",
+  description: "Neutral professional look with a blue accent",
   icon:        "layers",
 
   dark: {
     colors: {
-      base:          "#0a0a0f",
-      card:          "#13141a",
-      cardHover:     "#1c1d25",
-      border:        "#25263a",
-      borderSubtle:  "#1a1b28",
-      text:          "#e8e8ed",
-      textMuted:     "#8a8aa2",
-      textSecondary: "#a6a6b8",
-      textDisabled:  "#55556e",
-      accent:        "#22c55e",   // emerald-500 — vibrant on dark
+      base:          "#0a0c0f",
+      card:          "#0f1216",
+      elevated:      "#161a1f",
+      cardHover:     "#1c2127",
+      border:        "#2f3842",
+      borderSubtle:  "#232a31",
+      text:          "#e7eaee",
+      textMuted:     "#8a939d",
+      textSecondary: "#aab2bb",
+      textDisabled:  "#8a939d",
+      accent:        "#5aa9ff",
       accentText:    "#0a0a0f",
     },
     trading:      TRADING_DARK,
@@ -252,16 +259,17 @@ const graphite: CinematicTheme = {
 
   light: {
     colors: {
-      base:          "#f5f5f7",
+      base:          "#f3f4f6",
       card:          "#ffffff",
-      cardHover:     "#eef7f2",
-      border:        "#d0d0da",
-      borderSubtle:  "#e4e4ec",
-      text:          "#18181b",
-      textMuted:     "#6b6b74",
-      textSecondary: "#52525b",
-      textDisabled:  "#a1a1aa",
-      accent:        "#166534",   // green-800 — readable on a 20% accent tint
+      elevated:      "#f7f8fa",
+      cardHover:     "#eef0f3",
+      border:        "#cdd2d8",
+      borderSubtle:  "#e1e4e8",
+      text:          "#111418",
+      textMuted:     "#5b6470",
+      textSecondary: "#3d4550",
+      textDisabled:  "#5b6470",
+      accent:        "#1a62bd",
       accentText:    "#ffffff",
     },
     trading:      TRADING_LIGHT,

@@ -54,7 +54,7 @@ function resetStore() {
     mode:          "system",
     customThemes:  [],
     reduceMotion:  false,
-    glass:         true,
+    glass:         false,
   });
 }
 
@@ -128,8 +128,8 @@ describe("v4 store defaults", () => {
     expect(useThemeStore.getState().activeThemeId).toBe("graphite");
   });
 
-  it("glass defaults to true (boolean)", () => {
-    expect(useThemeStore.getState().glass).toBe(true);
+  it("glass defaults to false", () => {
+    expect(useThemeStore.getState().glass).toBe(false);
     expect(typeof useThemeStore.getState().glass).toBe("boolean");
   });
 });
@@ -219,16 +219,16 @@ describe("v4 theme variant completeness", () => {
   for (const theme of CINEMATIC_THEMES) {
     it(`${theme.id} dark variant has trading semantics`, () => {
       expect(theme.dark.trading).toBeDefined();
-      expect(theme.dark.trading.profit).toBe("#22c55e");
-      expect(theme.dark.trading.loss).toBe("#ef4444");
-      expect(theme.dark.trading.warning).toBe("#f59e0b");
+      expect(theme.dark.trading.profit).toBe("#3ecf8e");
+      expect(theme.dark.trading.loss).toBe("#ff6b6b");
+      expect(theme.dark.trading.warning).toBe("#f5b041");
     });
 
     it(`${theme.id} light variant has trading semantics`, () => {
       expect(theme.light.trading).toBeDefined();
-      expect(theme.light.trading.profit).toBe("#22c55e");
-      expect(theme.light.trading.loss).toBe("#ef4444");
-      expect(theme.light.trading.warning).toBe("#f59e0b");
+      expect(theme.light.trading.profit).toBe("#0f7a43");
+      expect(theme.light.trading.loss).toBe("#c62828");
+      expect(theme.light.trading.warning).toBe("#8a5a00");
     });
 
     it(`${theme.id} dark variant has 5 chart colours`, () => {
@@ -261,16 +261,16 @@ describe("applyTheme v4 themes", () => {
       expect(document.documentElement.getAttribute("data-theme")).toBe(theme.id);
     });
 
-    it(`sets --color-profit to #22c55e for ${theme.id}`, () => {
+    it(`sets --color-profit to the shared dark ink for ${theme.id}`, () => {
       useThemeStore.setState({ activeThemeId: theme.id, mode: "dark" });
       useThemeStore.getState().applyTheme();
-      expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#22c55e");
+      expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#3ecf8e");
     });
 
-    it(`sets --color-loss to #ef4444 for ${theme.id}`, () => {
+    it(`sets --color-loss to the shared dark ink for ${theme.id}`, () => {
       useThemeStore.setState({ activeThemeId: theme.id, mode: "dark" });
       useThemeStore.getState().applyTheme();
-      expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#ef4444");
+      expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#ff6b6b");
     });
   }
 });
