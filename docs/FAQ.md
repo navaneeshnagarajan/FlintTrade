@@ -43,11 +43,10 @@ the [disclaimer](../disclaimer.md).
 
 Practice is a Mode with simulated fills and no real money. Practice fills orders
 locally. Orders never reach a broker. A fresh login opens in Practice.
-Example runs on sample data without a broker. Practice and Live use a connected
-broker's market data.
+Example runs on sample data without a broker.
 
-An order is admitted by the decision model first. Then Practice fills it at a
-live price or at the last stored close, or rests it until a live tick matches.
+An order is admitted by the decision model first. Then Practice fills it at the
+live price, or rests it until a live tick matches.
 See [Exercise the practice order path](API.md#61-exercise-the-practice-order-path).
 
 ### What is Example?
@@ -61,8 +60,8 @@ chip reads **Example** for a sample session. See [Product modes](product-modes.m
 
 The broker list offers Dhan and Kotak Neo. Live orders can't be sent to the
 broker. Broker-account writes return 503.
-Example runs on sample data without a broker. Practice and Live use a connected
-broker's market data. See
+Example runs on sample data without a broker. Practice fills at a connected
+broker's live price during market hours. See
 [First broker connection](USER_GUIDE.md#2-first-broker-connection).
 
 ### Do I need a static IP?
