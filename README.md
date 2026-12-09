@@ -61,7 +61,7 @@ FlintTrade is self-hosted trading software for manual, automated, algorithmic, a
 | **71 widgets** | Chart, option chain, OI, Greeks, IV smile, order pad, positions, orders, scanners |
 | **9 chart timeframes** | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D and 1W, with indicators and replay |
 | **1 Decision model** | Checks orders before they reach a broker. Starts Down; shows Ready, Degraded or Down. |
-| **2 brokers listed** | Dhan and Kotak Neo. Status and limits: [Compatibility](docs/COMPATIBILITY.md#brokers). |
+| **Brokers** | Supported brokers, status and limits: [Compatibility](docs/COMPATIBILITY.md#brokers). |
 
 ## Supported versions
 
