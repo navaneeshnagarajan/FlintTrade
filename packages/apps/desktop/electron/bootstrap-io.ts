@@ -2879,6 +2879,19 @@ function tarEntryMetadata(entry: tar.ReadEntry): ValidatedArchiveEntry {
   };
 }
 
+/**
+ * Feed an archive reader from a file stream and stop at the next chunk once the
+ * signal aborts. The reader pulls input on demand, so ending the iteration is
+ * the supported way to cancel it; destroying the stream underneath it is not.
+ */
+async function* abortableChunks(source: Readable, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  for await (const chunk of source) {
+    if (signal.aborted) throw abortError();
+    yield chunk as Uint8Array;
+  }
+  if (signal.aborted) throw abortError();
+}
+
 async function listTarArchive(
   snapshot: StableArchiveSnapshot,
   signal: AbortSignal,
@@ -2888,25 +2901,28 @@ async function listTarArchive(
   const validator = new ArchiveValidator("tar", expectedRoot);
   let validationFailure: unknown;
   let index = 0;
-  const parser = tar.list({
-    onentry(entry) {
-      try {
-        if (signal.aborted) throw abortError();
-        hooks?.onArchiveEntry?.(index, "tar.gz");
-        index += 1;
-        validator.add(tarEntryMetadata(entry));
-      } catch (error) {
-        validationFailure ??= error;
-      }
-      entry.resume();
-    },
-    preservePaths: false,
-    strict: true,
-  });
   const handle = await openStableSnapshot(snapshot);
+  const source = handle.createReadStream({ autoClose: false });
   try {
-    await pipeline(handle.createReadStream({ autoClose: false }), parser, { signal });
+    await tar.list({
+      input: abortableChunks(source, signal),
+      onEntry(entry) {
+        try {
+          if (signal.aborted) throw abortError();
+          hooks?.onArchiveEntry?.(index, "tar.gz");
+          index += 1;
+          validator.add(tarEntryMetadata(entry));
+        } catch (error) {
+          validationFailure ??= error;
+        }
+      },
+      strict: true,
+    });
+  } catch (error) {
+    if (signal.aborted) throw abortError();
+    throw error;
   } finally {
+    source.destroy();
     await handle.close();
   }
   if (validationFailure) throw validationFailure;
@@ -3149,43 +3165,32 @@ async function extractTarArchive(
   const replay = new ArchiveValidator("tar");
   let index = 0;
   let validationFailure: unknown;
-  const extractor = tar.extract({
-    cwd: destination,
-    onentry(entry) {
-      try {
-        if (signal.aborted) throw abortError();
-        replay.add(tarEntryMetadata(entry));
-        if (JSON.stringify(expected[index]) !== JSON.stringify(replay.entries.at(-1))) {
-          throw new Error("TAR archive changed between validation and extraction.");
-        }
-        index += 1;
-      } catch (error) {
-        validationFailure ??= error;
-      }
-    },
-    preservePaths: false,
-    strict: true,
-  });
-  const extractorClosed = new Promise<void>((resolve) => {
-    extractor.once("close", resolve);
-  });
-  const onAbort = () => {
-    const error = new Error("Operation cancelled.");
-    error.name = "AbortError";
-    extractor.abort(error);
-  };
-  signal.addEventListener("abort", onAbort, { once: true });
   const handle = await openStableSnapshot(snapshot);
+  const source = handle.createReadStream({ autoClose: false });
   try {
-    if (signal.aborted) onAbort();
-    try {
-      await pipeline(handle.createReadStream({ autoClose: false }), extractor, { signal });
-    } catch (error) {
-      await extractorClosed;
-      throw error;
-    }
+    await tar.extract({
+      cwd: destination,
+      input: abortableChunks(source, signal),
+      onEntry(entry) {
+        try {
+          if (signal.aborted) throw abortError();
+          replay.add(tarEntryMetadata(entry));
+          if (JSON.stringify(expected[index]) !== JSON.stringify(replay.entries.at(-1))) {
+            throw new Error("TAR archive changed between validation and extraction.");
+          }
+          index += 1;
+        } catch (error) {
+          validationFailure ??= error;
+        }
+      },
+      preservePaths: false,
+      strict: true,
+    });
+  } catch (error) {
+    if (signal.aborted) throw abortError();
+    throw error;
   } finally {
-    signal.removeEventListener("abort", onAbort);
+    source.destroy();
     await handle.close();
   }
   if (validationFailure) throw validationFailure;

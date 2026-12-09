@@ -312,6 +312,24 @@ function withMeasuredContainer(
 // Tests
 // ---------------------------------------------------------------------------
 
+const DENIAL_CASES: Array<[string, Record<string, unknown>, string]> = [
+  ["a bare reason", { reason: "Order is outside today's plan." }, "Order is outside today's plan."],
+  ["a reason that starts with Not placed.", { reason: "Not placed. Order is outside today's plan." }, "Not placed. Order is outside today's plan."],
+  ["no reason", {}, "Not placed. Decision model denied this order."],
+  ["a reason with Max quantity", { reason: "Quantity is above the limit.", limits: { max_quantity: 50 } }, "Quantity is above the limit. Max quantity 50."],
+];
+
+function expectOneLineDenial(denied: HTMLElement, text: string) {
+  expect(denied.textContent).toBe(text);
+  expect(denied.querySelectorAll("p")).toHaveLength(1);
+  expect(denied.querySelector("p")).toHaveClass("text-xs", "text-loss");
+  expect(denied.querySelector("p")).not.toHaveClass("text-text-secondary");
+  expect(denied.querySelector(".font-semibold")).toBeNull();
+  expect(denied.querySelector("[aria-label]")).toBeNull();
+  expect(denied).toHaveAttribute("role", "alert");
+  expect(denied).not.toHaveTextContent("Denied by decision model");
+}
+
 describe("PositionsWidget", () => {
   afterEach(async () => {
     // Radix focus-scope schedules a setTimeout on dialog unmount; drain it
@@ -1694,6 +1712,22 @@ describe("PositionsWidget", () => {
       );
     });
 
+    it.each(DENIAL_CASES)("shows %s in the square-off dialog as one line with no headline row", async (_name, body, text) => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValue(new OrderApiError("", 403, { code: "decision_model_denied", ...body }));
+      mockUsePositions.mockReturnValue(queryResult({
+        data: [
+          { symbol: "NIFTY24APR24000CE", pnl: 1200, quantity: 75, ltp: 150, exchange: "NFO", product: "NRML" },
+        ],
+      }));
+      render(<PositionsWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
+
+      expectOneLineDenial(await screen.findByTestId("laya-denied"), text);
+    });
+
     it("keeps the square-off control and shows Laya's refusal when a close is denied", async () => {
       mockModeState.mode = "practice";
       mockPlaceOrder.mockRejectedValue(new OrderApiError("Laya denied this order.", 403, {
@@ -1713,9 +1747,7 @@ describe("PositionsWidget", () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" }));
 
       const denied = await screen.findByTestId("laya-denied");
-      expect(denied).toHaveTextContent("Denied by decision model");
-      expect(denied).toHaveTextContent("Quantity is above the practice limit.");
-      expect(screen.getByText("Max quantity 4.")).toBeInTheDocument();
+      expectOneLineDenial(denied, "Quantity is above the practice limit. Max quantity 4.");
       expect(screen.getByText("Square off position?")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Confirm square off NIFTY24APR24000CE" })).toBeEnabled();
       expect(screen.getByRole("button", { name: "Square off NIFTY24APR24000CE", hidden: true })).toBeInTheDocument();
@@ -1763,7 +1795,7 @@ describe("PositionsWidget", () => {
       }), expect.objectContaining({ mode: "practice" }), { exit: true });
       expect(await screen.findByText("Exit requested: INFY.")).toBeInTheDocument();
       expect(screen.getAllByText("TCS").length).toBeGreaterThan(0);
-      expect(screen.getByTestId("laya-denied")).toHaveTextContent("Denied by decision model");
+      expect(screen.getByTestId("laya-denied")).not.toHaveTextContent("Denied by decision model");
       expect(screen.getByTestId("laya-denied")).toHaveTextContent("Practice book is closed.");
       expect(screen.getByText("Exit all positions?")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Confirm exit all positions" })).toBeEnabled();

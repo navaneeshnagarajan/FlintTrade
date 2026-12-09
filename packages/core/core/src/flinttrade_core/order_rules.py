@@ -753,15 +753,19 @@ ORDER_RATE_ACTION_LEAD = {
 }
 
 
+def _lead_for_action(message: str, action: str) -> str:
+    """Swap the first words of a ``Not placed.`` refusal for the action's own."""
+    lead = ORDER_RATE_ACTION_LEAD.get(action)
+    if lead is None:
+        return message
+    _old, _sep, rest = message.partition(". ")
+    return f"{lead} {rest}" if rest else message
+
+
 def order_rate_exceeded(*, action: str = "place") -> OrderBudgetExceeded:
     """Refusal for the eleventh order in one second on one exchange."""
     row = rule_by_id("order-rate-threshold")
-    message = _fill(row.message, row.parameters)
-    lead = ORDER_RATE_ACTION_LEAD.get(action)
-    if lead is not None:
-        _old, _sep, rest = message.partition(". ")
-        if rest:
-            message = f"{lead} {rest}"
+    message = _lead_for_action(_fill(row.message, row.parameters), action)
     return OrderBudgetExceeded([RuleResult(row.level, row.source, row.id, message)])
 
 
@@ -839,6 +843,7 @@ class OrderBudget:
                     if len(recent) >= limit:
                         wait = max(1, int(-(-(seconds - (now - min(recent))) // 1)))
                         message = _fill(row.message, {"limit": limit, "window": window, "wait": _wait_label(wait)})
+                        message = _lead_for_action(message, "modify" if modify_order_id else "place")
                         return RuleResult(row.level, source, row.id, message)
             for row in cap_rows:
                 limit = int(row.parameters["max_modifications"])

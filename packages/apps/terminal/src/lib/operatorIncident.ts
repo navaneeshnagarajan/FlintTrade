@@ -95,6 +95,15 @@ export const ORDER_SENT_WAITING = "Order sent. Waiting for reply.";
 /** Why Cancel all is disabled while its request has no reply yet. */
 export const CANCEL_ALL_SENT_WAITING = "Cancel all sent. Waiting for reply.";
 
+/** Why the Close All dialog is waiting while its request has no reply yet. */
+export const CLOSE_ALL_SENT_WAITING = "Close all sent. Waiting for reply.";
+
+/** Close all got no reply. The dialog stays open so the operator can retry. */
+export const CLOSE_ALL_NO_REPLY = "No reply. Check Positions, then retry.";
+
+/** Cancel all got no reply. The dialog stays open so the operator can retry. */
+export const CANCEL_ALL_NO_REPLY = "No reply. Check Open Orders, then retry.";
+
 /** The cancel was accepted. The order is not confirmed cancelled yet. */
 export const CANCELLATION_REQUESTED = "Cancellation requested";
 
