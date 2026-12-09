@@ -1,6 +1,6 @@
 # Contributing to FlintTrade
 
-FlintTrade is an AGPL-3.0, open-source self-hosted trading software project with a native broker-gateway contract and a local sandbox. The repository is built in the open so developers can inspect, test, and improve the code together.
+Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows. FlintTrade is AGPL-3.0 licensed and built in the open so developers can inspect, test, and improve the code together. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
 
 Whether you're fixing a typo, shipping a new broker adapter, translating the UI into Hindi, or rewriting an entire widget — you're welcome here. This guide tells you everything you need to start.
 
