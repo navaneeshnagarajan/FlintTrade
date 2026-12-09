@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { BRAND_PRACTICE_FILL_LINE as corePracticeFillLine } from "@flinttrade/design-system/brand";
 import { stopLossLimitPrice } from "@/lib/orderRules";
 import type { BrokerAccount } from "@/types/broker";
 import {
+  BRAND_PRACTICE_FILL_LINE,
   bestAsk,
   bestBid,
   chartLiveRefusal,
@@ -313,6 +315,11 @@ describe("chart order entry", () => {
   it("blocks an option stop-market with the options rule", () => {
     expect(optionStopMarketRefusal("NIFTY 25900 CE", "NFO"))
       .toBe("FlintTrade · Stop-market orders aren't accepted on options. Use stop-limit.");
+  });
+
+  it("uses the core practice fill line", () => {
+    expect(corePracticeFillLine).toBe("Practice fills market orders on stocks and futures only.");
+    expect(BRAND_PRACTICE_FILL_LINE).toBe(corePracticeFillLine);
   });
 
   it("keeps the multi-leg rollback line", () => {

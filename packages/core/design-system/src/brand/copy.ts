@@ -22,6 +22,8 @@ export const BRAND_SLOGAN_WORDS = [
 
 export const BRAND_SLOGAN_SENTENCE = BRAND_SLOGAN_WORDS.join(". ") + ".";
 
+export const BRAND_PRACTICE_FILL_LINE = "Practice fills market orders on stocks and futures only.";
+
 export const BRAND_SLOGAN_COLOURS = [
   "blue",
   "emerald",

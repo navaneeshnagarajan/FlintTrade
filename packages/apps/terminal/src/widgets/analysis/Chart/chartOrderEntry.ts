@@ -1,3 +1,4 @@
+import { BRAND_PRACTICE_FILL_LINE } from "@flinttrade/design-system/brand";
 import { UNAVAILABLE_ONE_CLICK_TITLE } from "@/widgets/trading/Scalper/exploreGate";
 import { FEED_STALE_AFTER_MS } from "@/lib/feedFreshness";
 import { resolveNativeDataAccount } from "@/lib/marketDataScope";
@@ -29,6 +30,8 @@ const istFormat = new Intl.DateTimeFormat("en-GB", {
   second: "2-digit",
   hourCycle: "h23",
 });
+
+export { BRAND_PRACTICE_FILL_LINE };
 
 export const REPLAY_ORDERS_OFF = "Replay is on. Orders are off until replay ends.";
 export const STATUS_UNKNOWN_REASON = "Order status unknown. Check Orders before trying again.";
