@@ -15,7 +15,7 @@ These are different facts. None of them implies the others.
 |---|---|---|
 | Session claim | Chip **Example**, **Practice**, **Live**, or **Unavailable** | The Mode chip is taken from the JWT `mode` claim. JWT `mode` is `explore`, `practice`, or `live`. `explore` is example data. Operators see **Example**, not the claim string. An opaque sample session has no claim to apply and stays **Example**. A missing or unusable claim shows **Unavailable**, never Example. |
 | Mode | **Practice** and **Live** | Only these two are session Modes. **Example** is not a Mode. **Connected (read)** is not a claim. |
-| Broker read connectivity | Status row **Connected**, **Connected (read)**, or **Unavailable** | Not a Mode and not the decision model. Broker-account writes return HTTP 503. Native HTTP reads return HTTP 409. |
+| Broker read connectivity | Status row **Connected**, **Connected (read)**, or **Unavailable** | Not a Mode and not the decision model. |
 | Lock | Idle headings `Practice desk locked`, `Live desk locked`, or `Locked` | Quick Unlock reopens the same Mode. The Live menu lock reasons are a separate list. |
 | Decision model | **Ready**, **Degraded**, **Down**, **Still loading**, **Checking**, or **Downloading** | The Status row is labelled **Decision model**. The value is the readiness word, including **Downloading**. It starts **Down**. `GET /api/v1/operator/status` reports this section as the decision model. It is not the Mode and it is not broker connectivity. |
 
@@ -30,7 +30,7 @@ Live place is `POST /api/v1/orders/place`, `POST /api/v1/orders/<broker>/place`,
 The Mode chip in the TopBar is taken from the JWT `mode` claim when the session token has one, and shows **Practice**, **Live**, **Example**, or **Unavailable**. An opaque sample session has no claim to apply and stays **Example**. The menu lists **Practice** and **Live**. **Unavailable** means the session mode could not be confirmed. Orders stay blocked, and the desk asks the operator to sign in again or reload. It is never labelled Example or Sample. **Connected (read)** is a broker status, shown on the Broker row, not a menu item and not a session claim.
 
 - **Practice**: simulated fills, no real money. The Mode line reads `Practice. Simulated fills, no real money.` Order review reads `Confirm places this simulated order.` The confirm button reads **Confirm simulation**. Kotak Neo has no sandbox. Never offer “Neo Practice”.
-- **Connected (read)**: broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a Mode and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409.
+- **Connected (read)**: broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a Mode and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.`
 - **Live**: real-money capable when a broker is Connected. Orders place only on a live session. The Mode line reads `Live — real-money capable when a broker is Connected. Orders place only on a live session.` Choosing an eligible Live item asks for the 6-digit PIN (**Switch to Live Trading?**). Opening the menu does not open that dialog.
 
 Live stays locked while any of these reasons apply, in this order:

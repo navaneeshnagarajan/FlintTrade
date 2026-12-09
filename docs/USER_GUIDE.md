@@ -200,7 +200,7 @@ For step-by-step instructions tailored to each operating system, see:
 Native broker access is **not usable on this unreleased line**: native broker UX stays down on `main`.
 Do not treat catalogue metadata as a working operator path.
 
-The broker list offers Dhan and Kotak Neo. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+The broker list offers Dhan and Kotak Neo. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
 A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Upstox is not offered in the broker list.
 
@@ -271,7 +271,7 @@ redirect (HTTP 308) to `/demo-app/welcome`.
 | Label | What it means |
 |---|---|
 | **Practice** | Simulated fills, no real money. Mode line: `Practice. Simulated fills, no real money.` Order review: `Confirm places this simulated order.` Review confirm: **Confirm simulation**. Submit labels: **Practice Buy** / **Practice Sell**. |
-| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409. |
+| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` |
 | **Live** | Real orders on a live broker session. Mode line: `Live — real-money capable when a broker is Connected. Orders place only on a live session.` Submit label: **Place BUY Order** / **Place SELL Order**. |
 | **Example** | Sample data. The chip reads **Example** for claim `explore`, including **Try with example data**, which has no JWT payload. A JWT whose `mode` is missing or not `explore`, `practice`, or `live` reads **Unavailable**, never Example. The signed-in name is **Guest**. Mode line: `Example data. No broker is connected and no orders are sent.` Welcome and sign-in offer **Try with example data**. Submit labels: **Example Buy** / **Example Sell**. Review confirm: **Continue**. That confirm records a sample fill: `Example order placed`, with an id starting `SAMPLE-`. |
 | **Unavailable** | The session mode could not be confirmed. The chip reads **Unavailable**. Orders stay blocked. Sign in again or reload. |
