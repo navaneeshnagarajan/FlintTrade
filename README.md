@@ -2,9 +2,15 @@
   <img src="docs/assets/logo.svg" alt="FlintTrade logo" width="56" height="56">
 </p>
 
-<h1 align="center">FlintTrade</h1>
+# FlintTrade
 
-<p align="center"><strong>Self-hosted F&amp;O desk for Indian markets: chart, option chain, orders and positions.</strong></p>
+FlintTrade is self-hosted trading software for Indian markets. It supports
+manual, automated, algorithmic, and AI-assisted workflows from a browser, with
+an optional desktop shell around the same backend. The FlintTrade backend
+serves the terminal and API from a single origin (port 5100).
+
+Practice mode and example data work without a broker. The public roadmap is
+[ROADMAP.md](ROADMAP.md).
 
 <p align="center">
   <a href="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml"><img alt="CI: Test workflow on main" src="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml/badge.svg?branch=main"></a>
@@ -52,11 +58,10 @@ Desktop, source, Docker, uninstall and the site-unreachable fallback: [Install o
 
 ## Desk
 
-FlintTrade is self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows on Indian markets.
+Practice and Live are the session Modes. Connected (read) is a broker status. In that state FlintTrade reads the account and places no orders. Example is sample data.
 
 | Area | Fact |
 |---|---|
-| **2 Modes** | Practice (simulated fills) and Live. Example is sample data for a first look. |
 | **9 workspaces** | Terminal, Testing, Portfolio, Automation, Reports, Learn, Brokers, Settings, System |
 | **71 widgets** | Chart, option chain, OI, Greeks, IV smile, order pad, positions, orders, scanners |
 | **9 chart timeframes** | 1m, 3m, 5m, 15m, 30m, 1h, 4h, 1D and 1W, with indicators and replay |
