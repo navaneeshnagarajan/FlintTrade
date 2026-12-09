@@ -119,15 +119,12 @@ _NSE_INDEX_FREEZE: dict[str, int] = {
     "NIFTYFPI": 8_500,
 }
 
-# BSE limits are unverified: none of them is checked against a current BSE
-# notice. They never refuse an order. When the broker sends no freeze_qty and
-# the quantity is above one of them, the order continues with a warning.
-# Quantities are in units, not lots. BANKEX has a value for options only.
-# SENSEX50 starts with the same letters as
-# SENSEX and has no entry.
-_BSE_UNVERIFIED_OPTION_FREEZE: dict[str, int] = {"SENSEX": 1_000, "BANKEX": 900}
-_BSE_UNVERIFIED_FUTURE_FREEZE: dict[str, int] = {"SENSEX": 500}
-_BSE_UNLISTED_LONGER_NAMES: tuple[str, ...] = ("SENSEX50",)
+# BSE index freeze limits in units, not lots, from BSE notices 20230621-48,
+# 20230526-54 and 20231201-16. They never refuse an order. When the broker
+# sends no freeze_qty and the quantity is above one of them, the order
+# continues with a warning.
+_BSE_OPTION_FREEZE: dict[str, int] = {"SENSEX": 1_000, "BANKEX": 900, "SENSEX50": 1_800}
+_BSE_FUTURE_FREEZE: dict[str, int] = {"SENSEX": 500, "BANKEX": 600, "SENSEX50": 1_800}
 
 # Well-known defaults seeded when no CSV is loaded. The NSE table changes from
 # time to time; recheck it against the exchange's current limits.
@@ -154,25 +151,24 @@ def index_underlying(symbol: str) -> str | None:
     return None
 
 
-def unverified_freeze_quantity(symbol: str) -> int | None:
-    """Unverified BSE freeze quantity in units for a SENSEX or BANKEX contract."""
-    entry = _unverified_freeze_entry(symbol)
+def bse_freeze_quantity(symbol: str) -> int | None:
+    """BSE freeze quantity in units for a SENSEX, BANKEX or SENSEX50 contract."""
+    entry = _bse_freeze_entry(symbol)
     return entry[1] if entry else None
 
 
-def _unverified_freeze_entry(symbol: str) -> tuple[str, int] | None:
+def _bse_freeze_entry(symbol: str) -> tuple[str, int] | None:
     compact = "".join(str(symbol).upper().split())
-    if compact.startswith(_BSE_UNLISTED_LONGER_NAMES):
-        return None
     if compact.endswith(("CE", "PE")):
-        table = _BSE_UNVERIFIED_OPTION_FREEZE
+        table = _BSE_OPTION_FREEZE
     elif compact.endswith("FUT"):
-        table = _BSE_UNVERIFIED_FUTURE_FREEZE
+        table = _BSE_FUTURE_FREEZE
     else:
         return None
-    for name, limit in table.items():
+    # Longer names first, so SENSEX50 is not read as SENSEX.
+    for name in sorted(table, key=len, reverse=True):
         if compact.startswith(name):
-            return name, limit
+            return name, table[name]
     return None
 
 
@@ -202,7 +198,7 @@ def order_symbol_label(symbol: str) -> str:
 # Visible quantity sentences. Admission and the order pad use these templates
 # so a wording change is one edit. The number is the lot-aligned cap.
 OVER_MAX_REFUSAL = "Max {cap} per order for {symbol}. Place smaller orders."
-UNVERIFIED_FREEZE_WARNING = "Max per order for {symbol} may be {freeze} qty. Split if the broker rejects."
+BSE_FREEZE_WARNING = "Max per order for {symbol} may be {freeze} qty. Split if the broker rejects."
 LOT_MULTIPLE_REFUSAL = "Quantity must be a multiple of the lot size ({lot})."
 QUANTITY_CAP_LABEL = "Lot {lot} · Max {cap} per order"
 
@@ -244,7 +240,7 @@ def quantity_cap_label(lot_size: int, placeable: int) -> str:
 def resolve_freeze_quantity(symbol: str, broker_freeze_qty: int | None = None) -> int | None:
     """Broker ``freeze_qty`` wins. Otherwise use the NSE index table.
 
-    Unverified BSE values are not returned here; see :func:`quantity_freeze_warning`.
+    BSE values are not returned here; see :func:`quantity_freeze_warning`.
 
     Returns:
         The maximum quantity for one order, or ``None`` when no freeze applies.
@@ -264,20 +260,20 @@ def quantity_freeze_warning(
     *,
     broker_freeze_qty: int | None = None,
 ) -> str | None:
-    """Warning for a quantity above an unverified BSE freeze value.
+    """Warning for a quantity above a BSE freeze value.
 
-    Applies only when the broker sends no freeze quantity and no verified limit
+    Applies only when the broker sends no freeze quantity and no NSE index limit
     covers the symbol. ``quantity`` is in units (lots times lot size).
     """
     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
         return None
     if resolve_freeze_quantity(symbol, broker_freeze_qty) is not None:
         return None
-    entry = _unverified_freeze_entry(symbol)
+    entry = _bse_freeze_entry(symbol)
     if entry is None or quantity <= entry[1]:
         return None
     name, limit = entry
-    return UNVERIFIED_FREEZE_WARNING.format(
+    return BSE_FREEZE_WARNING.format(
         symbol=name,
         freeze=format_indian_quantity(limit),
     )

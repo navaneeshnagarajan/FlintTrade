@@ -1491,7 +1491,7 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("warns above the unverified SENSEX value and still opens the review", async () => {
+  it("warns above the SENSEX freeze value and still opens the review", async () => {
     mockGetSymbol.mockResolvedValue({
       symbol: "SENSEX26DEC85000CE", name: "SENSEX", exchange: "BFO",
       instrumenttype: "OPTIDX", lotsize: 20, tick_size: 0.05,
@@ -1547,7 +1547,7 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("shows the unverified freeze warning on the reserved row and keeps the cap label visible", async () => {
+  it("shows the BSE freeze warning on the reserved row and keeps the cap label visible", async () => {
     mockGetSymbol.mockResolvedValue({
       symbol: "SENSEX26NOV2680000CE", name: "SENSEX", exchange: "BFO",
       instrumenttype: "OPTIDX", lotsize: 20, tick_size: 0.05,
