@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getOrderbook } from "@/services/api";
 import type { Order } from "@/types/api";
 import { isDocumentHidden } from "@/lib/deskPolling";
+import { noteOrderReadLanded } from "@/lib/orderReadStarts";
 import { useRearmPollingWhenVisible } from "@/hooks/useRearmPollingWhenVisible";
 import { isMarketHours } from "@/lib/market";
 import { queryKeys } from "@/services/queryKeys";
@@ -95,7 +96,12 @@ export function useOrders(options: BrokerDataQueryOptions = {}) {
 
   return useQuery<Order[]>({
     queryKey: listKey,
-    queryFn: ({ signal }) => getOrderbook(context, signal),
+    queryFn: async ({ signal }) => {
+      const startedAt = Date.now();
+      const orders = await getOrderbook(context, signal);
+      if (!signal.aborted) noteOrderReadLanded(context.identity.scopeKey, startedAt);
+      return orders;
+    },
     enabled,
     retry: false,
     staleTime: 5_000,

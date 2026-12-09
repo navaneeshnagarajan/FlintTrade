@@ -240,6 +240,8 @@ export interface ActionButtonProps {
   icon: React.ReactNode;
   label: string;
   shortcut?: string;
+  /** Key shown at 12px, only when the button is wide enough to hold it. */
+  keyHint?: string;
   "aria-label"?: string;
 }
 
@@ -252,6 +254,7 @@ export function ActionButton({
   icon,
   label,
   shortcut,
+  keyHint,
   "aria-label": ariaLabel,
 }: ActionButtonProps) {
   const variantClasses: Record<string, string> = {
@@ -269,13 +272,18 @@ export function ActionButton({
         disabled={disabled}
         title={disabled && reason ? undefined : title}
         aria-label={ariaLabel}
-        className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 border text-sm font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses[variant]}`}
+        className={`${keyHint ? "@container " : ""}flex-1 flex flex-col items-center justify-center gap-0.5 py-2 border text-sm font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses[variant]}`}
       >
         <span className="flex items-center gap-1">
           {icon}
           {label}
         </span>
         {shortcut ? <span className="text-xxs text-text-muted font-sans font-normal">{shortcut}</span> : null}
+        {keyHint ? (
+          <span data-testid="scalper-key-hint" className="hidden @min-[6rem]:block text-[12px] leading-4 text-text-muted font-sans font-normal">
+            {keyHint}
+          </span>
+        ) : null}
       </button>
     </DisabledReason>
   );
