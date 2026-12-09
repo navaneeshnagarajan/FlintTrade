@@ -290,9 +290,11 @@ def test_real_factory_keeps_default_guard_and_preserved_http_boundaries(monkeypa
         response = client.open(path, method=method, headers=headers, json={})
         # Normal owned CONNECT now has strict ingress. An empty body without
         # an action key is still refused before auth/credential publication;
-        # unsupported brokers and all unreplaced legacy verbs stay frozen.
+        # Disconnect of any broker takes the same strict ingress. Reconnect of
+        # a broker with no sign-in driver and unreplaced legacy verbs stay frozen.
+        owned = path == "/api/v1/native/accounts" or (method, path) == ("DELETE", "/api/v1/native/accounts/upstox/synthetic")
         expected = (
-            (400, {"error": "account_setup_invalid"}) if path == "/api/v1/native/accounts"
+            (400, {"error": "account_setup_invalid"}) if owned
             else (503, {"error": "broker_account_cutover_unavailable"})
         )
         assert (response.status_code, response.json) == expected, (method, path, response.json)

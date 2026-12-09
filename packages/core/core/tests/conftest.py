@@ -170,6 +170,14 @@ def _laya_starts_down() -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_reconnect_cooldown(monkeypatch):
+    """Tests reconnect back to back; the cooldown has its own tests that set it."""
+    from flinttrade_core import account_setup
+
+    monkeypatch.setattr(account_setup, "RECONNECT_COOLDOWN_SECONDS", 0)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_auth_state(tmp_path_factory):
     """Point AuthState at per-test SQLite so OTP/JWT state is fresh."""
     from flinttrade_core import auth_state as auth_state_mod

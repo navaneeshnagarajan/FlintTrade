@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import math
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -531,13 +532,12 @@ class AccountSetup:
             self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
 
 
-    def _enter_reconnect_cooldown(self, selector: BrokerSelector) -> None:
+    def _check_reconnect_cooldown(self, selector: BrokerSelector) -> None:
         """Refuse a second reconnect of one account inside the cooldown; other accounts are unaffected."""
-        now = time.monotonic()
         last = self._reconnects.get(selector)
-        if last is not None and now - last < self.reconnect_cooldown:
-            raise AccountReconnectCooldown(max(1, int(self.reconnect_cooldown - (now - last) + 0.999)))
-        self._reconnects[selector] = now
+        elapsed = time.monotonic() - last if last is not None else None
+        if elapsed is not None and elapsed < self.reconnect_cooldown:
+            raise AccountReconnectCooldown(max(1, math.ceil(self.reconnect_cooldown - elapsed)))
 
     def _release_unconfirmed(self, selector: BrokerSelector, kind: AccountMutationKind) -> None:
         """Free the claim an unconfirmed sign-in holds so another operation can be admitted.
@@ -656,8 +656,9 @@ class AccountSetup:
                 body.get("credentials"),
             )
             self.store.existing_request(action)  # Conflict before creating a new volatile owner.
-            if original is None and kind is AccountMutationKind.RECONNECT:
-                self._enter_reconnect_cooldown(selector)
+            fresh_reconnect = original is None and kind is AccountMutationKind.RECONNECT
+            if fresh_reconnect:
+                self._check_reconnect_cooldown(selector)
             if original is None:
                 self._release_unconfirmed(selector, kind)
             def admission() -> None:
@@ -691,6 +692,8 @@ class AccountSetup:
                     self._coordinators.pop(operation_id, None)
                 raise
             finally:
+                if fresh_reconnect and self.store.existing_request(action) is not None:
+                    self._reconnects[selector] = time.monotonic()  # Only an admitted attempt starts the cooldown.
                 # Only an unsettled attempt needs volatile callback custody.
                 # Terminal replay uses the durable original revisions/MAC;
                 # do not retain every completed request's session token.
