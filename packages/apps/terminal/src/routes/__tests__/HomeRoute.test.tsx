@@ -306,6 +306,16 @@ describe("HomeRoute", () => {
     expect(screen.getByTestId("add-widget-card")).toBeInTheDocument();
   });
 
+  it("opens the shared widget picker from the dashboard", async () => {
+    const user = userEvent.setup();
+    renderHomeRoute();
+
+    expect(screen.queryByRole("dialog", { name: "Add Widget" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /add widget/i }));
+    expect(screen.getByRole("dialog", { name: "Add Widget" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search widgets" })).toBeInTheDocument();
+  });
+
   it("reorders dashboard widgets when one card is dropped onto another", () => {
     renderHomeRoute();
 

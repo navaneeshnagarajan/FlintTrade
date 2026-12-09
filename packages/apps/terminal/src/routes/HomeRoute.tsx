@@ -12,6 +12,7 @@ import { AddWidgetCard } from "@/components/bento/AddWidgetCard";
 import { BentoCard } from "@/components/bento/BentoCard";
 import type { BentoCardSize } from "@/components/bento/BentoCard";
 import { HomeWidgetFrame } from "@/routes/home/HomeWidgetFrame";
+import WidgetPicker from "@/chrome/WidgetPicker";
 import { HOME_WIDGET_CATALOG, HOME_WIDGET_COMPONENTS } from "@/routes/home/homeWidgetRegistry";
 import { useBentoStore } from "@/stores/bentoStore";
 import StatusBar from "@/chrome/StatusBar";
@@ -33,6 +34,7 @@ function UnknownHomeWidgetCard({ componentId }: { componentId: string }) {
 }
 
 export default function HomeRoute() {
+  const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
   const [draggedCardId, setDraggedCardId] = useState<string | null>(null);
   const [dragOverCardId, setDragOverCardId] = useState<string | null>(null);
   const cards = useBentoStore((s) => s.cards);
@@ -145,6 +147,7 @@ export default function HomeRoute() {
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => setWidgetPickerOpen(true)}
             data-testid="home-add-card"
           >
             <Plus aria-hidden="true" />
@@ -176,11 +179,12 @@ export default function HomeRoute() {
               </HomeWidgetFrame>
             );
           })}
-          <AddWidgetCard />
+          <AddWidgetCard onClick={() => setWidgetPickerOpen(true)} />
         </BentoGrid>
       </BentoGridContainer>
 
       <StatusBar cardCount={sortedCards.length} layoutName="Default" />
+      <WidgetPicker isOpen={widgetPickerOpen} onClose={() => setWidgetPickerOpen(false)} />
     </Page>
   );
 }
