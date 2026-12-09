@@ -106,6 +106,7 @@ vi.mock("jotai", async () => {
 // ---------------------------------------------------------------------------
 
 import OrderPadWidget, { stepQuantityOnLotGrid } from "../OrderPadWidget";
+import { PRACTICE_NO_LIVE_PRICE } from "@/lib/practicePrice";
 import { OrderApiError, placeOrder, getPositionbook, getSymbol, searchSymbol } from "@/services/api";
 import { OrderPreflightRefusal } from "@/services/orderPreflightRefusal";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
@@ -957,6 +958,26 @@ describe("OrderPadWidget", () => {
     expect(outcome).toHaveTextContent("Practice order rejected");
     expect(outcome).not.toHaveTextContent("Order status unknown. Check Orders before trying again.");
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Practice no-live-price refusal in the ticket error line", async () => {
+    selectedMode.current = "practice";
+    mockPlaceOrder.mockRejectedValueOnce(new OrderApiError(
+      PRACTICE_NO_LIVE_PRICE,
+      400,
+      { status: "error", message: PRACTICE_NO_LIVE_PRICE },
+    ));
+    render(<OrderPadWidget {...defaultProps} />);
+    await screen.findByText("Lot 1 · Max 1,800 per order");
+    fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
+    fireEvent.click(await screen.findByRole("button", {
+      name: /confirm (simulated practice|example) order/i,
+    }));
+
+    const line = await screen.findByRole("alert");
+    expect(line).toHaveTextContent(PRACTICE_NO_LIVE_PRICE);
+    expect(PRACTICE_NO_LIVE_PRICE).toBe("No live price. Connect a broker to trade in Practice.");
+    expect(screen.queryByTestId("order-pad-status-unknown")).not.toBeInTheDocument();
   });
 
   // ── Lost submits: one request per intent, locked until a read settles it ──
