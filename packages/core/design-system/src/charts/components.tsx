@@ -437,7 +437,6 @@ export interface FlintChartToolDefinition<TTool extends string = FlintChartDrawT
   id: TTool
   label: string
   icon: ReactNode
-  comingSoon?: boolean
 }
 
 export interface FlintChartToolGroup<TTool extends string = FlintChartDrawToolId> {
@@ -745,7 +744,7 @@ export function FlintCategoricalBarChart({
               x={slotStart + slotWidth / 2}
               y={height - 4}
               textAnchor="middle"
-              fontSize={9}
+              fontSize={12}
               fill="var(--color-text-muted, #666)"
               aria-hidden="true"
             >
@@ -756,7 +755,7 @@ export function FlintCategoricalBarChart({
                 x={slotStart + slotWidth / 2}
                 y={Math.max(8, y - 3)}
                 textAnchor="middle"
-                fontSize={8}
+                fontSize={12}
                 fill="var(--color-text-secondary, #999)"
                 aria-hidden="true"
               >
@@ -843,7 +842,7 @@ export function FlintSignedCategoricalBarChart({
               x={slotStart + slotWidth / 2}
               y={labelY}
               textAnchor="middle"
-              fontSize={9}
+              fontSize={12}
               fill="var(--color-text-muted, #666)"
               aria-hidden="true"
             >
@@ -854,7 +853,7 @@ export function FlintSignedCategoricalBarChart({
                 x={slotStart + slotWidth / 2}
                 y={valueY}
                 textAnchor="middle"
-                fontSize={8}
+                fontSize={12}
                 fill="var(--color-text-secondary, #999)"
                 aria-hidden="true"
               >
@@ -1077,7 +1076,7 @@ export function FlintThresholdLineChart({
         {yTicks.filter((value) => value >= domainMin && value <= safeMax).map((value) => (
           <g key={value} aria-hidden="true">
             <line x1={-4} x2={0} y1={yFor(value)} y2={yFor(value)} stroke="var(--color-border-default, #2a2a3a)" />
-            <text x={-6} y={yFor(value) + 3} textAnchor="end" fontSize={8} fill="var(--color-text-muted, #666)">
+            <text x={-6} y={yFor(value) + 3} textAnchor="end" fontSize={12} fill="var(--color-text-muted, #666)">
               {yFormatter(value)}
             </text>
           </g>
@@ -1089,7 +1088,7 @@ export function FlintThresholdLineChart({
             x={xFor(index)}
             y={chartHeight + 18}
             textAnchor="middle"
-            fontSize={8}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
             aria-hidden="true"
           >
@@ -1165,7 +1164,7 @@ export function FlintMultiLineChart({
         {yTicks.filter((tick) => tick >= yMin && tick <= yMax).map((tick) => (
           <g key={`y-${tick}`} aria-hidden="true">
             <line x1={0} y1={yFor(tick)} x2={chartWidth} y2={yFor(tick)} stroke="rgba(255,255,255,0.06)" />
-            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={8} fill="var(--color-text-muted, #666)">
+            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={12} fill="var(--color-text-muted, #666)">
               {yFormatter(tick)}
             </text>
           </g>
@@ -1177,7 +1176,7 @@ export function FlintMultiLineChart({
             x={xFor(tick)}
             y={chartHeight + 14}
             textAnchor="middle"
-            fontSize={8}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
             aria-hidden="true"
           >
@@ -1270,12 +1269,12 @@ export function FlintMultiLineChart({
         <line x1={0} y1={0} x2={0} y2={chartHeight} stroke="var(--color-border-default, #2a2a3a)" aria-hidden="true" />
 
         {xAxisLabel && (
-          <text x={chartWidth / 2} y={chartHeight + 24} textAnchor="middle" fontSize={8} fill="var(--color-text-muted, #666)">
+          <text x={chartWidth / 2} y={chartHeight + 24} textAnchor="middle" fontSize={12} fill="var(--color-text-muted, #666)">
             {xAxisLabel}
           </text>
         )}
         {yAxisLabel && (
-          <text x={-padding.left + 6} y={-4} fontSize={8} fill="var(--color-text-muted, #666)">
+          <text x={-padding.left + 6} y={-4} fontSize={12} fill="var(--color-text-muted, #666)">
             {yAxisLabel}
           </text>
         )}
@@ -1358,7 +1357,7 @@ export function FlintBandedLineChart({
         {yTicks.filter((tick) => tick >= yMin && tick <= yMax).map((tick) => (
           <g key={`y-${tick}`} aria-hidden="true">
             <line x1={0} y1={yFor(tick)} x2={chartWidth} y2={yFor(tick)} stroke="rgba(255,255,255,0.06)" />
-            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={8} fill="var(--color-text-muted, #666)">
+            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={12} fill="var(--color-text-muted, #666)">
               {yFormatter(tick)}
             </text>
           </g>
@@ -1472,7 +1471,7 @@ export function FlintBandedLineChart({
             x={xFor(tick)}
             y={chartHeight + 18}
             textAnchor="middle"
-            fontSize={9}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
             aria-hidden="true"
           >
@@ -1484,12 +1483,12 @@ export function FlintBandedLineChart({
         <line x1={0} y1={0} x2={0} y2={chartHeight} stroke="var(--color-border-default, #2a2a3a)" aria-hidden="true" />
 
         {xAxisLabel && (
-          <text x={chartWidth / 2} y={chartHeight + 29} textAnchor="middle" fontSize={8} fill="var(--color-text-muted, #666)">
+          <text x={chartWidth / 2} y={chartHeight + 29} textAnchor="middle" fontSize={12} fill="var(--color-text-muted, #666)">
             {xAxisLabel}
           </text>
         )}
         {yAxisLabel && (
-          <text x={-padding.left + 6} y={-5} fontSize={8} fill="var(--color-text-muted, #666)">
+          <text x={-padding.left + 6} y={-5} fontSize={12} fill="var(--color-text-muted, #666)">
             {yAxisLabel}
           </text>
         )}
@@ -1709,7 +1708,7 @@ export function FlintPayoffChart({
               vectorEffect="non-scaling-stroke"
               aria-hidden="true"
             />
-            <text x={chartWidth - 2} y={maxProfitY - 3} textAnchor="end" fontSize={8} fill="var(--color-profit, #22c55e)">
+            <text x={chartWidth - 2} y={maxProfitY - 3} textAnchor="end" fontSize={12} fill="var(--color-profit, #22c55e)">
               {yFormatter(maxProfit)}
             </text>
           </g>
@@ -1728,7 +1727,7 @@ export function FlintPayoffChart({
               vectorEffect="non-scaling-stroke"
               aria-hidden="true"
             />
-            <text x={chartWidth - 2} y={maxLossY + 9} textAnchor="end" fontSize={8} fill="var(--color-loss, #ef4444)">
+            <text x={chartWidth - 2} y={maxLossY + 9} textAnchor="end" fontSize={12} fill="var(--color-loss, #ef4444)">
               {yFormatter(maxLoss)}
             </text>
           </g>
@@ -1753,7 +1752,7 @@ export function FlintPayoffChart({
                 x={x}
                 y={-3}
                 textAnchor="middle"
-                fontSize={8}
+                fontSize={12}
                 fill="var(--color-text-muted, #666)"
                 aria-label={`Strike ${strike}`}
               >
@@ -1839,7 +1838,7 @@ export function FlintPayoffChart({
               <text
                 x={x + 2}
                 y={chartHeight / 2}
-                fontSize={8}
+                fontSize={12}
                 fill={breakevenColor}
                 aria-label={`Breakeven ${value}`}
               >
@@ -1861,7 +1860,7 @@ export function FlintPayoffChart({
               vectorEffect="non-scaling-stroke"
               aria-hidden="true"
             />
-            <text x={spotX + 2} y={10} fontSize={8} fill="var(--color-accent, #7c6af7)">
+            <text x={spotX + 2} y={10} fontSize={12} fill="var(--color-accent, #7c6af7)">
               {xFormatter(spotPrice)}
             </text>
           </g>
@@ -1902,13 +1901,13 @@ export function FlintPayoffChart({
               strokeWidth={0.75}
               aria-hidden="true"
             />
-            <text x={Math.min(chartWidth - 90, tooltip.x + 10)} y={Math.max(11, Math.min(chartHeight - 21, tooltip.y - 5))} fontSize={8} fill="var(--color-text-muted, #888)">
+            <text x={Math.min(chartWidth - 90, tooltip.x + 10)} y={Math.max(11, Math.min(chartHeight - 21, tooltip.y - 5))} fontSize={12} fill="var(--color-text-muted, #888)">
               {xFormatter(tooltip.xValue)}
             </text>
             <text
               x={Math.min(chartWidth - 90, tooltip.x + 10)}
               y={Math.max(23, Math.min(chartHeight - 9, tooltip.y + 7))}
-              fontSize={8}
+              fontSize={12}
               fontWeight={600}
               fill={tooltip.yValue >= 0 ? "var(--color-profit, #22c55e)" : "var(--color-loss, #ef4444)"}
             >
@@ -1921,7 +1920,7 @@ export function FlintPayoffChart({
         {yTicks.filter((tick) => tick >= yMin && tick <= yMax).map((tick) => (
           <g key={`y-${tick}`} aria-hidden="true">
             <line x1={-4} x2={0} y1={yFor(tick)} y2={yFor(tick)} stroke="var(--color-border-default, #2a2a3a)" />
-            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={8} fill="var(--color-text-muted, #666)">
+            <text x={-6} y={yFor(tick) + 3} textAnchor="end" fontSize={12} fill="var(--color-text-muted, #666)">
               {yFormatter(tick)}
             </text>
           </g>
@@ -1933,7 +1932,7 @@ export function FlintPayoffChart({
             x={xFor(tick)}
             y={chartHeight + 16}
             textAnchor={index === 0 ? "start" : index === xTicks.length - 1 ? "end" : "middle"}
-            fontSize={8}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
             aria-hidden="true"
           >
@@ -1997,7 +1996,7 @@ export function FlintScatterChart({
         {yTicks.filter((tick) => tick >= yMin && tick <= yMax).map((tick) => (
           <g key={`y-${tick}`} aria-hidden="true">
             <line x1={0} y1={yFor(tick)} x2={chartWidth} y2={yFor(tick)} stroke="rgba(255,255,255,0.06)" />
-            <text x={-4} y={yFor(tick) + 3} textAnchor="end" fontSize={8} fill="var(--color-text-muted, #666)">
+            <text x={-4} y={yFor(tick) + 3} textAnchor="end" fontSize={12} fill="var(--color-text-muted, #666)">
               {yFormatter(tick)}
             </text>
           </g>
@@ -2009,7 +2008,7 @@ export function FlintScatterChart({
             x={xFor(tick)}
             y={chartHeight + 14}
             textAnchor="middle"
-            fontSize={8}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
             aria-hidden="true"
           >
@@ -2083,7 +2082,7 @@ export function FlintScatterChart({
         })}
 
         {xAxisLabel && (
-          <text x={chartWidth / 2} y={chartHeight + 24} textAnchor="middle" fontSize={8} fill="var(--color-text-muted, #666)">
+          <text x={chartWidth / 2} y={chartHeight + 24} textAnchor="middle" fontSize={12} fill="var(--color-text-muted, #666)">
             {xAxisLabel}
           </text>
         )}
@@ -2091,7 +2090,7 @@ export function FlintScatterChart({
           <text
             transform={`translate(${-26}, ${chartHeight / 2}) rotate(-90)`}
             textAnchor="middle"
-            fontSize={8}
+            fontSize={12}
             fill="var(--color-text-muted, #666)"
           >
             {yAxisLabel}
@@ -2180,7 +2179,7 @@ export function FlintDonutBreakdown({
               </span>
             )}
             {centerLabel !== undefined && (
-              <span className="mt-0.5 max-w-full truncate text-[9px] leading-tight text-text-muted">
+              <span className="mt-0.5 max-w-full truncate text-xxs leading-tight text-text-muted">
                 {centerLabel}
               </span>
             )}
@@ -2662,13 +2661,13 @@ function safeReadJson(value: string | null): unknown {
 function implementedToolIds<TTool extends string>(
   groups: readonly FlintChartToolGroup<TTool>[],
 ): Set<TTool> {
-  return new Set(groups.flatMap((group) => group.tools.filter((tool) => !tool.comingSoon).map((tool) => tool.id)))
+  return new Set(groups.flatMap((group) => group.tools.map((tool) => tool.id)))
 }
 
 function getDefaultToolForGroup<TTool extends string>(
   group: FlintChartToolGroup<TTool>,
 ): FlintChartToolDefinition<TTool> | undefined {
-  return group.tools.find((tool) => !tool.comingSoon) ?? group.tools[0]
+  return group.tools[0]
 }
 
 function loadActiveTools<TTool extends string>(
@@ -2793,7 +2792,7 @@ export function FlintChartIntervalPills({
             "rounded border border-transparent font-mono transition-colors",
             compact ? "px-1.5 py-0.5 text-xxs" : "px-2 py-1 text-xs",
             active === interval.value
-              ? "border-accent/40 bg-accent/15 text-accent"
+              ? "border-accent/40 bg-accent/15 text-accent [[data-mode=light]_&]:text-text-primary"
               : "text-text-muted hover:bg-surface-hover hover:text-text-primary",
           )}
           aria-pressed={active === interval.value}
@@ -2924,11 +2923,11 @@ export function FlintChartDrawingList<TTime = unknown>({
               >
                 {summary.label}
               </span>
-              <span className="truncate font-mono text-[10px] leading-tight text-text-muted">
+              <span className="truncate font-mono text-xxs leading-tight text-text-muted">
                 {summary.detail}
               </span>
               {(summary.locked || summary.hidden) && (
-                <span className="mt-0.5 flex items-center gap-1 text-[9px] uppercase tracking-wide">
+                <span className="mt-0.5 flex items-center gap-1 text-xxs">
                   {summary.locked && (
                     <span className="rounded bg-surface-hover px-1 text-text-muted">Locked</span>
                   )}
@@ -3007,7 +3006,7 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             disabled={disabled}
             onClick={() => !disabled && onChange({ lineStyle })}
             className={cn(
-              "flex h-5 w-7 items-center justify-center rounded border text-[10px] leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-5 w-7 items-center justify-center rounded border text-xxs leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50",
               value.lineStyle === lineStyle
                 ? "border-accent/50 bg-accent/15 text-accent"
                 : "border-border-default text-text-muted hover:bg-surface-hover hover:text-text-primary",
@@ -3037,7 +3036,7 @@ export function FlintChartDrawingStyleEditor<TTime = unknown>({
             disabled={disabled}
             onClick={() => !disabled && onChange({ lineWidth })}
             className={cn(
-              "flex h-5 w-5 items-center justify-center rounded border font-mono text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+              "flex h-5 w-5 items-center justify-center rounded border font-mono text-xxs transition-colors disabled:cursor-not-allowed disabled:opacity-50",
               value.lineWidth === lineWidth
                 ? "border-accent/50 bg-accent/15 text-accent"
                 : "border-border-default text-text-muted hover:bg-surface-hover hover:text-text-primary",
@@ -3079,11 +3078,11 @@ export function FlintChartDrawingInspector<TTime = unknown>({
       )}
     >
       <div className="flex min-w-32 shrink-0 flex-col px-1 leading-tight">
-        <span className="text-[9px] uppercase tracking-wide text-text-muted">Selected drawing</span>
+        <span className="ft-text-overline text-text-muted">Selected drawing</span>
         <span className="max-w-44 truncate text-xxs font-medium text-accent">{label}</span>
-        <span className="max-w-44 truncate font-mono text-[10px] text-text-muted">{detail}</span>
+        <span className="max-w-44 truncate font-mono text-xxs text-text-muted">{detail}</span>
         {(locked || hidden) && (
-          <span className="mt-0.5 flex items-center gap-1 text-[9px] uppercase tracking-wide">
+          <span className="mt-0.5 flex items-center gap-1 text-xxs">
             {locked && <span className="rounded bg-surface-hover px-1 text-text-muted">Locked</span>}
             {hidden && <span className="rounded bg-surface-hover px-1 text-text-muted">Hidden</span>}
           </span>
@@ -3151,7 +3150,6 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
   const activeStorageKey = `${storageKeyPrefix}:active`
   const favouritesStorageKey = `${storageKeyPrefix}:favourites`
   const toolbarRef = useRef<HTMLDivElement>(null)
-  const comingSoonTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [activeTools, setActiveTools] = useState<Record<string, TTool>>(() =>
     loadActiveTools(activeStorageKey, groups),
@@ -3160,7 +3158,6 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
     loadFavourites(favouritesStorageKey, groups),
   )
   const [openGroup, setOpenGroup] = useState<string | null>(null)
-  const [comingSoonTip, setComingSoonTip] = useState<string | null>(null)
   const horizontal = orientation === "horizontal"
 
   const groupedTools = useMemo(() => groups.flatMap((group) => group.tools), [groups])
@@ -3178,21 +3175,11 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
   useEffect(() => { saveJson(activeStorageKey, activeTools) }, [activeStorageKey, activeTools])
   useEffect(() => { saveJson(favouritesStorageKey, favourites) }, [favouritesStorageKey, favourites])
 
-  const showComingSoon = useCallback((label: string) => {
-    if (comingSoonTimer.current) clearTimeout(comingSoonTimer.current)
-    setComingSoonTip(`${label} - coming soon`)
-    comingSoonTimer.current = setTimeout(() => setComingSoonTip(null), 2000)
-  }, [])
-
   const handleToolClick = useCallback((tool: FlintChartToolDefinition<TTool>, groupKey: string) => {
-    if (tool.comingSoon) {
-      showComingSoon(tool.label)
-      return
-    }
     setActiveTools((prev) => ({ ...prev, [groupKey]: tool.id }))
     setOpenGroup(null)
     onToggle(tool.id)
-  }, [onToggle, showComingSoon])
+  }, [onToggle])
 
   const toggleFavourite = useCallback((id: TTool) => {
     setFavourites((prev) =>
@@ -3214,40 +3201,34 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
         role="menuitem"
         className={cn(
           "grid grid-cols-[1fr_auto] items-center gap-1 rounded transition-colors",
-          tool.comingSoon
-            ? "opacity-50"
-            : isSelected
-              ? "bg-accent/15 text-accent"
-              : "text-text-secondary hover:bg-surface-hover hover:text-text-primary",
+          isSelected
+            ? "bg-accent/15 text-accent"
+            : "text-text-secondary hover:bg-surface-hover hover:text-text-primary",
         )}
       >
         <button
           type="button"
-          disabled={tool.comingSoon}
           onClick={() => handleToolClick(tool, groupKey)}
-          className="flex min-w-0 items-center gap-2 px-2 py-1 text-left disabled:cursor-not-allowed"
+          className="flex min-w-0 items-center gap-2 px-2 py-1 text-left"
         >
           <span className="shrink-0" aria-hidden="true">{tool.icon}</span>
           <span className="flex-1 whitespace-nowrap text-xs">{tool.label}</span>
-          {tool.comingSoon && <span className="text-xxs text-text-muted">soon</span>}
         </button>
-        {!tool.comingSoon && (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              toggleFavourite(tool.id)
-            }}
-            className={cn(
-              "mr-1 rounded p-0.5 transition-colors",
-              isFavourite ? "text-amber-400 hover:text-amber-300" : "text-text-muted hover:text-text-primary",
-            )}
-            title={isFavourite ? "Remove from favourites" : "Add to favourites"}
-            aria-label={isFavourite ? "Remove from favourites" : "Add to favourites"}
-          >
-            <Star size={9} fill={isFavourite ? "currentColor" : "none"} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            toggleFavourite(tool.id)
+          }}
+          className={cn(
+            "mr-1 rounded p-0.5 transition-colors",
+            isFavourite ? "text-amber-400 hover:text-amber-300" : "text-text-muted hover:text-text-primary",
+          )}
+          title={isFavourite ? "Remove from favourites" : "Add to favourites"}
+          aria-label={isFavourite ? "Remove from favourites" : "Add to favourites"}
+        >
+          <Star size={9} fill={isFavourite ? "currentColor" : "none"} />
+        </button>
       </div>
     )
   }
@@ -3255,13 +3236,11 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
   function renderToolRow(group: FlintChartToolGroup<TTool>) {
     const defaultFace = getDefaultToolForGroup(group)
     const faceId = activeTools[group.key] ?? defaultFace?.id
-    const faceDef = group.tools.find((tool) => tool.id === faceId && !tool.comingSoon) ?? defaultFace
+    const faceDef = group.tools.find((tool) => tool.id === faceId) ?? defaultFace
     if (!faceDef) return null
 
     const isOpen = openGroup === group.key
-    const faceComingSoon = faceDef.comingSoon === true
-    const faceLabel = faceComingSoon ? `${faceDef.label} coming soon` : faceDef.label
-    const isActive = !faceComingSoon && drawMode === faceDef.id
+    const isActive = drawMode === faceDef.id
     const hasArrow = group.tools.length > 1
 
     return (
@@ -3269,20 +3248,17 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
         key={group.key}
         className={cn("relative flex items-center", horizontal ? "w-auto" : "w-full")}
       >
-        <Tooltip text={faceLabel} side={horizontal ? "bottom" : "right"}>
+        <Tooltip text={faceDef.label} side={horizontal ? "bottom" : "right"}>
           <button
             type="button"
-            disabled={faceComingSoon}
-            onClick={() => !faceComingSoon && handleToolClick(faceDef, group.key)}
+            onClick={() => handleToolClick(faceDef, group.key)}
             className={cn(
               "flex h-7 w-7 items-center justify-center rounded transition-colors",
-              faceComingSoon
-                ? "cursor-not-allowed opacity-50 text-text-muted"
-                : isActive
+              isActive
                 ? "bg-accent/15 text-accent"
                 : "text-text-muted hover:bg-surface-hover hover:text-text-primary",
             )}
-            aria-label={faceLabel}
+            aria-label={faceDef.label}
             aria-pressed={isActive}
           >
             {faceDef.icon}
@@ -3405,17 +3381,6 @@ export function FlintChartDrawingToolbar<TTool extends string = FlintChartDrawTo
         className,
       )}
     >
-      {comingSoonTip && (
-        <div
-          className={cn(
-            "pointer-events-none absolute z-200 whitespace-nowrap rounded border border-border-default bg-surface-card px-2 py-1 text-xs text-text-muted shadow-2xl",
-            horizontal ? "left-2 top-full mt-2" : "left-full top-2 ml-2",
-          )}
-        >
-          {comingSoonTip}
-        </div>
-      )}
-
       {renderFavouritesRow()}
       {favourites.length > 0 && (
         <div className={cn("bg-border-default", horizontal ? "mx-0.5 h-5 w-px" : "mx-1 my-0.5 h-px w-full")} />

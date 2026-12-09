@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import {
   DERIVATIVE_EXCHANGES,
+  orderSymbolLabel,
   isDerivativeExchange,
   checkOrderEntryMode,
   checkLotSizeVerified,
@@ -12,6 +16,9 @@ import {
   quantityCapLabel,
   sliceOrderQuantities,
   NSE_INDEX_FREEZE_QUANTITY,
+  resolveFreezeQuantity,
+  quantityFreezeWarning,
+  bseFreezeQuantity,
   checkOrderQuantityLimit,
   checkPriceForOrderType,
   orderQuantityLimit,
@@ -22,6 +29,10 @@ import {
   isOpenOrderStatus,
   needsLargeOrderConfirmation,
   LARGE_ORDER_LOTS,
+  EXAMPLE_ORDERS_REFUSAL,
+  decisionModelMaxLotsReason,
+  lotSizeNotConfirmedReason,
+  strikeNotInChainReason,
 } from "../orderGuards";
 
 describe("derivative exchange classification", () => {
@@ -44,7 +55,7 @@ describe("derivative exchange classification", () => {
 
 describe("checkOrderEntryMode", () => {
   it("refuses order entry in explore mode", () => {
-    expect(checkOrderEntryMode("explore")).toBe("Connect a broker to place orders");
+    expect(checkOrderEntryMode("explore")).toBe("Connect a broker to place orders.");
   });
 
   it("allows practice and live", () => {
@@ -57,7 +68,7 @@ describe("checkLotSizeVerified", () => {
   it("fails closed on a derivative with an unverified lot size", () => {
     expect(
       checkLotSizeVerified("NFO", { lotSize: 75, verified: false }, "NIFTY25JUL22000CE"),
-    ).toBe("Not placed. The lot size for NIFTY25JUL22000CE isn't verified.");
+    ).toBe("Not placed. The lot size for NIFTY isn't verified.");
   });
 
   it("fails closed when the lot size is missing entirely", () => {
@@ -186,15 +197,18 @@ describe("checkOrderQuantityLimit", () => {
 });
 
 describe("checkFreezeQuantity", () => {
-  it("uses NSE/FAOP/77189 when the broker does not send a freeze quantity", () => {
+  it("uses NSE/FAOP/77683 when the broker does not send a freeze quantity", () => {
     expect(checkFreezeQuantity("NIFTY 24500 CE", 1800)).toBeNull();
     expect(checkFreezeQuantity("NIFTY 24500 CE", 1820)).toBe(
-      "Max 1,800 per order for NIFTY 24500 CE. Place smaller orders.",
+      "Max 1,800 per order for NIFTY. Place smaller orders.",
     );
     expect(checkFreezeQuantity("NIFTYNXT50-OCT2026-FUT", 601)).toBe(
-      "Max 600 per order for NIFTYNXT50-OCT2026-FUT. Place smaller orders.",
+      "Max 600 per order for NIFTYNXT50. Place smaller orders.",
     );
-    expect(checkFreezeQuantity("BANKNIFTY", 900)).toBeNull();
+    expect(checkFreezeQuantity("BANKNIFTY", 600)).toBeNull();
+    expect(checkFreezeQuantity("BANKNIFTY", 601)).toBe(
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
+    );
     expect(checkFreezeQuantity("SBIN", 100)).toBeNull();
   });
 
@@ -211,10 +225,10 @@ describe("checkFreezeQuantity", () => {
     expect(quantityAdmissionRefusal("NIFTY", 1801, 65)).toBe(overMax);
     expect(quantityAdmissionRefusal("NIFTY", 1800, 65)).toBe(overMax);
     expect(quantityAdmissionRefusal("NIFTY 24500 CE", 1800, 65)).toBe(
-      "Max 1,755 per order for NIFTY 24500 CE. Place smaller orders.",
+      "Max 1,755 per order for NIFTY. Place smaller orders.",
     );
-    expect(quantityAdmissionRefusal("BANKNIFTY", 901, 30)).toBe(
-      "Max 900 per order for BANKNIFTY. Place smaller orders.",
+    expect(quantityAdmissionRefusal("BANKNIFTY", 601, 30)).toBe(
+      "Max 600 per order for BANKNIFTY. Place smaller orders.",
     );
     expect(quantityAdmissionRefusal("NIFTY", 100, 65)).toBe(
       "Quantity must be a multiple of the lot size (65).",
@@ -222,11 +236,11 @@ describe("checkFreezeQuantity", () => {
     expect(quantityAdmissionRefusal("NIFTY", 1755, 65)).toBeNull();
   });
 
-  it("slices each index at its NSE/FAOP/77189 freeze quantity", () => {
+  it("slices each index at its NSE/FAOP/77683 freeze quantity", () => {
     const published: Readonly<Record<string, number>> = {
       NIFTY: 1800,
-      BANKNIFTY: 900,
-      FINNIFTY: 1800,
+      BANKNIFTY: 600,
+      FINNIFTY: 1200,
       MIDCPNIFTY: 2800,
       NIFTYNXT50: 600,
       NIFTYFPI: 8500,
@@ -243,6 +257,18 @@ describe("checkFreezeQuantity", () => {
     }
     expect(sliceOrderQuantities("NIFTY", 1755 * 2 + 65, 65)).toEqual([1755, 1755, 65]);
     expect(sliceOrderQuantities("NIFTYNXT50-OCT2026-FUT", 1200, lot)).toEqual([600, 600]);
+  });
+
+  it.each([
+    ["NIFTY", 1800],
+    ["BANKNIFTY", 600],
+    ["FINNIFTY", 1200],
+    ["MIDCPNIFTY", 2800],
+    ["NIFTYNXT50", 600],
+    ["NIFTYFPI", 8500],
+  ])("keeps %s at its freeze in one slice and splits one more", (symbol, freeze) => {
+    expect(sliceOrderQuantities(symbol, freeze, 1)).toEqual([freeze]);
+    expect(sliceOrderQuantities(symbol, freeze + 1, 1)).toEqual([freeze, 1]);
   });
 
   it("uses the broker freeze quantity ahead of the circular", () => {
@@ -322,5 +348,110 @@ describe("needsLargeOrderConfirmation", () => {
   it("stays quiet below the threshold", () => {
     expect(needsLargeOrderConfirmation(1)).toBe(false);
     expect(needsLargeOrderConfirmation(LARGE_ORDER_LOTS - 1)).toBe(false);
+  });
+});
+
+const bseWarning = (name: string, freeze: string) =>
+  `Max per order for ${name} may be ${freeze} qty. Split if the broker rejects.`;
+
+describe("BSE freeze values", () => {
+  it.each([
+    ["SENSEX25DEC85000CE", 1000],
+    ["SENSEX 85000 PE", 1000],
+    ["SENSEX25DECFUT", 500],
+    ["BANKEX25DEC60000CE", 900],
+    ["BANKEX25DECFUT", 600],
+    ["SENSEX5025DEC30000CE", 1800],
+    ["SENSEX5025DECFUT", 1800],
+  ])("warns but never refuses %s above %i", (symbol, freeze) => {
+    expect(resolveFreezeQuantity(symbol)).toBeNull();
+    expect(bseFreezeQuantity(symbol)).toBe(freeze);
+    expect(quantityAdmissionRefusal(symbol, freeze * 10)).toBeNull();
+    expect(quantityAdmissionRefusal(symbol, freeze * 10, freeze)).toBeNull();
+  });
+
+  it.each([
+    ["SENSEX25DEC85000CE", "SENSEX", 1000, "1,000"],
+    ["SENSEX25DECFUT", "SENSEX", 500, "500"],
+    ["BANKEX25DEC60000CE", "BANKEX", 900, "900"],
+    ["BANKEX25DECFUT", "BANKEX", 600, "600"],
+    ["SENSEX5025DEC30000CE", "SENSEX50", 1800, "1,800"],
+    ["SENSEX5025DECFUT", "SENSEX50", 1800, "1,800"],
+  ])("starts the %s warning one unit above %i", (symbol, name, freeze, shown) => {
+    expect(quantityFreezeWarning(symbol, freeze)).toBeNull();
+    expect(quantityFreezeWarning(symbol, freeze + 1)).toBe(bseWarning(name, shown));
+  });
+
+  it.each([
+    ["SENSEX25DEC85000CE", "SENSEX", 1000, 20, "1,000"],
+    ["SENSEX25DECFUT", "SENSEX", 500, 20, "500"],
+    ["BANKEX25DEC60000CE", "BANKEX", 900, 30, "900"],
+    ["BANKEX25DECFUT", "BANKEX", 600, 30, "600"],
+    ["SENSEX5025DEC30000CE", "SENSEX50", 1800, 75, "1,800"],
+    ["SENSEX5025DECFUT", "SENSEX50", 1800, 75, "1,800"],
+  ])("holds %s at %i in whole lots of %i", (symbol, name, freeze, lot, shown) => {
+    expect(freeze % lot).toBe(0);
+    expect(quantityFreezeWarning(symbol, freeze)).toBeNull();
+    expect(quantityFreezeWarning(symbol, freeze + lot)).toBe(bseWarning(name, shown));
+    expect(quantityAdmissionRefusal(symbol, freeze + lot, lot)).toBeNull();
+  });
+
+  it.each([
+    ["SENSEX5025DEC30000CE", 1800],
+    ["SENSEX50 30000 PE", 1800],
+    ["SENSEX5025DECFUT", 1800],
+    ["SENSEX25DEC85000CE", 1000],
+    ["SENSEX25DECFUT", 500],
+  ])("reads %s against its own BSE entry", (symbol, freeze) => {
+    expect(bseFreezeQuantity(symbol)).toBe(freeze);
+  });
+
+  it("compares the SENSEX value with units, not lots", () => {
+    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 50 * 20)).toBeNull();
+    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 51 * 20)).toBe(
+      "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects.",
+    );
+  });
+
+  it("enforces a broker freeze quantity instead of warning", () => {
+    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 2000, 900)).toBeNull();
+    expect(quantityAdmissionRefusal("SENSEX25DEC85000CE", 1000, 20, 900)).toBe(
+      "Max 900 per order for SENSEX. Place smaller orders.",
+    );
+  });
+});
+
+
+describe("freeze refusal label", () => {
+  it.each([
+    ["NIFTY 24500 CE", "NIFTY"],
+    ["NIFTY28MAR2422000CE", "NIFTY"],
+    ["BANKNIFTY-OCT2026-FUT", "BANKNIFTY"],
+    ["NIFTYNXT5026DECFUT", "NIFTYNXT50"],
+    ["SENSEX26NOV2680000CE", "SENSEX"],
+    ["RELIANCE26APRFUT", "RELIANCE"],
+    ["", "this contract"],
+  ])("names %s as %s", (symbol, label) => {
+    expect(orderSymbolLabel(symbol)).toBe(label);
+  });
+});
+
+describe("Example order refusal", () => {
+  it("matches the sentence the order routes return", () => {
+    const routes = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../core/core/src/flinttrade_core/order_routes.py"),
+      "utf8",
+    );
+    expect(routes).toContain(`_EXAMPLE_ORDERS_REFUSAL = "${EXAMPLE_ORDERS_REFUSAL}"`);
+  });
+});
+
+describe("disabled order reasons", () => {
+  it("reads as the approved sentences", () => {
+    expect(lotSizeNotConfirmedReason("NIFTY26DECFUT")).toBe("Lot size not confirmed for NIFTY26DECFUT. Refresh instruments.");
+    expect(decisionModelMaxLotsReason(1)).toBe("Decision model allows max 1 lot. Reduce quantity.");
+    expect(decisionModelMaxLotsReason(2)).toBe("Decision model allows max 2 lots. Reduce quantity.");
+    expect(decisionModelMaxLotsReason(4)).toBe("Decision model allows max 4 lots. Reduce quantity.");
+    expect(strikeNotInChainReason(22050)).toBe("Strike 22050 not in the chain. Pick a listed strike.");
   });
 });

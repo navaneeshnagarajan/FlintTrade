@@ -11,24 +11,37 @@
  *   - Fail-closed on derivative exchanges: no order is sent until the lot
  *     size has been confirmed from the backend
  *   - Product type toggle: MIS / NRML / CNC
- *   - Order type selector: MARKET / LIMIT
+ *   - Order type selector: LIMIT for options, MARKET or LIMIT otherwise
  *   - Optional limit price input (LIMIT mode only)
  *   - Fires placeOrder from @/services/api (gated backend route)
  *   - Confirm dialog for orders of 10+ lots
  */
 
-import { useState, useCallback, useEffect, useRef, memo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, memo } from "react";
 import { Zap, CheckCircle2, AlertCircle, Loader2, MousePointerClick } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LayaAdmissionNotice, LayaDegradedLimitsNote } from "@/components/orders/LayaAdmissionNotice";
 import { readOperatorIncident } from "@/hooks/useOperatorIncident";
-import { layaNoticeFromOrderError, type LayaAdmissionNotice as LayaNotice } from "@/lib/layaAdmission";
-import { liveWritesMuted } from "@/lib/operatorIncident";
+import { layaDenialText, layaNoticeFromOrderError, type LayaAdmissionNotice as LayaNotice } from "@/lib/layaAdmission";
+import { liveWritesMuted, ORDER_SENT_WAITING, ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { presentSubmitError } from "@/lib/orderOutcome";
-import { lotCountLabel } from "@/lib/instrumentLots";
+import { instrumentOrderKey } from "@/lib/orderSubmitGuard";
+import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
+import { DisabledReason } from "@/components/DisabledActionButton";
+import { OrderStatusUnknownLine } from "@/components/orders/OrderStatusUnknownLine";
+import { lotCountLabel, lotUnknownMessage, missingLotRefusal } from "@/lib/instrumentLots";
 import { placeOrder, getSymbol } from "@/services/api";
 import { AdmissionNoteField, admissionRationale } from "@/widgets/trading/AdmissionNoteField";
+import { OrderRuleLine } from "@/components/orders/OrderRuleLine";
+import {
+  brokerDisplayName,
+  evaluateOrderRules,
+  hasBlockingRule,
+  isOptionContract,
+} from "@/lib/orderRules";
+import { useBrokerStore } from "@/stores/brokerStore";
+import { resolveAccountAuthorityIdentity } from "@/hooks/useDataScope";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
 import { useChannelInstrument, useChannelMembership } from "@/services/fdc3/hooks";
 import { useModeStore } from "@/stores/modeStore";
@@ -36,6 +49,8 @@ import { useTrackBehavior } from "@/hooks/useTrackBehavior";
 import {
   checkOrderEntryMode,
   checkPriceForOrderType,
+  decisionModelMaxLotsReason,
+  lotSizeNotConfirmedReason,
   needsLargeOrderConfirmation,
   resolveLotQuantity,
   LARGE_ORDER_LOTS,
@@ -97,22 +112,19 @@ function PillGroup<T extends string>({ label, options, value, onChange }: PillGr
 // Status banner
 // ---------------------------------------------------------------------------
 
-type Status = { type: "success" | "error" | "unknown"; message: string } | null;
+type Status = { type: "success" | "error"; message: string } | null;
 
 function StatusBanner({ status }: { status: Status }) {
   if (!status) return null;
   const isSuccess = status.type === "success";
-  const unknown = status.type === "unknown";
   return (
     <div
       role="status"
       aria-live="polite"
       className={`flex items-center gap-1.5 px-2 py-1.5 text-xs rounded border ${
-        unknown
-          ? "bg-warning/10 text-warning border-warning/30"
-          : isSuccess
-            ? "bg-profit/10 text-profit border-profit/30"
-            : "bg-loss/10 text-loss border-loss/30"
+        isSuccess
+          ? "bg-profit/10 text-profit border-profit/30"
+          : "bg-loss/10 text-loss border-loss/30"
       }`}
     >
       {isSuccess ? <CheckCircle2 size={11} aria-hidden="true" /> : <AlertCircle size={11} aria-hidden="true" />}
@@ -224,6 +236,28 @@ function QuickTradeWidget(props: WidgetProps) {
     setAdmission(null);
   }, [symbol, exchange, lots, product, orderType, limitPrice]);
 
+  useEffect(() => {
+    if (isOptionContract(symbol, exchange)) setOrderType("LIMIT");
+  }, [symbol, exchange]);
+
+  const ruleBroker = useBrokerStore((s) => (
+    mode === "live" ? resolveAccountAuthorityIdentity({ ...s, mode }).brokerType : "practice"
+  ));
+  const ruleResults = useMemo(() => {
+    if (!hasInstrument) return [];
+    const parsed = orderType === "LIMIT" ? Number.parseFloat(limitPrice) : null;
+    return evaluateOrderRules({
+      symbol,
+      exchange,
+      orderType,
+      action: "BUY",
+      price: parsed != null && Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+      broker: ruleBroker,
+      brokerName: brokerDisplayName(ruleBroker),
+    });
+  }, [exchange, hasInstrument, limitPrice, orderType, ruleBroker, symbol]);
+  const ruleBlocked = hasBlockingRule(ruleResults);
+
   // A denial belongs to the status and mode that produced it. When either
   // changes, Buy and Sell are retryable. A clamp stays until the ticket changes.
   useEffect(() => {
@@ -232,18 +266,23 @@ function QuickTradeWidget(props: WidgetProps) {
 
   // Real lot size for the instrument — null until confirmed by the backend.
   const [lotSize, setLotSize] = useState<number | null>(null);
+  const [lotLookupDone, setLotLookupDone] = useState(false);
   useEffect(() => {
     if (!symbol || !exchange) return;
     let cancelled = false;
     setLotSize(null);
+    setLotLookupDone(false);
     getSymbol(symbol, exchange)
       .then((info) => {
         if (cancelled) return;
-        // Equities report 0/1 — normalise to 1 so quantity = lots.
-        setLotSize(info.lotsize > 0 ? info.lotsize : 1);
+        // No lot is ever assumed. An equity without one trades lots as shares.
+        setLotSize(info.lotsize > 0 ? info.lotsize : null);
       })
       .catch(() => {
-        // Leave null — derivative orders stay blocked (fail closed).
+        // Leave null: derivative orders stay blocked.
+      })
+      .finally(() => {
+        if (!cancelled) setLotLookupDone(true);
       });
     return () => {
       cancelled = true;
@@ -265,7 +304,9 @@ function QuickTradeWidget(props: WidgetProps) {
   );
 
   const lastActionRef = useRef<"BUY" | "SELL" | null>(null);
-
+  const { submit: submitOnce, isLocked, isUnknown } = useOrderSubmitGuard();
+  const locked = isLocked(instrumentOrderKey(exchange, symbol));
+  const statusUnknown = isUnknown(instrumentOrderKey(exchange, symbol));
   const executeOrder = useCallback(
     async (action: "BUY" | "SELL", quantityOverride?: number) => {
       lastActionRef.current = action;
@@ -273,7 +314,7 @@ function QuickTradeWidget(props: WidgetProps) {
       if (quantity == null) {
         setStatus({
           type: "error",
-          message: `Not placed. The lot size for ${symbol} isn't verified.`,
+          message: missingLotRefusal(symbol),
         });
         return;
       }
@@ -286,21 +327,27 @@ function QuickTradeWidget(props: WidgetProps) {
         setStatus({ type: "error", message: priceRefusal });
         return;
       }
+      if (ruleBlocked) return;
       setIsPending(true);
       setStatus(null);
       try {
-        await placeOrder({
-          symbol,
-          exchange,
-          action,
-          quantity,
-          price,
-          triggerPrice: 0,
-          product,
-          orderType: orderType,
-          strategy: "quicktrade",
-          rationale: admissionRationale(note),
-        });
+        // One place request per instrument at a time; a lost reply locks it.
+        const submitted = await submitOnce(
+          { key: instrumentOrderKey(exchange, symbol), symbol, exchange, action, quantity },
+          () => placeOrder({
+            symbol,
+            exchange,
+            action,
+            quantity,
+            price,
+            triggerPrice: 0,
+            product,
+            orderType: orderType,
+            strategy: "quicktrade",
+            rationale: admissionRationale(note),
+          }),
+        );
+        if (!submitted.sent) return;
         setAdmission(null);
         setStatus({
           type: "success",
@@ -319,12 +366,13 @@ function QuickTradeWidget(props: WidgetProps) {
         }
         setAdmission(null);
         const outcome = presentSubmitError(err);
-        setStatus({ type: outcome.kind === "unknown" ? "unknown" : "error", message: outcome.message });
+        // A lost reply shows the persistent unknown line from the shared lock instead.
+        setStatus(outcome.kind === "unknown" ? null : { type: "error", message: outcome.message });
       } finally {
         setIsPending(false);
       }
     },
-    [symbol, exchange, lots, product, orderType, limitPrice, mode, track, resolveQuantity, note],
+    [symbol, exchange, lots, product, orderType, limitPrice, mode, track, resolveQuantity, note, submitOnce, ruleBlocked],
   );
 
   const placeClamped = useCallback((quantity: number) => {
@@ -353,7 +401,7 @@ function QuickTradeWidget(props: WidgetProps) {
       if (resolveQuantity() == null) {
         setStatus({
           type: "error",
-          message: `Not placed. The lot size for ${symbol} isn't verified.`,
+          message: missingLotRefusal(symbol),
         });
         return;
       }
@@ -379,6 +427,26 @@ function QuickTradeWidget(props: WidgetProps) {
   }, []);
 
   const displayQuantity = resolveQuantity();
+  const lotUnknown = displayQuantity == null;
+  const lotUnit = lotSize != null && lotSize > 0 ? lotSize : 1;
+  const clampLots = admission?.kind === "clamp" && admission.appliedQuantity != null
+    ? Math.floor(admission.appliedQuantity / lotUnit)
+    : 0;
+  const disabledReason = statusUnknown
+    ? ORDER_STATUS_UNKNOWN
+    : isPending || locked
+      ? ORDER_SENT_WAITING
+      : admission?.kind === "deny"
+        ? layaDenialText(admission)
+        : ruleBlocked
+          ? ruleResults.find((result) => result.level === "block")?.message ?? null
+          : lotUnknown
+            ? lotSizeNotConfirmedReason(symbol)
+            : admission?.kind === "clamp"
+              ? clampLots > 0
+                ? decisionModelMaxLotsReason(clampLots)
+                : layaDenialText(admission)
+              : null;
 
   // Fail-closed empty state — no panel params and no workspace selection means
   // there is nothing safe to trade. Rendered after all hooks (hook-order rule).
@@ -456,7 +524,11 @@ function QuickTradeWidget(props: WidgetProps) {
           {/* Effective quantity — the trader must see the real order size */}
           {displayQuantity != null ? (
             <div className="text-xxs text-text-muted font-mono tabular-nums">
-              Qty: {lots} × {lotSize ?? 1} = {displayQuantity}
+              {lotSize != null ? `Qty: ${lots} × ${lotSize} = ${displayQuantity}` : `Qty: ${displayQuantity}`}
+            </div>
+          ) : lotLookupDone ? (
+            <div className="text-xxs text-warning" role="note">
+              {lotUnknownMessage(symbol)}
             </div>
           ) : (
             <div className="text-xxs text-warning" role="note">
@@ -503,30 +575,41 @@ function QuickTradeWidget(props: WidgetProps) {
           onCancelClamp={cancelClamp}
         />
 
-        {/* BUY / SELL */}
-        <div className="flex gap-2 mt-auto">
-          <Button
-            onClick={() => handleAction("BUY")}
-            disabled={isPending || admission?.kind === "deny" || admission?.kind === "clamp"}
-            aria-label={`Buy ${lotCountLabel(lots)} of ${symbol}`}
-            className="flex-1 h-10 text-sm font-bold bg-profit hover:bg-profit/80 text-white border-0"
-          >
-            {isPending && pendingAction === "BUY" ? (
-              <Loader2 size={14} className="animate-spin mr-1" aria-hidden="true" />
-            ) : null}
-            BUY
-          </Button>
-          <Button
-            onClick={() => handleAction("SELL")}
-            disabled={isPending || admission?.kind === "deny" || admission?.kind === "clamp"}
-            aria-label={`Sell ${lotCountLabel(lots)} of ${symbol}`}
-            className="flex-1 h-10 text-sm font-bold bg-loss hover:bg-loss/80 text-white border-0"
-          >
-            {isPending && pendingAction === "SELL" ? (
-              <Loader2 size={14} className="animate-spin mr-1" aria-hidden="true" />
-            ) : null}
-            SELL
-          </Button>
+        <OrderRuleLine id="quicktrade-rule-line" results={ruleResults} />
+
+        {/* BUY / SELL, with a reserved unknown-line slot directly above them */}
+        <div className="mt-auto flex flex-col gap-1">
+        <div data-testid="quicktrade-status-slot" className="h-6 flex items-center">
+          {statusUnknown ? <OrderStatusUnknownLine clip /> : null}
+        </div>
+        <div className="flex gap-2">
+          <DisabledReason reason={disabledReason} className="flex flex-1">
+            <Button
+              onClick={() => handleAction("BUY")}
+              disabled={isPending || locked || ruleBlocked || lotUnknown || admission?.kind === "deny" || admission?.kind === "clamp"}
+              aria-label={`Buy ${lotCountLabel(lots)} of ${symbol}`}
+              className="flex-1 h-10 text-sm font-bold bg-profit hover:bg-profit/80 text-white border-0"
+            >
+              {isPending && pendingAction === "BUY" ? (
+                <Loader2 size={14} className="animate-spin mr-1" aria-hidden="true" />
+              ) : null}
+              BUY
+            </Button>
+          </DisabledReason>
+          <DisabledReason reason={disabledReason} className="flex flex-1">
+            <Button
+              onClick={() => handleAction("SELL")}
+              disabled={isPending || locked || ruleBlocked || lotUnknown || admission?.kind === "deny" || admission?.kind === "clamp"}
+              aria-label={`Sell ${lotCountLabel(lots)} of ${symbol}`}
+              className="flex-1 h-10 text-sm font-bold bg-loss hover:bg-loss/80 text-white border-0"
+            >
+              {isPending && pendingAction === "SELL" ? (
+                <Loader2 size={14} className="animate-spin mr-1" aria-hidden="true" />
+              ) : null}
+              SELL
+            </Button>
+          </DisabledReason>
+        </div>
         </div>
       </div>
     </div>

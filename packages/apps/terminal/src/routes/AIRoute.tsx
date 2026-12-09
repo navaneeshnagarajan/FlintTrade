@@ -38,7 +38,7 @@ import AISuggestionsPanel from "@/routes/ai/AISuggestionsPanel";
 import SentimentPanel from "@/routes/ai/SentimentPanel";
 import RegimePanel from "@/routes/ai/RegimePanel";
 import AgentPanel from "@/routes/ai/AgentPanel";
-import { buildHeaders, getBase } from "@/services/ftApi.helpers";
+import { buildHeaders, getBase, isCoreErrorReply } from "@/services/ftApi.helpers";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ const SECTIONS: SectionDef[] = [
   { id: "chat", label: "Chat", icon: MessageSquare },
   { id: "agent", label: "Agent", icon: Bot },
   { id: "suggestions", label: "Suggest", icon: Lightbulb },
-  { id: "signals", label: "Signals", icon: Zap },
+  { id: "signals", label: "Analysis", icon: Zap },
   { id: "market-sentiment", label: "Market", icon: BarChart2 },
   { id: "regime", label: "Regime", icon: Activity },
   { id: "sentiment", label: "Sentiment", icon: TrendingUp },
@@ -258,10 +258,7 @@ function SignalsSection({ stream }: { stream: SignalStreamState }) {
   return (
     <div className="space-y-4" data-tour-target="ai-signals">
       <Card className="bg-surface-card border border-border-default rounded-lg p-5">
-        <div className="flex items-center justify-between">
-          <h3 className="font-heading font-semibold text-base text-text-primary">
-            Trading Signals
-          </h3>
+        <div className="flex items-center justify-end">
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="h-6 gap-1.5 text-xs font-normal">
               <span
@@ -536,9 +533,9 @@ function SentimentSection() {
           <div className="flex items-center gap-2 text-loss text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
-              {mutation.error instanceof Error
-                ? mutation.error.message
-                : "Sentiment analysis failed. Check that the AI backend is running."}
+              {isCoreErrorReply(mutation.error)
+                ? "Sentiment analysis failed. Check the LLM in workspace.json, then retry."
+                : "Core not reachable. Start Core, then retry."}
             </span>
           </div>
         </Card>
@@ -752,7 +749,7 @@ function AISettingsSection() {
         {isError && (
           <div className="flex items-center gap-2 text-loss text-sm">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            Could not reach the AI backend. Ensure the FT Python server is running on port 5100.
+            Core not reachable. Start Core, then retry.
           </div>
         )}
 
@@ -795,8 +792,8 @@ function AISettingsSection() {
           Configuration
         </h3>
         <p className="text-xs text-text-secondary leading-relaxed mb-4">
-          Configure the LLM provider, model selection, and AI preferences.
-          All settings persist to workspace.json.
+          LLM provider, model, API keys and RAG settings come from workspace.json.
+          Edit that file to change them.
         </p>
         <div className="space-y-3">
           {[
@@ -826,14 +823,6 @@ function AISettingsSection() {
             </div>
           ))}
         </div>
-      </Card>
-
-      <Card className="bg-surface-card border border-border-default rounded-lg p-4">
-        <Badge className="bg-atm-bg text-warning text-xs">Coming soon</Badge>
-        <p className="text-xs text-text-muted mt-2">
-          Settings form controls will be available in the next release. Use workspace.json
-          directly to configure provider, model, and local vector-store paths in the meantime.
-        </p>
       </Card>
     </div>
   );
@@ -995,7 +984,7 @@ const SECTION_LABELS: Record<SectionId, string> = {
   chat: "AI Chat",
   agent: "Autonomous Agent",
   suggestions: "AI Strategy Suggestions",
-  signals: "Signals",
+  signals: "Analysis",
   "market-sentiment": "Market Sentiment Dashboard",
   regime: "Regime Detector",
   sentiment: "Sentiment Analysis",

@@ -3,6 +3,7 @@
 // are intentional here: Scalper requires interactive one-click orders, not cached REST data.
 import { useState, useEffect, useCallback, useMemo, useRef, memo } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import { isBrokerRequiredMessage } from "@/components/ui/BrokerRequiredNotice";
 import { Button } from "@/components/ui/button";
 import {
   placeOrder,
@@ -23,8 +24,25 @@ import { useVoiceAlert } from "@/hooks/useVoiceAlert";
 import { useChannelInstrument, useChannelMembership } from "@/services/fdc3/hooks";
 import { useModeStore } from "@/stores/modeStore";
 import { scalperLotLabel, useInstrumentLotRows } from "@/lib/instrumentLots";
-import { checkOrderEntryMode, checkPriceForOrderType } from "@/lib/orderGuards";
-import { EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
+import { checkOrderEntryMode, checkPriceForOrderType, EXAMPLE_ORDERS_REFUSAL } from "@/lib/orderGuards";
+import { CANCEL_ALL_NO_REPLY, CANCELLATION_REQUESTED, CLOSE_ALL_NO_REPLY, EXIT_ALL_REQUESTED } from "@/lib/operatorIncident";
+import { useCancelAllInFlight, sendCancelAllOnce, onCancelAllSettled } from "@/lib/cancelAllInFlight";
+import { useCloseAllInFlight, sendCloseAllOnce, onCloseAllSettled } from "@/lib/closeAllInFlight";
+import type { Settled } from "@/lib/singleFlight";
+import { isEditableTarget } from "@/lib/editableTarget";
+import { useOrderSubmitGuard } from "@/hooks/useOrderSubmitGuard";
+import { instrumentOrderKey } from "@/lib/orderSubmitGuard";
+import {
+  brokerDisplayName,
+  evaluateOrderRules,
+  hasBlockingRule,
+  optionLimitPrice,
+  stopLossLimitPrice,
+  type RuleResult,
+} from "@/lib/orderRules";
+import { useBrokerStore } from "@/stores/brokerStore";
+import { istMinutes } from "@/lib/ist";
+import { resolveAccountAuthorityIdentity } from "@/hooks/useDataScope";
 import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
 import { AdmissionNoteField, admissionRationale } from "@/widgets/trading/AdmissionNoteField";
 import type { PlaceOrderParams, WsInstrument } from "@/types/api";
@@ -122,7 +140,8 @@ function ScalperWidget(props: WidgetProps) {
   }, [channelInstrument]);
   const [lots, setLots] = useState(1);
   const [product, setProduct] = useState<ProductType>("MIS");
-  const [orderType, setOrderType] = useState<OrderTypeValue>("MARKET");
+  // Scalper trades options, which are never sent at market.
+  const [orderType, setOrderType] = useState<OrderTypeValue>("LIMIT");
   // SL/Target points (blank = off). RESTORED now that they place a real
   // protective exit leg through the gated bracket endpoint — an earlier
   // incarnation displayed them without sending anything (silent-risk bug),
@@ -136,6 +155,7 @@ function ScalperWidget(props: WidgetProps) {
 
   const [expiries, setExpiries] = useState<string[]>([]);
   const [expiriesError, setExpiriesError] = useState(false);
+  const [expiriesBrokerRequired, setExpiriesBrokerRequired] = useState(false);
   const [expiry, setExpiry] = useState("");
   const [atmStrike, setAtmStrike] = useState<number | null>(null);
   const [ceOffset, setCeOffset] = useState(0);
@@ -149,11 +169,17 @@ function ScalperWidget(props: WidgetProps) {
   const [unprotectedBracket, setUnprotectedBracket] = useState<{
     data: BracketOrderData;
     message: string;
+    /** Set once a cancel was acknowledged or its reply was lost. Never resent. */
+    cancelRequested?: { warnings: string[] };
   } | null>(null);
   const [cancellingBracket, setCancellingBracket] = useState(false);
   const [pendingOrder, setPendingOrder] = useState<PendingOrder | null>(null);
   const [closeAllOpen, setCloseAllOpen] = useState(false);
   const [cancelAllOpen, setCancelAllOpen] = useState(false);
+  const [cancelAllNotice, setCancelAllNotice] = useState<string | null>(null);
+  const [closeAllNotice, setCloseAllNotice] = useState<string | null>(null);
+  const cancellingAll = useCancelAllInFlight();
+  const closingAll = useCloseAllInFlight();
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
@@ -262,6 +288,7 @@ function ScalperWidget(props: WidgetProps) {
   const fetchExpiries = useCallback(
     async (signal?: { cancelled: boolean }) => {
       setExpiriesError(false);
+      setExpiriesBrokerRequired(false);
       setExpiries([]);
       setExpiry("");
       if (isExplore) {
@@ -277,8 +304,9 @@ function ScalperWidget(props: WidgetProps) {
         const list = Array.isArray(data) ? data : (data?.expiry ?? []);
         setExpiries(list);
         if (list.length > 0) setExpiry(list[0]);
-      } catch {
+      } catch (err) {
         if (signal?.cancelled) return;
+        setExpiriesBrokerRequired(isBrokerRequiredMessage(err));
         setExpiriesError(true);
       }
     },
@@ -330,6 +358,56 @@ function ScalperWidget(props: WidgetProps) {
     if (ms) setTimeout(() => setStatus({ message: "", type: "idle" }), ms);
   }, []);
 
+  const ruleBroker = useBrokerStore((state) => (
+    mode === "live" ? resolveAccountAuthorityIdentity({ ...state, mode }).brokerType : "practice"
+  ));
+  // Entry and, when set, the protective exit leg, evaluated with the same
+  // rows the ticket and the server use. The user's price is never changed.
+  const presetRuleResults = useCallback((
+    sym: string,
+    exch: string,
+    action: OrderAction,
+    lastPrice: number | null,
+    limit?: number,
+  ): RuleResult[] => {
+    const price = orderType === "LIMIT" ? (limit ?? parseFloat(limitPrice)) : NaN;
+    const slPts = slPoints.trim() === "" ? null : Number(slPoints);
+    const tgtPts = targetPoints.trim() === "" ? null : Number(targetPoints);
+    const shared = {
+      symbol: sym,
+      exchange: exch,
+      lastPrice,
+      broker: ruleBroker,
+      brokerName: brokerDisplayName(ruleBroker),
+      product,
+      atMinutes: istMinutes(),
+    };
+    const results = evaluateOrderRules({
+      ...shared,
+      orderType,
+      action,
+      price: Number.isFinite(price) ? price : null,
+      hasStopLossOrTarget: (slPts ?? 0) > 0 || (tgtPts ?? 0) > 0,
+    });
+    const anchor = Number.isFinite(price) && price > 0 ? price : lastPrice;
+    if (slPts != null && slPts > 0 && anchor != null && anchor > 0) {
+      const stop = snapToTick(anchor - (action === "BUY" ? 1 : -1) * slPts);
+      const exitAction = action === "BUY" ? "SELL" : "BUY";
+      const exitResults = evaluateOrderRules({
+        ...shared,
+        orderType: "SL",
+        action: exitAction,
+        price: stopLossLimitPrice({ symbol: sym, exchange: exch, exitAction, trigger: stop, broker: ruleBroker, product }),
+        triggerPrice: stop,
+      });
+      for (const item of exitResults) {
+        if (!results.some((existing) => existing.rule_id === item.rule_id)) results.push(item);
+      }
+      results.sort((a, b) => ["block", "warn", "info"].indexOf(a.level) - ["block", "warn", "info"].indexOf(b.level));
+    }
+    return results;
+  }, [limitPrice, orderType, product, ruleBroker, slPoints, targetPoints]);
+
   const executeOrder = useCallback(
     async (sym: string | null, exch: string, action: OrderAction) => {
       if (!sym) {
@@ -361,8 +439,19 @@ function ScalperWidget(props: WidgetProps) {
         return;
       }
       // A LIMIT order must carry a real price — ₹0 is a guaranteed rejection
-      // (or worse, a lenient bridge could treat it as marketable).
-      const price = orderType === "LIMIT" ? parseFloat(limitPrice) : 0;
+      // (or worse, a lenient bridge could treat it as marketable). A blank
+      // limit takes the contract's live premium, as the option chain does.
+      const ruleTick = ticksRef.current[`${exch}:${sym}`];
+      const ruleLastPrice = ruleTick?.ltp ?? ruleTick?.close ?? null;
+      let price = orderType === "LIMIT" ? parseFloat(limitPrice) : 0;
+      if (orderType === "LIMIT" && limitPrice.trim() === "") {
+        const premium = optionLimitPrice(ruleTick?.ltp ?? null);
+        if (premium == null) {
+          showStatus(`No live premium for ${sym}. Enter a limit price.`, "error");
+          return;
+        }
+        price = premium;
+      }
       const priceRefusal = checkPriceForOrderType(
         orderType === "LIMIT" ? "LIMIT" : "MARKET",
         orderType === "LIMIT" ? price : 1,
@@ -372,6 +461,13 @@ function ScalperWidget(props: WidgetProps) {
         return;
       }
       const qty = lots * resolvedLot.size;
+
+      const ruleResults = presetRuleResults(sym, exch, action, ruleLastPrice, orderType === "LIMIT" ? price : undefined);
+      if (hasBlockingRule(ruleResults)) {
+        const blocked = ruleResults.find((item) => item.level === "block");
+        showStatus(blocked?.message ?? "", "error", 6000);
+        return;
+      }
 
       // Optional protective exit leg (points from entry). Validated before
       // anything is sent — a malformed value must never degrade to a silent
@@ -390,7 +486,7 @@ function ScalperWidget(props: WidgetProps) {
         // Mirrors the backend's oco_unsupported refusal — no fill monitor
         // exists to cancel the sibling leg, so refuse before sending.
         showStatus(
-          "SL and Target together are not supported yet — enter exactly one",
+          "Not placed. Use SL or Target, not both.",
           "error",
           6000,
         );
@@ -437,6 +533,12 @@ function ScalperWidget(props: WidgetProps) {
           const message = err instanceof Error ? err.message : "Bracket order failed";
           const data = (err as { data?: BracketOrderData }).data;
           const code = String((err as { code?: unknown }).code ?? "");
+          if (presentSubmitError(err).kind === "unknown") {
+            // The broker may hold the entry or the exit leg. The contract stays
+            // locked and the unknown line beside its buttons carries the message.
+            setStatus({ message: "", type: "idle" });
+            throw err;
+          }
           // A 'partial' bracket means the entry leg is LIVE but the protective
           // exit leg failed — the position is unprotected. Persist it (never a
           // fading toast) with the bracket id and a working cancel path.
@@ -476,7 +578,13 @@ function ScalperWidget(props: WidgetProps) {
         announceOrder(action, sym, qty);
       } catch (err) {
         const outcome = presentSubmitError(err);
-        showStatus(outcome.message, outcome.kind === "unknown" ? "unknown" : "error");
+        if (outcome.kind === "unknown") {
+          // The broker may hold the order. The contract stays locked and the
+          // unknown line beside its buttons carries the message.
+          setStatus({ message: "", type: "idle" });
+          throw err;
+        }
+        showStatus(outcome.message, "error");
       }
     },
     // `mode` is load-bearing: `checkOrderEntryMode(mode)` above is this widget's
@@ -484,7 +592,33 @@ function ScalperWidget(props: WidgetProps) {
     // that used to sit in this array is not read by the callback and did not
     // cover it — a Live -> Practice downgrade leaves `isExplore` false, so the
     // callback kept checking against the mode it was created under.
-    [mode, ordersArmed, orderBlockCopy, lots, resolvedLot, refreshLotSize, orderType, limitPrice, slPoints, targetPoints, product, showStatus, announceOrder, note],
+    [mode, ordersArmed, orderBlockCopy, lots, resolvedLot, refreshLotSize, orderType, limitPrice, slPoints, targetPoints, product, showStatus, announceOrder, note, presetRuleResults],
+  );
+
+  // One place request per contract at a time; a lost reply locks the contract
+  // until a newer order read settles it. Clicks and hotkeys share this path.
+  const submitGuard = useOrderSubmitGuard();
+  const { submit: submitOnce, isLocked: contractLocked, isUnknown: contractUnknown } = submitGuard;
+  const sendGuarded = useCallback(
+    (sym: string | null, exch: string, action: OrderAction) => {
+      if (!sym) {
+        void executeOrder(sym, exch, action);
+        return;
+      }
+      void submitOnce(
+        {
+          key: instrumentOrderKey(exch, sym),
+          symbol: sym,
+          exchange: exch,
+          action,
+          quantity: resolvedLot ? lots * resolvedLot.size : undefined,
+        },
+        () => executeOrder(sym, exch, action),
+      ).catch(() => {
+        // The unknown line is on screen and the contract is locked.
+      });
+    },
+    [executeOrder, submitOnce, lots, resolvedLot],
   );
 
   const handleOrder = useCallback(
@@ -493,21 +627,22 @@ function ScalperWidget(props: WidgetProps) {
         showStatus(orderBlockCopy ?? "", "error");
         return;
       }
+      if (sym && contractLocked(instrumentOrderKey(exch, sym))) return;
       if (oneClick) {
-        void executeOrder(sym, exch, action);
+        sendGuarded(sym, exch, action);
       } else {
         if (sym) setPendingOrder({ sym, exch, action });
       }
     },
-    [ordersArmed, orderBlockCopy, oneClick, executeOrder, showStatus],
+    [ordersArmed, orderBlockCopy, oneClick, sendGuarded, contractLocked, showStatus],
   );
 
   const confirmOrder = useCallback(() => {
     if (pendingOrder) {
-      void executeOrder(pendingOrder.sym, pendingOrder.exch, pendingOrder.action);
+      sendGuarded(pendingOrder.sym, pendingOrder.exch, pendingOrder.action);
       setPendingOrder(null);
     }
-  }, [pendingOrder, executeOrder]);
+  }, [pendingOrder, sendGuarded]);
 
   // Cancel the entry leg of an unprotected (partial) bracket via the gated
   // DELETE route. On success the banner clears; any honest caveat the backend
@@ -517,33 +652,52 @@ function ScalperWidget(props: WidgetProps) {
     if (!unprotectedBracket || cancellingBracket) return;
     setCancellingBracket(true);
     try {
-      const { warnings } = await cancelBracket(unprotectedBracket.data.bracket_id);
-      setUnprotectedBracket(null);
-      showStatus(
-        warnings.length ? warnings.join(" ") : "Bracket cancelled",
-        warnings.length ? "error" : "success",
-        warnings.length ? 12000 : 4000,
-      );
+      const result = await cancelBracket(unprotectedBracket.data.bracket_id);
+      const outcome = presentCancelResult(result);
+      if (outcome.kind === "cancelled") {
+        setUnprotectedBracket(null);
+        showStatus(
+          [outcome.message, ...result.warnings].join(" "),
+          result.warnings.length ? "error" : "success",
+          result.warnings.length ? 12000 : 4000,
+        );
+      } else if (outcome.kind === "rejected") {
+        showStatus(outcome.message, "error", 10000);
+      } else {
+        // An acknowledgement is a request. The banner stays until the operator
+        // has checked Orders, and the cancel is not offered again.
+        setUnprotectedBracket((current) => current && {
+          ...current,
+          cancelRequested: { warnings: result.warnings },
+        });
+        setStatus({ message: "", type: "idle" });
+      }
     } catch (err) {
-      showStatus(
-        err instanceof Error ? err.message : "Bracket cancel failed — square off from Positions",
-        "error",
-        10000,
-      );
+      const outcome = presentCancelResult(undefined, err, CANCELLATION_REQUESTED);
+      if (outcome.kind === "unknown") {
+        // The DELETE may have reached the broker. Same state as an acknowledgement.
+        setUnprotectedBracket((current) => current && { ...current, cancelRequested: { warnings: [] } });
+        setStatus({ message: "", type: "idle" });
+      } else {
+        showStatus(outcome.message, "error", 10000);
+      }
     } finally {
       setCancellingBracket(false);
     }
   }, [unprotectedBracket, cancellingBracket, showStatus]);
 
   const confirmCloseAll = useCallback(async () => {
-    setCloseAllOpen(false);
     if (isExplore) {
-      showStatus("Connect a broker to manage live orders", "error");
+      setCloseAllOpen(false);
+      showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
       return;
     }
+    setCloseAllNotice(null);
+    const request = sendCloseAllOnce(() => exitAllPositions());
+    if (!request) return;
     showStatus("Closing all…", "pending", 0);
     try {
-      await exitAllPositions();
+      await request;
       showStatus(EXIT_ALL_REQUESTED, "unknown");
     } catch (err) {
       const outcome = presentSubmitError(err);
@@ -552,21 +706,51 @@ function ScalperWidget(props: WidgetProps) {
   }, [showStatus, isExplore]);
 
   const confirmCancelAll = useCallback(async () => {
-    setCancelAllOpen(false);
     if (isExplore) {
-      showStatus("Connect a broker to manage live orders", "error");
+      setCancelAllOpen(false);
+      showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
       return;
     }
+    setCancelAllNotice(null);
+    const request = sendCancelAllOnce(() => cancelAllOrders());
+    if (!request) return;
     showStatus("Cancelling…", "pending", 0);
     try {
-      const result = await cancelAllOrders();
-      const presented = presentCancelResult(result);
+      const presented = presentCancelResult(await request);
       showStatus(presented.message, presented.kind === "cancelled" ? "success" : presented.kind === "rejected" ? "error" : "unknown");
     } catch (err) {
       const presented = presentCancelResult(undefined, err);
-      showStatus(presented.message, presented.kind === "unknown" ? "unknown" : "error");
+      showStatus(presented.message, presented.kind === "rejected" ? "error" : "unknown");
     }
   }, [showStatus, isExplore]);
+
+  // Each dialog follows its request however it started (button, F6/F7 or a
+  // hotkey): success closes it, an error or no reply keeps it open with the line.
+  useEffect(() => onCloseAllSettled((result: Settled) => {
+    if (result.ok) {
+      setCloseAllOpen(false);
+      return;
+    }
+    const outcome = presentSubmitError(result.error);
+    setCloseAllNotice(outcome.kind === "unknown" ? CLOSE_ALL_NO_REPLY : outcome.message);
+  }), []);
+
+  useEffect(() => onCancelAllSettled((result: Settled) => {
+    const presented = result.ok ? presentCancelResult(result.value) : presentCancelResult(undefined, result.error);
+    if (presented.kind === "rejected") setCancelAllNotice(presented.message);
+    else if (presented.kind === "unknown") setCancelAllNotice(CANCEL_ALL_NO_REPLY);
+    else setCancelAllOpen(false);
+  }), []);
+
+  const openCloseAll = useCallback(() => {
+    setCloseAllNotice(null);
+    setCloseAllOpen(true);
+  }, []);
+
+  const openCancelAll = useCallback(() => {
+    setCancelAllNotice(null);
+    setCancelAllOpen(true);
+  }, []);
 
   // Keyboard shortcuts — only when focused
   useEffect(() => {
@@ -601,6 +785,31 @@ function ScalperWidget(props: WidgetProps) {
     return () => window.removeEventListener("keydown", handler);
   }, [focused, ceSymbol, peSymbol, optExch, handleOrder]);
 
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!focused || (e.key !== "F6" && e.key !== "F7")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isEditableTarget(e.target)) return;
+      e.preventDefault();
+      if (e.repeat || closeAllOpen || cancelAllOpen) return;
+      if (isExplore) {
+        showStatus(EXAMPLE_ORDERS_REFUSAL, "error");
+        return;
+      }
+      if (e.key === "F6") openCloseAll();
+      else openCancelAll();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [focused, closeAllOpen, cancelAllOpen, isExplore, showStatus, openCloseAll, openCancelAll]);
+
+  const previewTick = ceSymbol ? ticks[`${optExch}:${ceSymbol}`] : undefined;
+  const previewRuleResults = useMemo(
+    () => (ceSymbol
+      ? presetRuleResults(ceSymbol, optExch, "BUY", previewTick?.ltp ?? previewTick?.close ?? null)
+      : []),
+    [ceSymbol, optExch, presetRuleResults, previewTick?.ltp, previewTick?.close],
+  );
+
   return (
     <div
       ref={containerRef}
@@ -612,7 +821,7 @@ function ScalperWidget(props: WidgetProps) {
       className="h-full flex flex-col bg-surface-base text-text-primary focus:outline-none overflow-hidden"
     >
       <div className="flex-none px-2 py-1 border-b border-border-subtle">
-        <AdmissionNoteField id="scalper-admission-note" value={note} onChange={setNote} />
+        <AdmissionNoteField id="scalper-admission-note" value={note} onChange={setNote} collapsible />
       </div>
       {unprotectedBracket && (
         <div
@@ -628,17 +837,24 @@ function ScalperWidget(props: WidgetProps) {
               Cancel the bracket or square off from Positions. Bracket{" "}
               <span className="font-mono">{unprotectedBracket.data.bracket_id}</span>.
             </p>
+            {unprotectedBracket.cancelRequested?.warnings.map((warning) => (
+              <p key={warning} className="mt-0.5 text-text-secondary">{warning}</p>
+            ))}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Button
-              size="sm"
-              variant="destructive"
-              className="h-6 px-2 text-[11px]"
-              disabled={cancellingBracket}
-              onClick={() => void cancelUnprotectedBracket()}
-            >
-              {cancellingBracket ? <Loader2 size={11} className="animate-spin" /> : "Cancel bracket"}
-            </Button>
+            {unprotectedBracket.cancelRequested ? (
+              <span role="status" className="font-semibold text-warning">{CANCELLATION_REQUESTED}</span>
+            ) : (
+              <Button
+                size="sm"
+                variant="destructive"
+                className="h-6 px-2 text-[11px]"
+                disabled={cancellingBracket}
+                onClick={() => void cancelUnprotectedBracket()}
+              >
+                {cancellingBracket ? <Loader2 size={11} className="animate-spin" /> : "Cancel bracket"}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -656,6 +872,7 @@ function ScalperWidget(props: WidgetProps) {
         onSymbolChange={setSymbol}
         expiries={expiries}
         expiriesError={expiriesError}
+        expiriesBrokerRequired={expiriesBrokerRequired}
         expiry={expiry}
         onExpiryChange={setExpiry}
         onRetryExpiries={() => void fetchExpiries()}
@@ -693,6 +910,7 @@ function ScalperWidget(props: WidgetProps) {
         orderBlockCopy={orderBlockCopy}
         oneClickLockedTitle={oneClickLockedTitle}
         isExplore={isExplore}
+        ruleResults={previewRuleResults}
       />
 
       <ScalperChartPanel
@@ -708,10 +926,15 @@ function ScalperWidget(props: WidgetProps) {
         interval={interval}
         ticks={ticks}
         onOrder={handleOrder}
-        onCloseAll={() => setCloseAllOpen(true)}
-        onCancelAll={() => setCancelAllOpen(true)}
+        onCloseAll={openCloseAll}
+        onCancelAll={openCancelAll}
+        cancelAllBusy={cancellingAll}
         ordersArmed={ordersArmed}
         orderBlockCopy={orderBlockCopy}
+        ceLocked={ceSymbol != null && contractLocked(instrumentOrderKey(optExch, ceSymbol))}
+        peLocked={peSymbol != null && contractLocked(instrumentOrderKey(optExch, peSymbol))}
+        ceStatusUnknown={ceSymbol != null && contractUnknown(instrumentOrderKey(optExch, ceSymbol))}
+        peStatusUnknown={peSymbol != null && contractUnknown(instrumentOrderKey(optExch, peSymbol))}
       />
 
       <OrderConfirmModal
@@ -731,12 +954,16 @@ function ScalperWidget(props: WidgetProps) {
         open={closeAllOpen}
         onOpenChange={setCloseAllOpen}
         onConfirm={() => void confirmCloseAll()}
+        busy={closingAll}
+        notice={closeAllNotice}
       />
 
       <CancelAllDialog
         open={cancelAllOpen}
         onOpenChange={setCancelAllOpen}
         onConfirm={() => void confirmCancelAll()}
+        busy={cancellingAll}
+        notice={cancelAllNotice}
       />
     </div>
   );

@@ -259,6 +259,16 @@ describe("authStore", () => {
       expect(Object.keys(sessionStorage).filter((key) => key.startsWith("flinttrade:forever-pending-cancels:"))).toEqual([]);
     });
 
+    it("clears pending order cancels and lost-submit locks on sign-out", () => {
+      useAuthStore.getState().setLoggedIn("tok", "user", "2026-04-09T02:30:00Z");
+      sessionStorage.setItem("flinttrade:order-pending-cancels:user:live%3Adhan%3AA", "[]");
+      sessionStorage.setItem("flinttrade:order-unknown-submits:user:live%3Adhan%3AA", "[]");
+      useAuthStore.getState().setLoggedOut();
+      expect(Object.keys(sessionStorage).filter((key) => (
+        key.startsWith("flinttrade:order-pending-cancels:") || key.startsWith("flinttrade:order-unknown-submits:")
+      ))).toEqual([]);
+    });
+
     it("does not reset mode on logout (mode is managed separately)", () => {
       // Set mode to live, then log out — mode should remain unchanged
       useModeStore.setState({ mode: "live" });
@@ -285,15 +295,29 @@ describe("authStore", () => {
     });
 
     it("triggers setLoggedOut when the timer fires", () => {
+      vi.setSystemTime(new Date("2026-04-08T10:00:00.000Z"));
       useAuthStore
         .getState()
         .setLoggedIn("tok", "user", "2026-04-09T02:30:00Z");
 
       expect(useAuthStore.getState().status).toBe("logged-in");
 
-      // Advance past 24 hours (worst case for next 08:00 IST)
-      vi.advanceTimersByTime(24 * 60 * 60 * 1000 + 1000);
+      vi.advanceTimersByTime(16 * 60 * 60 * 1000 + 30 * 60 * 1000 + 1000);
 
+      expect(useAuthStore.getState().status).toBe("logged-out");
+      expect(useAuthStore.getState().token).toBeNull();
+    });
+
+    it("keeps a 07:59:40 IST sign-in until the following 08:00 IST", () => {
+      vi.setSystemTime(new Date("2026-11-28T02:29:40.000Z"));
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok", "user", "2026-11-29T02:30:00.000Z");
+
+      vi.advanceTimersByTime(20 * 1000);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+
+      vi.advanceTimersByTime(24 * 60 * 60 * 1000);
       expect(useAuthStore.getState().status).toBe("logged-out");
       expect(useAuthStore.getState().token).toBeNull();
     });
@@ -307,6 +331,81 @@ describe("authStore", () => {
 
       // Timer IDs should differ (previous one was cleared, new one created)
       expect(secondTimerId).not.toBe(firstTimerId);
+    });
+
+    it("keeps a far-future session after the first timer chunk fires", () => {
+      vi.setSystemTime(new Date("2026-11-28T10:00:00.000Z"));
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok", "user", "2099-01-01T00:00:00.000Z");
+
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      vi.advanceTimersByTime(2_147_483_647);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      expect(useAuthStore.getState().token).toBe("tok");
+      expect(useAuthStore.getState()._expiryTimerId).not.toBeNull();
+    });
+
+    it("signs out when the stored expiry is already in the past", () => {
+      vi.setSystemTime(new Date("2026-11-28T10:00:00.000Z"));
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok", "user", "2026-11-28T09:00:00.000Z");
+
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      vi.advanceTimersByTime(0);
+      expect(useAuthStore.getState().status).toBe("logged-out");
+      expect(useAuthStore.getState().token).toBeNull();
+    });
+
+    it("uses the next 08:00 IST when expiry is missing and none is stored", () => {
+      vi.setSystemTime(new Date("2026-11-28T02:00:00.000Z"));
+      useAuthStore.getState().setLoggedIn("tok", "user", "");
+
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      vi.advanceTimersByTime(29 * 60 * 1000);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      vi.advanceTimersByTime(2 * 60 * 1000);
+      expect(useAuthStore.getState().status).toBe("logged-out");
+    });
+
+    it("keeps a last-hour sign-in expiry across a PIN unlock", () => {
+      vi.setSystemTime(new Date("2026-11-28T02:00:00.000Z"));
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok", "user", "2026-11-29T02:30:00.000Z");
+
+      vi.setSystemTime(new Date("2026-11-28T02:15:00.000Z"));
+      useAuthStore.getState().setPinRequired();
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok-unlocked", "user", "2026-11-29T02:30:00.000Z");
+
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      expect(useAuthStore.getState().expiresAt).toBe("2026-11-29T02:30:00.000Z");
+      vi.advanceTimersByTime(15 * 60 * 1000);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      expect(useAuthStore.getState().token).toBe("tok-unlocked");
+    });
+
+    it("keeps a last-hour sign-in expiry across a Live switch", () => {
+      vi.setSystemTime(new Date("2026-11-28T02:00:00.000Z"));
+      useAuthStore
+        .getState()
+        .setLoggedIn("tok", "user", "2026-11-29T02:30:00.000Z");
+      const generation = useAuthStore.getState().sessionGeneration;
+
+      vi.setSystemTime(new Date("2026-11-28T02:15:00.000Z"));
+      const updated = useAuthStore
+        .getState()
+        .updateToken("tok-live", generation, "2026-11-29T02:30:00.000Z");
+
+      expect(updated).toBe(true);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      expect(useAuthStore.getState().expiresAt).toBe("2026-11-29T02:30:00.000Z");
+      vi.advanceTimersByTime(15 * 60 * 1000);
+      expect(useAuthStore.getState().status).toBe("logged-in");
+      expect(useAuthStore.getState().token).toBe("tok-live");
     });
   });
 

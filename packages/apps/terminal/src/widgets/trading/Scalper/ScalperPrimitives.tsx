@@ -3,6 +3,7 @@
 import { AlertTriangle, Minus, Plus, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { DisabledReason } from "@/components/DisabledActionButton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { fmt2, fmtInt } from "./helpers";
 import type { StatusType, TickMap } from "./types";
@@ -80,7 +81,7 @@ export function Stepper({
             <TooltipProvider delayDuration={0}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-text-disabled ml-1" title={sublabelTitle}>
+                  <span className="text-text-muted ml-1" title={sublabelTitle}>
                     {sublabel}
                   </span>
                 </TooltipTrigger>
@@ -88,7 +89,7 @@ export function Stepper({
               </Tooltip>
             </TooltipProvider>
           ) : (
-            <span className="text-text-disabled ml-1">{sublabel}</span>
+            <span className="text-text-muted ml-1">{sublabel}</span>
           )
         )}
       </span>
@@ -233,10 +234,14 @@ export interface ActionButtonProps {
   onClick: () => void;
   disabled?: boolean;
   title: string;
+  /** Why the button is disabled. Replaces the title as a keyboard-reachable tooltip. */
+  reason?: string | null;
   variant: "buy" | "sell" | "neutral" | "warning";
   icon: React.ReactNode;
   label: string;
-  shortcut: string;
+  shortcut?: string;
+  /** Key shown at 12px, only when the button is wide enough to hold it. */
+  keyHint?: string;
   "aria-label"?: string;
 }
 
@@ -244,10 +249,12 @@ export function ActionButton({
   onClick,
   disabled = false,
   title,
+  reason = null,
   variant,
   icon,
   label,
   shortcut,
+  keyHint,
   "aria-label": ariaLabel,
 }: ActionButtonProps) {
   const variantClasses: Record<string, string> = {
@@ -258,19 +265,26 @@ export function ActionButton({
   };
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={ariaLabel}
-      className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 border text-sm font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${variantClasses[variant]}`}
-    >
-      <span className="flex items-center gap-1">
-        {icon}
-        {label}
-      </span>
-      <span className="text-xxs text-text-disabled font-sans font-normal">{shortcut}</span>
-    </button>
+    <DisabledReason reason={disabled ? reason : null} className={`flex flex-1 ${disabled && reason ? "cursor-not-allowed" : ""}`}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        title={disabled && reason ? undefined : title}
+        aria-label={ariaLabel}
+        className={`${keyHint ? "@container " : ""}flex-1 flex flex-col items-center justify-center gap-0.5 py-2 border text-sm font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:pointer-events-none ${variantClasses[variant]}`}
+      >
+        <span className="flex items-center gap-1">
+          {icon}
+          {label}
+        </span>
+        {shortcut ? <span className="text-xxs text-text-muted font-sans font-normal">{shortcut}</span> : null}
+        {keyHint ? (
+          <span data-testid="scalper-key-hint" className="hidden @min-[6rem]:block text-[12px] leading-4 text-text-muted font-sans font-normal">
+            {keyHint}
+          </span>
+        ) : null}
+      </button>
+    </DisabledReason>
   );
 }

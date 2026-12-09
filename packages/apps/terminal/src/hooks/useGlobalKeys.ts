@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { cancelAllOrders, exitAllPositions } from "@/services/api";
+import { isCancelAllInFlight, sendCancelAllOnce } from "@/lib/cancelAllInFlight";
+import { isCloseAllInFlight, sendCloseAllOnce } from "@/lib/closeAllInFlight";
 import { emitNotification } from "@/components/NotificationCentre/useNotificationFeed";
+import { presentCancelResult, presentSubmitError } from "@/lib/orderOutcome";
+import { CANCELLATION_REQUESTED } from "@/lib/operatorIncident";
 
 interface GlobalKeyHandlers {
   tradingHotkeysEnabled?: boolean;
@@ -35,6 +39,28 @@ function reportTradingActionFailure(title: string, err: unknown): void {
   emitNotification({ category: "order", title, body });
 }
 
+/** A lost exit-all reply may follow a broker accept: unknown, never "failed". */
+function reportExitAllError(err: unknown): void {
+  const outcome = presentSubmitError(err);
+  if (outcome.kind !== "unknown") {
+    reportTradingActionFailure("Exit all positions failed", err);
+    return;
+  }
+  console.error("[GlobalKeys] Exit all positions status unknown:", err);
+  emitNotification({ category: "order", title: "Exit all positions: status unknown", body: outcome.message });
+}
+
+/** A lost cancel-all reply is a cancellation request, never a cancel. */
+function reportCancelAllError(err: unknown): void {
+  const outcome = presentCancelResult(undefined, err, CANCELLATION_REQUESTED);
+  if (outcome.kind !== "unknown") {
+    reportTradingActionFailure("Cancel all orders failed", err);
+    return;
+  }
+  console.error("[GlobalKeys] Cancel all orders reply lost:", err);
+  emitNotification({ category: "order", title: "Cancel all orders requested", body: outcome.message });
+}
+
 /**
  * Global keyboard shortcuts for FlintTrade terminal.
  * Only fires when no input/textarea is focused.
@@ -47,7 +73,7 @@ function reportTradingActionFailure(title: string, err: unknown): void {
  *   C            -- Cancel all orders (confirmation required)
  *   Esc          -- Close active tool/modal
  *   ?            -- Show keyboard shortcuts reference dialog
- *   F1-F8        -- Reserved for widget focus (future)
+ *   F6 / F7      -- Close All / Cancel All dialogs, handled by a focused Scalper
  */
 export default function useGlobalKeys({
   tradingHotkeysEnabled = true,
@@ -112,18 +138,15 @@ export default function useGlobalKeys({
       if ((e.key === "x" || e.key === "X") && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (handledTradingKeyEvents.has(e)) return;
         handledTradingKeyEvents.add(e);
+        if (isCloseAllInFlight()) return;
         if (window.confirm("Close ALL open positions? This cannot be undone.")) {
-          try {
-            void exitAllPositions().then(() =>
-              emitNotification({
-                category: "order",
-                title: "Exit all positions requested",
-                body: "Close request sent for all open positions.",
-              }),
-            ).catch((err) => reportTradingActionFailure("Exit all positions failed", err));
-          } catch (err) {
-            reportTradingActionFailure("Exit all positions failed", err);
-          }
+          void sendCloseAllOnce(() => exitAllPositions())?.then(() =>
+            emitNotification({
+              category: "order",
+              title: "Exit all positions requested",
+              body: "Close request sent for all open positions.",
+            }),
+          ).catch(reportExitAllError);
         }
         return;
       }
@@ -133,18 +156,15 @@ export default function useGlobalKeys({
         if (!e.ctrlKey && !e.metaKey) {
           if (handledTradingKeyEvents.has(e)) return;
           handledTradingKeyEvents.add(e);
+          if (isCancelAllInFlight()) return;
           if (window.confirm("Cancel ALL open orders? This cannot be undone.")) {
-            try {
-              void cancelAllOrders().then(() =>
-                emitNotification({
-                  category: "order",
-                  title: "Cancel all orders requested",
-                  body: "Cancel request sent for all open orders.",
-                }),
-              ).catch((err) => reportTradingActionFailure("Cancel all orders failed", err));
-            } catch (err) {
-              reportTradingActionFailure("Cancel all orders failed", err);
-            }
+            void sendCancelAllOnce(() => cancelAllOrders())?.then(() =>
+              emitNotification({
+                category: "order",
+                title: "Cancel all orders requested",
+                body: "Cancel request sent for all open orders.",
+              }),
+            ).catch(reportCancelAllError);
           }
           return;
         }

@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 from flinttrade_engine import qty_freeze
-from flinttrade_engine.qty_freeze import QuantityFreezeManager
+from flinttrade_engine.qty_freeze import QuantityFreezeManager, quantity_admission_refusal
 
 
 # ---------------------------------------------------------------------------
@@ -239,12 +239,13 @@ def test_load_from_csv_updates_existing_limits(mgr: QuantityFreezeManager, tmp_p
 def test_nse_defaults_seeded_on_fresh_db(tmp_path: Path) -> None:
     mgr = QuantityFreezeManager(db_path=tmp_path / "defaults.duckdb")
     assert mgr.get_limit("NIFTY", "NFO") == 1800
-    assert mgr.get_limit("BANKNIFTY", "NFO") == 900
-    assert mgr.get_limit("FINNIFTY", "NFO") == 1800
+    assert mgr.get_limit("BANKNIFTY", "NFO") == 600
+    assert mgr.get_limit("FINNIFTY", "NFO") == 1200
     assert mgr.get_limit("MIDCPNIFTY", "NFO") == 2800
     assert mgr.get_limit("NIFTYNXT50", "NFO") == 600
     assert mgr.get_limit("NIFTYFPI", "NFO") == 8500
-    assert mgr.get_limit("SENSEX", "BFO") == 500
+    assert mgr.get_limit("SENSEX", "BFO") is None
+    assert mgr.get_limit("BANKEX", "BFO") is None
     mgr.close()
 
 
@@ -446,21 +447,26 @@ def test_admission_uses_circular_limits_and_does_not_split() -> None:
 
     assert quantity_admission_refusal("NIFTY 24500 CE", "NFO", 1755, lot_size=65) is None
     message = quantity_admission_refusal("NIFTY 24500 CE", "NFO", 1820, lot_size=65)
-    assert message == "Max 1,755 per order for NIFTY 24500 CE. Place smaller orders."
-    assert quantity_admission_refusal("BANKNIFTY", "NFO", 915, lot_size=30) == (
-        "Max 900 per order for BANKNIFTY. Place smaller orders."
+    assert message == "Max 1,755 per order for NIFTY. Place smaller orders."
+    assert quantity_admission_refusal("BANKNIFTY", "NFO", 615, lot_size=30) == (
+        "Max 600 per order for BANKNIFTY. Place smaller orders."
     )
     assert quantity_admission_refusal("NIFTYNXT50", "NFO", 601) == (
         "Max 600 per order for NIFTYNXT50. Place smaller orders."
     )
-    assert quantity_admission_refusal("FINNIFTY-OCT2026-FUT", "NFO", 1800) is None
+    assert quantity_admission_refusal("FINNIFTY-OCT2026-FUT", "NFO", 1200) is None
+    assert quantity_admission_refusal("FINNIFTY-OCT2026-FUT", "NFO", 1201) == (
+        "Max 1,200 per order for FINNIFTY. Place smaller orders."
+    )
     assert quantity_admission_refusal("MIDCPNIFTY", "NFO", 2801) == (
         "Max 2,800 per order for MIDCPNIFTY. Place smaller orders."
     )
     assert quantity_admission_refusal("NIFTYFPI", "NFO", 8500) is None
 
 
+@pytest.mark.unit
 def test_nifty_max_placeable_rounds_down_to_the_lot() -> None:
+    """Round the per-order ceiling to complete lots before admitting a quantity."""
     from flinttrade_engine.qty_freeze import max_placeable_quantity, quantity_admission_refusal
 
     assert max_placeable_quantity("NIFTY", 65) == 1755
@@ -471,21 +477,23 @@ def test_nifty_max_placeable_rounds_down_to_the_lot() -> None:
     assert quantity_admission_refusal("NIFTY", "NFO", 1801, lot_size=65) == over_max
     assert quantity_admission_refusal("NIFTY", "NFO", 1800, lot_size=65) == over_max
     assert quantity_admission_refusal("NIFTY", "NFO", 1820, lot_size=65) == over_max
-    assert quantity_admission_refusal("BANKNIFTY", "NFO", 901, lot_size=30) == (
-        "Max 900 per order for BANKNIFTY. Place smaller orders."
+    assert quantity_admission_refusal("BANKNIFTY", "NFO", 601, lot_size=30) == (
+        "Max 600 per order for BANKNIFTY. Place smaller orders."
     )
     assert quantity_admission_refusal("NIFTY", "NFO", 100, lot_size=65) == (
         "Quantity must be a multiple of the lot size (65)."
     )
 
 
+@pytest.mark.unit
 def test_order_slices_use_each_index_freeze_quantity() -> None:
+    """Respect each index freeze ceiling and lot multiple when slicing quantities."""
     from flinttrade_engine.qty_freeze import slice_order_quantities
 
     published = {
         "NIFTY": 1800,
-        "BANKNIFTY": 900,
-        "FINNIFTY": 1800,
+        "BANKNIFTY": 600,
+        "FINNIFTY": 1200,
         "MIDCPNIFTY": 2800,
         "NIFTYNXT50": 600,
         "NIFTYFPI": 8500,
@@ -498,6 +506,25 @@ def test_order_slices_use_each_index_freeze_quantity() -> None:
     assert slice_order_quantities("NIFTYNXT50-OCT2026-FUT", 1200, lot) == [600, 600]
 
 
+@pytest.mark.parametrize(
+    ("symbol", "freeze"),
+    [
+        ("NIFTY", 1_800),
+        ("BANKNIFTY", 600),
+        ("FINNIFTY", 1_200),
+        ("MIDCPNIFTY", 2_800),
+        ("NIFTYNXT50", 600),
+        ("NIFTYFPI", 8_500),
+    ],
+)
+@pytest.mark.unit
+def test_index_freeze_boundary_is_one_slice_and_one_more_splits(symbol: str, freeze: int) -> None:
+    from flinttrade_engine.qty_freeze import slice_order_quantities
+
+    assert slice_order_quantities(symbol, freeze, 1) == [freeze]
+    assert slice_order_quantities(symbol, freeze + 1, 1) == [freeze, 1]
+
+
 def test_admission_prefers_broker_freeze_qty() -> None:
     from flinttrade_engine.qty_freeze import quantity_admission_refusal
 
@@ -508,7 +535,7 @@ def test_admission_prefers_broker_freeze_qty() -> None:
         lot_size=65,
         broker_freeze_qty=100,
     )
-    assert message == "Max 65 per order for NIFTY 24500 CE. Place smaller orders."
+    assert message == "Max 65 per order for NIFTY. Place smaller orders."
     assert quantity_admission_refusal(
         "RELIANCE",
         "NSE",
@@ -525,3 +552,118 @@ def test_admission_refuses_a_quantity_that_is_not_a_lot_multiple() -> None:
         "Quantity must be a multiple of the lot size (65)."
     )
     assert quantity_admission_refusal("SBIN", "NSE", 7) is None
+
+
+@pytest.mark.parametrize(
+    ("symbol", "freeze"),
+    [
+        ("SENSEX25DEC85000CE", 1_000),
+        ("SENSEX 85000 PE", 1_000),
+        ("SENSEX25DECFUT", 500),
+        ("BANKEX25DEC60000CE", 900),
+        ("BANKEX25DECFUT", 600),
+        ("SENSEX5025DEC30000CE", 1_800),
+        ("SENSEX5025DECFUT", 1_800),
+    ],
+)
+def test_bse_values_warn_and_never_refuse(symbol, freeze):
+    assert qty_freeze.resolve_freeze_quantity(symbol) is None
+    assert qty_freeze.bse_freeze_quantity(symbol) == freeze
+    assert quantity_admission_refusal(symbol, "BFO", freeze * 10) is None
+    assert quantity_admission_refusal(symbol, "BFO", freeze * 10, lot_size=freeze) is None
+
+
+def _bse_warning(name: str, freeze: int) -> str:
+    return f"Max per order for {name} may be {qty_freeze.format_indian_quantity(freeze)} qty. Split if the broker rejects."
+
+
+@pytest.mark.parametrize(
+    ("symbol", "name", "freeze"),
+    [
+        ("SENSEX25DEC85000CE", "SENSEX", 1_000),
+        ("SENSEX25DECFUT", "SENSEX", 500),
+        ("BANKEX25DEC60000CE", "BANKEX", 900),
+        ("BANKEX25DECFUT", "BANKEX", 600),
+        ("SENSEX5025DEC30000CE", "SENSEX50", 1_800),
+        ("SENSEX5025DECFUT", "SENSEX50", 1_800),
+    ],
+)
+def test_bse_warning_starts_one_unit_above_the_limit(symbol, name, freeze):
+    assert qty_freeze.quantity_freeze_warning(symbol, freeze) is None
+    assert qty_freeze.quantity_freeze_warning(symbol, freeze + 1) == _bse_warning(name, freeze)
+
+
+@pytest.mark.parametrize(
+    ("symbol", "name", "freeze", "lot"),
+    [
+        ("SENSEX25DEC85000CE", "SENSEX", 1_000, 20),
+        ("SENSEX25DECFUT", "SENSEX", 500, 20),
+        ("BANKEX25DEC60000CE", "BANKEX", 900, 30),
+        ("BANKEX25DECFUT", "BANKEX", 600, 30),
+        ("SENSEX5025DEC30000CE", "SENSEX50", 1_800, 75),
+        ("SENSEX5025DECFUT", "SENSEX50", 1_800, 75),
+    ],
+)
+def test_bse_limit_is_a_whole_number_of_lots(symbol, name, freeze, lot):
+    assert freeze % lot == 0
+    assert qty_freeze.quantity_freeze_warning(symbol, freeze) is None
+    assert qty_freeze.quantity_freeze_warning(symbol, freeze + lot) == _bse_warning(name, freeze)
+    assert quantity_admission_refusal(symbol, "BFO", freeze + lot, lot_size=lot) is None
+
+
+@pytest.mark.parametrize(
+    ("symbol", "freeze"),
+    [
+        ("SENSEX5025DEC30000CE", 1_800),
+        ("SENSEX50 30000 PE", 1_800),
+        ("SENSEX5025DECFUT", 1_800),
+        ("SENSEX25DEC85000CE", 1_000),
+        ("SENSEX25DECFUT", 500),
+    ],
+)
+def test_sensex50_and_sensex_use_their_own_entries(symbol, freeze):
+    assert qty_freeze.bse_freeze_quantity(symbol) == freeze
+
+
+def test_sensex_warning_compares_units_not_lots():
+    # A lot of 20 makes 1,000 units 50 lots.
+    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 50 * 20) is None
+    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 51 * 20) == (
+        "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects."
+    )
+    assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 51 * 20, lot_size=20) is None
+
+
+def test_bse_warning_needs_an_option_or_future_symbol():
+    assert qty_freeze.quantity_freeze_warning("SENSEX", 1_001) is None
+    assert qty_freeze.quantity_freeze_warning("SENSEX26DECFUT", 520) == (
+        "Max per order for SENSEX may be 500 qty. Split if the broker rejects."
+    )
+
+
+def test_broker_freeze_for_bse_is_still_enforced():
+    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 2_000, broker_freeze_qty=900) is None
+    assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 1_000, lot_size=20, broker_freeze_qty=900) == (
+        "Max 900 per order for SENSEX. Place smaller orders."
+    )
+
+
+def test_bse_values_are_not_in_the_nse_table():
+    assert not {"SENSEX", "BANKEX", "SENSEX50"} & set(qty_freeze._NSE_INDEX_FREEZE)
+    assert not any(exchange == "BFO" for _symbol, exchange in qty_freeze._NSE_DEFAULTS)
+
+
+@pytest.mark.parametrize(
+    ("symbol", "label"),
+    [
+        ("NIFTY 24500 CE", "NIFTY"),
+        ("NIFTY28MAR2422000CE", "NIFTY"),
+        ("BANKNIFTY-OCT2026-FUT", "BANKNIFTY"),
+        ("NIFTYNXT5026DECFUT", "NIFTYNXT50"),
+        ("SENSEX26NOV2680000CE", "SENSEX"),
+        ("RELIANCE26APRFUT", "RELIANCE"),
+        ("", "this contract"),
+    ],
+)
+def test_freeze_refusal_names_the_underlying(symbol, label):
+    assert qty_freeze.order_symbol_label(symbol) == label

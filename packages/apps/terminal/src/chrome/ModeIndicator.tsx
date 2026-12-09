@@ -40,6 +40,8 @@ import { useLiveArmFactors } from "@/hooks/useTotpEnrolled";
 import { sessionModeFromToken } from "@/lib/modeClaim";
 import { operatorModeName } from "@/lib/operatorModeLabel";
 import { confirmLiveMode, downgradeMode } from "@/lib/modeAuth";
+import { LiveAcknowledgementDialog } from "@/components/LiveAcknowledgementDialog";
+import { pendingLiveAcknowledgement } from "@/lib/liveAcknowledgement";
 import {
   CREATE_A_PIN,
   ENROL_2FA_AND_CONNECT_BROKER,
@@ -108,8 +110,8 @@ export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorPro
     if (mode === "practice") return true;
     try {
       const authState = useAuthStore.getState();
-      const newToken = await downgradeMode("practice", authState.token);
-      if (!updateToken(newToken, authState.sessionGeneration)) return false;
+      const { token: newToken, expiresAt } = await downgradeMode("practice", authState.token);
+      if (!updateToken(newToken, authState.sessionGeneration, expiresAt)) return false;
       // The new token's claim is the desk mode. An opaque test token has
       // no claim, so the explicit Practice assignment still applies.
       if (sessionModeFromToken(newToken)) {
@@ -118,11 +120,7 @@ export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorPro
         setMode("practice");
       }
     } catch {
-      setToggleError(
-        mode === "live"
-          ? "Could not downgrade to Practice — try again."
-          : "Could not switch to Practice — try again.",
-      );
+      setToggleError("Could not switch to Practice. Try again.");
       return false;
     }
     return true;
@@ -132,12 +130,22 @@ export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorPro
     await switchToPractice();
   }, [switchToPractice]);
 
-  const selectLive = useCallback(() => {
-    if (!liveEligible || mode === "live") return;
+  const [ackText, setAckText] = useState("");
+  const openPinStep = useCallback(() => {
     setPin("");
     setPinError("");
     setConfirmOpen(true);
-  }, [liveEligible, mode]);
+  }, []);
+  const selectLive = useCallback(() => {
+    if (!liveEligible || mode === "live") return;
+    // First switch to Live (or changed wording): acknowledge once, then PIN.
+    const pending = pendingLiveAcknowledgement();
+    if (pending) {
+      setAckText(pending);
+      return;
+    }
+    openPinStep();
+  }, [liveEligible, mode, openPinStep]);
 
   const handleConfirmLive = useCallback(async () => {
     if (pin.length !== 6 || /\D/.test(pin)) {
@@ -148,8 +156,8 @@ export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorPro
       const expectedGeneration = useAuthStore.getState().sessionGeneration;
       // Explicit Live switch. Quick unlock does not change Mode; this call
       // does, and only after the server accepts the PIN and enrolment check.
-      const { token: newToken } = await confirmLiveMode(pin);
-      if (!updateToken(newToken, expectedGeneration)) return;
+      const { token: newToken, expiresAt } = await confirmLiveMode(pin);
+      if (!updateToken(newToken, expectedGeneration, expiresAt)) return;
       if (sessionModeFromToken(newToken)) {
         useModeStore.getState().adoptSessionToken(newToken);
       } else {
@@ -237,6 +245,15 @@ export default function ModeIndicator({ layaQualifiedForLive }: ModeIndicatorPro
           {toggleError}
         </span>
       ) : null}
+
+      <LiveAcknowledgementDialog
+        text={ackText}
+        onCancel={() => setAckText("")}
+        onAccept={() => {
+          setAckText("");
+          openPinStep();
+        }}
+      />
 
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
