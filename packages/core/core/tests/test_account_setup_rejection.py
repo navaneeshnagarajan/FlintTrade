@@ -1,0 +1,222 @@
+"""Rejected, unconfirmed and legacy account rows across a real process restart.
+
+Each phase runs in its own process that exits without a clean shutdown. These
+are synthetic fixtures with an inert HTTP transport, not broker qualification.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.integration
+
+_ROOT = Path(__file__).resolve().parents[4]
+_ROUTE = "/api/v1/native/accounts/dhan/Synthetic"
+
+_CHILD = """
+import json, os, sys
+from pathlib import Path
+from uuid import uuid4
+sys.path.insert(0, sys.argv[1])
+from packages.core.core.tests.test_account_setup_rejection import _child
+_child(*sys.argv[2:])
+"""
+
+
+def _child(workspace: str, phase: str, actions: str) -> None:
+    """Run one process: build the app, replay the actions, report each reply, exit hard."""
+    import importlib.util
+    import os
+    from uuid import uuid4
+
+    import requests
+
+    from flinttrade_core import auth_routes
+    from flinttrade_core.app import _get_master_password, create_flask_app
+    from flinttrade_core.backend_instance import acquire_backend_instance_lease
+    from flinttrade_core.workspace_migrations import default_workspace_config, write_workspace_config
+    from packages.core.core.tests.test_account_setup_production import _PROFILE_VALIDITY, connect
+
+    path = Path(workspace)
+    path.mkdir(mode=0o700, exist_ok=True)
+    password = path / "master_password"
+    if not password.exists():
+        password.write_text("synthetic-password")
+        password.chmod(0o600)
+    os.environ["FLINTTRADE_WORKSPACE_DIR"] = str(path)
+    mode = {"value": "ok"}
+    calls: list[str] = []
+
+    def send(session, request, **kwargs):
+        calls.append(mode["value"])
+        if mode["value"] == "timeout":
+            raise requests.Timeout("synthetic no reply")
+        response = requests.Response()
+        if mode["value"] == "rejected":
+            response.status_code = 401
+            body = {
+                "errorType": "Invalid_Authentication",
+                "errorCode": "DH-901",
+                "errorMessage": "Client ID or user generated access token is invalid or expired.",
+            }
+        else:
+            response.status_code = 200
+            body = {
+                "dhanClientId": "Synthetic",
+                "availabelBalance": 1000.0,
+                "sodLimit": 1000.0,
+                "utilizedAmount": 0.0,
+                "tokenValidity": _PROFILE_VALIDITY,
+            }
+        response._content = json.dumps(body).encode()
+        return response
+
+    requests.Session.send = send
+    if phase == "legacy":
+        spec = importlib.util.spec_from_file_location("_rejection_fixtures", _ROOT / "tests/credential_fixtures.py")
+        fixtures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixtures)
+        fixtures.legacy_vault(
+            path / "credentials.db",
+            _get_master_password(),
+            account_id="Synthetic",
+            broker="dhan",
+            credentials={"client_id": "Synthetic", "access_token": "old-synthetic"},
+        )
+        config = default_workspace_config()
+        config["brokers"]["registered"] = ["dhan:Synthetic"]
+        write_workspace_config(path, config, expected_version=None)
+    lease = acquire_backend_instance_lease()
+    app = create_flask_app(backend_lease_proof=lease.proof)
+    setup = app.extensions["flinttrade.account_setup"]
+    if phase in {"managed", "legacy"}:
+        app.config["AUTH_SERVICE"].setup_account("operator", "operator@example.test", "synthetic-password")
+    with app.app_context():
+        token = auth_routes._create_token("operator", mode="explore")
+    client = app.test_client()
+
+    def headers():
+        return {"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())}
+
+    from flinttrade_core.broker_identity import BrokerSelector
+
+    selector = BrokerSelector("dhan", "Synthetic")
+    report = []
+    for action in actions.split(","):
+        name, _, outcome = action.partition(":")
+        mode["value"] = outcome or "ok"
+        calls.clear()
+        if name == "connect":
+            response = connect(app, token)
+        elif name == "reconnect":
+            response = client.post(f"{_ROUTE}/login", json={}, headers=headers())
+        elif name == "relogin":
+            fresh = {"client_id": "Synthetic", "access_token": "new-synthetic"}
+            response = client.post(f"{_ROUTE}/login", json={"credentials": fresh}, headers=headers())
+        elif name == "disconnect":
+            response = client.delete(_ROUTE, json={}, headers=headers())
+        else:
+            continue
+        state = setup.credentials.selector_state(selector)
+        report.append(
+            {
+                "action": name,
+                "status": response.status_code,
+                "body": response.json,
+                "provider_calls": len(calls),
+                "credential_present": state.present,
+                "held": setup.store.active_operation(setup.store.owner_capability(lease.proof)) is not None,
+            }
+        )
+    print("REPORT " + json.dumps(report), flush=True)
+    os._exit(0)
+
+
+def _run(workspace: Path, phase: str, *actions: str) -> list[dict]:
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", _CHILD, str(_ROOT), str(workspace), phase, ",".join(actions)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    lines = [line for line in result.stdout.splitlines() if line.startswith("REPORT ")]
+    assert result.returncode == 0 and lines, result.stdout[-2000:] + result.stderr[-2000:]
+    return json.loads(lines[-1].removeprefix("REPORT "))
+
+
+def _split(workspace: Path, restart: bool, phase: str, first: list[str], then: list[str]) -> list[dict]:
+    """Run the follow-up actions in the same process, or in a fresh one after a restart."""
+    if restart:
+        return _run(workspace, phase, *first) + _run(workspace, "reopen", *then)
+    return _run(workspace, phase, *first, *then)
+
+
+@pytest.fixture
+def workspace(tmp_path: Path) -> Path:
+    return tmp_path / "workspace"
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_rejected_token_allows_disconnect_then_connect(workspace: Path, restart: bool) -> None:
+    """A rejected token is a definite refusal: it holds nothing, and the account can be replaced."""
+    _run(workspace, "managed", "connect")
+    reports = _split(workspace, restart, "reopen", ["reconnect:rejected"], ["disconnect", "connect"])
+    rejected, disconnect, connect = reports
+    assert rejected["status"] == 200
+    assert rejected["body"]["receipt"]["state"] == "rejected"
+    assert rejected["body"]["receipt"]["reason"] == "authentication_rejected"
+    assert rejected["body"]["receipt"]["credentialGeneration"] is None
+    assert rejected["body"]["runtimeStatus"] == "session_unavailable"
+    assert rejected["provider_calls"] == 1
+    assert rejected["credential_present"] and not rejected["held"]
+    assert disconnect["status"] == 200
+    assert disconnect["body"]["runtimeStatus"] == "removed"
+    assert disconnect["provider_calls"] == 0
+    assert not disconnect["credential_present"]
+    assert connect["status"] == 200
+    assert connect["body"]["receipt"]["state"] == "committed"
+    assert connect["credential_present"] and not connect["held"]
+
+
+@pytest.mark.parametrize("restart", [False, True], ids=["same_process", "after_restart"])
+def test_unconfirmed_sign_in_stays_held_and_blocks_disconnect(workspace: Path, restart: bool) -> None:
+    """No reply from the broker is not a rejection: the hold survives and Disconnect is refused."""
+    _run(workspace, "managed", "connect")
+    reports = _split(workspace, restart, "reopen", ["reconnect:timeout"], ["disconnect"])
+    unconfirmed, disconnect = reports
+    assert unconfirmed["status"] == 200
+    assert unconfirmed["body"]["receipt"]["state"] == "authentication_unknown"
+    assert unconfirmed["body"]["runtimeStatus"] == "blocked"
+    assert unconfirmed["held"]
+    assert disconnect["status"] in (409, 503)
+    assert disconnect["body"]["error"] in {"account_setup_conflict", "broker_account_cutover_unavailable"}
+    assert disconnect["provider_calls"] == 0
+    assert disconnect["credential_present"] and disconnect["held"]
+
+
+@pytest.mark.unit
+def test_only_unambiguous_replies_count_as_rejection() -> None:
+    """Dhan DH-901 and a Kotak Neo HTTP 401 reject; every other failure stays unconfirmed."""
+    import requests
+
+    from flinttrade_core.account_setup_drivers import _dhan_rejected_token, _kotak_rejected_credentials
+    from flinttrade_core.exceptions import CredentialsInvalid, SessionExpired
+
+    profile = "Failed to fetch user profile: "
+    assert _dhan_rejected_token(Exception(profile + "{'errorType': 'Invalid_Authentication', 'errorCode': 'DH-901'}"))
+    assert not _dhan_rejected_token(Exception(profile + "{'errorType': 'Invalid_Access', 'errorCode': 'DH-902'}"))
+    assert not _dhan_rejected_token(Exception(profile + "{'errorType': 'Rate_Limit', 'errorCode': 'DH-904'}"))
+    assert not _dhan_rejected_token(Exception(profile + "not a reply with DH-901"))
+    assert not _dhan_rejected_token(Exception("Failed to fetch funds: {'errorCode': 'DH-901'}"))
+    assert not _dhan_rejected_token(requests.Timeout("synthetic no reply"))
+
+    assert _kotak_rejected_credentials(CredentialsInvalid("rejected", broker_id="kotakneo", broker_code="401"))
+    assert not _kotak_rejected_credentials(CredentialsInvalid("rejected", broker_id="kotakneo", broker_code="403"))
+    assert not _kotak_rejected_credentials(CredentialsInvalid("did not succeed", broker_id="kotakneo"))
+    assert not _kotak_rejected_credentials(SessionExpired("expired", broker_id="kotakneo", broker_code="401"))
+    assert not _kotak_rejected_credentials(requests.Timeout("synthetic no reply"))

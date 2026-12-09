@@ -28,6 +28,7 @@ from flinttrade_gateway.rate_limiter import BrokerRateLimiter
 from .account_lifecycle_contracts import (
     ACCOUNT_JSON_MAX_BYTES,
     AccountActorContext,
+    AccountAuthenticationRejected,
     AccountContractError,
     AccountMutationKind,
     AccountMutationOutcome,
@@ -62,12 +63,15 @@ class AccountSetupDriver:
             completion. The factory lifecycle, not this descriptor, owns retry.
         validate_request: Optional pure validation of the exact account and
             credential shape before any external authentication.
+        rejects_authentication: Optional pure test for a failure that proves the
+            broker rejected the credentials. Any other failure stays unknown.
     """
 
     adapter_id: str
     adapter: object
     local_cleanup: Callable[[object], None]
     validate_request: Callable[[BrokerSelector, Mapping[str, object]], None] | None = None
+    rejects_authentication: Callable[[BaseException], bool] | None = None
 
     def __post_init__(self) -> None:
         BrokerSelector(self.adapter_id, "validation")
@@ -79,6 +83,8 @@ class AccountSetupDriver:
             or inspect.iscoroutinefunction(self.local_cleanup)
             or self.validate_request is not None
             and not callable(self.validate_request)
+            or self.rejects_authentication is not None
+            and not callable(self.rejects_authentication)
         ):
             raise BrokerAccountCutoverUnavailable
 
@@ -190,16 +196,22 @@ class _OwnedDriver:
         def accept(candidate: NativeSessionCandidate) -> None:
             self.lifecycle.retain_candidate(lease, candidate.session, self.cleanup)
 
-        return asyncio.run(
-            prepare_native_session(
-                self.driver.adapter,
-                dict(credentials),
-                verify=True,
-                strict_probe=True,
-                accept_candidate=accept,
-                mutation_admission=self.admission,
+        try:
+            return asyncio.run(
+                prepare_native_session(
+                    self.driver.adapter,
+                    dict(credentials),
+                    verify=True,
+                    strict_probe=True,
+                    accept_candidate=accept,
+                    mutation_admission=self.admission,
+                )
             )
-        )
+        except Exception as exc:
+            rejects = self.driver.rejects_authentication
+            if rejects is not None and rejects(exc):
+                raise AccountAuthenticationRejected from None
+            raise
 
     def cleanup(self, payload: object) -> None:
         """Delegate only the explicit local contract; never infer SDK disposal."""
