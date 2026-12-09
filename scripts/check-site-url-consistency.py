@@ -48,6 +48,7 @@ SITE_URL_FILES = [
     "docs/DESKTOP.md",
     "docs/USER_GUIDE.md",
     "docs/setup/QUICKSTART.md",
+    "docs/setup/install-options.md",
     "docs/setup/linux.md",
     "docs/setup/macos.md",
     "docs/setup/raspberry-pi.md",
