@@ -1,15 +1,17 @@
 ---
 name: expiry_day_trading
 category: strategy
-description: Thursday expiry dynamics, 0DTE option strategies, gamma risk, time decay acceleration, pin risk, and rolling positions
+description: Weekly and monthly expiry dynamics, 0DTE option strategies, gamma risk, time decay acceleration, pin risk, and rolling positions
 ---
 # Expiry Day Trading
 
-## The Expiry Calendar (India NSE)
+## The Expiry Calendar (NSE and BSE)
 
-- **Weekly Nifty 50:** Every Thursday (or Wednesday if Thursday is a holiday)
-- **Weekly BankNifty:** Every Wednesday
-- **Monthly contracts:** Last Thursday of the month
+- **Weekly Nifty 50 (NSE):** Every Tuesday
+- **Weekly Sensex (BSE):** Every Thursday
+- **Monthly NSE contracts:** Last Tuesday of the month
+- **Monthly BSE contracts:** Last Thursday of the month
+- **Holiday:** If the expiry day is a trading holiday, expiry moves to the previous trading day
 - Expiry time: 3:30 PM IST (options stop trading at 3:30 PM; settlement at 3:30 PM)
 
 ## Gamma Dynamics on Expiry Day
@@ -72,8 +74,8 @@ Rolling = closing the expiring contract and opening the next week/month.
 
 - **When to roll:** When the expiring position has < 20% of original premium remaining and you want to maintain the position
 - **Roll cost:** Bid-ask spread of closing leg + bid-ask spread of opening leg
-- **Best time to roll:** Tuesday or Wednesday, before expiry-day liquidity rush in the near contract
-- For monthly → monthly rolls: roll 3–5 trading days before expiry (last Thursday − 3 days)
+- **Best time to roll:** 1–2 trading days before expiry, before the expiry-day liquidity rush in the near contract
+- For monthly → monthly rolls: roll 3–5 trading days before the monthly expiry
 - Use `optionsmultiorder` in broker to execute both legs simultaneously and reduce slippage
 
 ## Risk Limits on Expiry Day
