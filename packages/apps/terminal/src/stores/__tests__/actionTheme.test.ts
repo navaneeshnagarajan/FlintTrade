@@ -34,12 +34,12 @@ describe("opaque action palettes", () => {
     it(`${theme.id}/${mode} declares a stable profit foreground and bounded action backgrounds`, () => {
       useThemeStore.getState().setTheme(theme.id);
       useThemeStore.getState().setMode(mode);
-      expect(token("profit-foreground")).toBe(mode === "light" ? "#ffffff" : "#0a0a0f");
-      expect(token("profit-action")).toBe(token("profit"));
+      expect(token("profit-foreground")).toBe("#ffffff");
+      expect(token("profit-action")).toBe("#167a47");
       expect(token("confirmation")).toBe(theme[mode].colors.accent);
       expect(token("confirmation-foreground")).toBe(theme[mode].colors.accentText);
       expect(token("loss-foreground")).toBe("#ffffff");
-      expect(token("loss-action")).toBe("#991b1b");
+      expect(token("loss-action")).toBe("#c93838");
       expectPalette("profit");
       expectPalette("confirmation");
       expectPalette("loss");
@@ -73,9 +73,9 @@ describe("opaque action palettes", () => {
       useThemeStore.getState().setMode("light");
       expect(token("accent")).toBe(value);
       expect(token("profit")).toBe(value);
-      expect(token("profit-action")).toBe("#166534");
-      expect(token("confirmation")).toBe("#166534");
-      expect(token("loss-action")).toBe("#991b1b");
+      expect(token("profit-action")).toBe("#167a47");
+      expect(token("confirmation")).toBe("#1a62bd");
+      expect(token("loss-action")).toBe("#c93838");
       expectPalette("profit");
       expectPalette("confirmation");
       expectPalette("loss");
@@ -86,10 +86,10 @@ describe("opaque action palettes", () => {
     const dark = css.slice(css.indexOf(":root {"), css.indexOf("@media (max-width"));
     const light = css.slice(css.indexOf("@media (prefers-color-scheme: light)"), css.indexOf("html.theme-light"));
     for (const [source, fg] of [[dark, "#0a0a0f"], [light, "#ffffff"]]) {
-      expect(source).toContain(`--color-profit-foreground: ${fg}`);
+      expect(source).toContain("--color-profit-foreground: #ffffff");
       expect(source).toContain(`--color-confirmation-foreground: ${fg}`);
       expect(source).toContain("--color-loss-foreground: #ffffff");
-      expect(source).toContain("--color-loss-action: #991b1b");
+      expect(source).toContain("--color-loss-action: var(--color-sell)");
       for (const role of ["profit", "confirmation", "loss"]) for (const state of ["hover", "pressed"]) {
         expect(source).toContain(`--color-${role}-${state}:`);
       }

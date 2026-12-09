@@ -72,7 +72,7 @@ export function HomeWidgetPicker({
                   <span className="text-sm font-medium leading-tight text-text-primary">
                     {widget.name}
                   </span>
-                  <span className="text-[11px] leading-snug text-text-muted">
+                  <span className="text-xs leading-snug text-text-muted">
                     {alreadyPresent ? "Already on the dashboard" : widget.description}
                   </span>
                 </button>

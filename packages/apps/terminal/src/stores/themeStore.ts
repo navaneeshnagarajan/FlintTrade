@@ -9,7 +9,7 @@
  *   - Track color mode: "dark" | "light" | "system"
  *     System mode auto-switches via matchMedia listener in real time.
  *   - Store user-authored custom CinematicThemes (ThemeDefinition[])
- *   - Glass effects toggle (default: true)
+ *   - Glass effects toggle (default: false)
  *   - reduceMotion preference
  *   - Write 50+ CSS custom properties to document.documentElement on demand
  *
@@ -31,7 +31,7 @@ import {
   getResolvedVariant,
 } from "@/lib/cinematicThemes";
 import type { CinematicTheme, ColorMode, ThemeDefinition } from "@/lib/cinematicThemes";
-import { elevatedSurfaceColour, liveChipColour, practiceChipColour, tickerVenueColour, unselectedTabColour } from "@/lib/colourMix";
+import { elevatedSurfaceColour, tickerVenueColour, unselectedTabColour } from "@/lib/colourMix";
 import { resolveActionPalette } from "@/lib/actionPalette";
 
 // ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ export interface ThemeState {
   mode: ColorMode;
   /** Custom themes authored by the user via the theme builder */
   customThemes: ThemeDefinition[];
-  /** Whether glass/backdrop-blur effects are enabled (default: true) */
+  /** Whether glass/backdrop-blur effects are enabled (default: false) */
   glass: boolean;
   reduceMotion: boolean;
   /** Runtime-only publication after applyTheme has written the complete palette. */
@@ -185,7 +185,7 @@ const storeImpl: StateCreator<
   activeThemeId: "graphite",
   mode:          "system",
   customThemes:  [],
-  glass:         true,
+  glass:         false,
   reduceMotion:  false,
   appliedThemeRevision: 0,
 
@@ -310,24 +310,21 @@ const storeImpl: StateCreator<
     style.setProperty("--color-accent",      variant.colors.accent);
     style.setProperty("--color-accent-text", variant.colors.accentText);
 
-    // These scoped opaque action roles keep enabled labels stable. Existing
-    // global trading/brand colours and disabled opacity remain independent.
-    // Old custom themes get the explicit mode foreground; invalid custom pairs
-    // use the existing Graphite palette only on these action surfaces.
+    // Buy and sell fills are not the signed-number inks. Invalid custom pairs
+    // fall back to those fills; brand and trading text stay unchanged.
     const fallback = CINEMATIC_THEMES[0][resolvedMode];
-    const profitBackground = resolvedMode === "light" ? variant.trading.profitText : variant.trading.profit;
-    const fallbackProfit = resolvedMode === "light" ? fallback.trading.profitText : fallback.trading.profit;
-    const profitForeground = resolvedMode === "light" ? "#ffffff" : "#0a0a0f";
-    const lossBackground = variant.trading.lossAction ?? "#991b1b";
-    const lossForeground = variant.trading.lossForeground ?? "#ffffff";
-    const fallbackLoss = fallback.trading.lossAction ?? "#991b1b";
+    const buyFill = "#167a47";
+    const buyLabel = "#ffffff";
+    const sellFill = variant.trading.lossAction ?? "#c93838";
+    const sellLabel = variant.trading.lossForeground ?? "#ffffff";
+    const fallbackSell = fallback.trading.lossAction ?? "#c93838";
     const actionPalettes = {
-      profit: resolveActionPalette(profitBackground, variant.trading.profitForeground ?? profitForeground,
-        { background: fallbackProfit, foreground: profitForeground }),
+      profit: resolveActionPalette(buyFill, variant.trading.profitForeground ?? buyLabel,
+        { background: buyFill, foreground: buyLabel }),
       confirmation: resolveActionPalette(variant.colors.accent, variant.colors.accentText,
         { background: fallback.colors.accent, foreground: fallback.colors.accentText }),
-      loss: resolveActionPalette(lossBackground, lossForeground,
-        { background: fallbackLoss, foreground: "#ffffff" }),
+      loss: resolveActionPalette(sellFill, sellLabel,
+        { background: fallbackSell, foreground: "#ffffff" }),
     };
     for (const [role, palette] of Object.entries(actionPalettes)) {
       style.setProperty(`--color-${role === "profit" || role === "loss" ? `${role}-action` : role}`, palette.background);
@@ -335,6 +332,10 @@ const storeImpl: StateCreator<
       style.setProperty(`--color-${role}-hover`, palette.hover);
       style.setProperty(`--color-${role}-pressed`, palette.pressed);
     }
+    style.setProperty("--color-buy", actionPalettes.profit.background);
+    style.setProperty("--color-buy-foreground", actionPalettes.profit.foreground);
+    style.setProperty("--color-sell", actionPalettes.loss.background);
+    style.setProperty("--color-sell-foreground", actionPalettes.loss.foreground);
 
     // ---- Fixed trading semantic colors ----
     // These are consistent across ALL themes and modes.
@@ -368,9 +369,14 @@ const storeImpl: StateCreator<
     style.setProperty("--color-neutral-border", hexToRgba(variant.colors.accent, 0.30));
 
     // ---- Chart tokens ----
-    style.setProperty("--chart-up",    variant.trading.profitText);
-    style.setProperty("--chart-down",  variant.trading.lossText);
-    style.setProperty("--chart-grid",  hexToRgba(variant.colors.border, 0.60));
+    style.setProperty("--chart-up", variant.trading.candleUp ?? variant.trading.profitText);
+    style.setProperty("--chart-down", variant.trading.candleDown ?? variant.trading.lossText);
+    style.setProperty(
+      "--chart-grid",
+      theme.id === "graphite"
+        ? (resolvedMode === "light" ? "#eef0f3" : "#171c22")
+        : hexToRgba(variant.colors.border, 0.60),
+    );
     style.setProperty("--chart-bg",    variant.colors.base);
     style.setProperty("--chart-text",  variant.colors.textMuted);
     style.setProperty("--chart-color-1", variant.chart[0]);
@@ -447,8 +453,10 @@ const storeImpl: StateCreator<
     style.setProperty("--color-surface-base",     variant.colors.base);
     style.setProperty("--color-surface-card",     variant.colors.card);
 
-    // Elevated tray: card lightened by a fixed channel bump (see colourMix).
-    style.setProperty("--color-surface-elevated", elevatedSurfaceColour(variant.colors.card));
+    style.setProperty(
+      "--color-surface-elevated",
+      variant.colors.elevated ?? elevatedSurfaceColour(variant.colors.card),
+    );
     style.setProperty("--color-surface-floating", variant.colors.cardHover);
     style.setProperty("--color-surface-stripe",   hexToRgba(variant.colors.base, 0.50));
     style.setProperty("--color-surface-hover",    variant.colors.cardHover);
@@ -459,9 +467,30 @@ const storeImpl: StateCreator<
     style.setProperty("--color-border-strong",    variant.colors.border);
 
     style.setProperty("--color-text-primary",     variant.colors.text);
+    const deskInk = resolvedMode === "light"
+      ? {
+          example: "#3d4550",
+          practice: "#8a5a00",
+          live: "#b3261e",
+          atm: "#eaf1fb",
+          itm: "#f6f8fb",
+          borderControl: "#858e99",
+        }
+      : {
+          example: "#aab2bb",
+          practice: "#f5b041",
+          live: "#ff5c5c",
+          atm: "#1a2027",
+          itm: "#12171c",
+          borderControl: "#5b6672",
+        };
     style.setProperty("--color-ticker-venue",     tickerVenueColour(variant.colors.base));
-    style.setProperty("--color-practice-chip",    practiceChipColour(variant.colors.base));
-    style.setProperty("--color-live-chip",        liveChipColour(variant.colors.base));
+    style.setProperty("--color-mode-example",     deskInk.example);
+    style.setProperty("--color-mode-practice",    deskInk.practice);
+    style.setProperty("--color-mode-live",        deskInk.live);
+    style.setProperty("--color-practice-chip",    deskInk.practice);
+    style.setProperty("--color-live-chip",        deskInk.live);
+    style.setProperty("--color-border-control",   deskInk.borderControl);
     style.setProperty("--color-text-disabled",    variant.colors.textDisabled);
     style.setProperty(
       "--fl-color-tab-unselected",
@@ -470,7 +499,8 @@ const storeImpl: StateCreator<
 
     // Warning / ATM tokens (consistent across themes)
     style.setProperty("--color-atm-text",   variant.trading.warningText);
-    style.setProperty("--color-atm-bg",     hexToRgba(variant.trading.warning, 0.08));
+    style.setProperty("--color-atm-bg",     deskInk.atm);
+    style.setProperty("--color-itm-bg",     deskInk.itm);
     style.setProperty("--color-atm-border", hexToRgba(variant.trading.warning, 0.30));
     style.setProperty("--color-itm-text",   variant.trading.profitText);
     style.setProperty("--color-otm-text",   variant.trading.warningText);
@@ -490,7 +520,7 @@ const storeImpl: StateCreator<
 
     // ---- Shadow scale (mode-aware) ----
     if (resolvedMode === "light") {
-      style.setProperty("--shadow-raised",   "0 1px 3px rgba(0,0,0,0.08)");
+      style.setProperty("--shadow-raised",   "none");
       style.setProperty("--shadow-elevated", "0 4px 12px rgba(0,0,0,0.12)");
       style.setProperty("--shadow-floating", "0 8px 24px rgba(0,0,0,0.16)");
     } else {
@@ -518,7 +548,7 @@ const storeImpl: StateCreator<
       style.setProperty("--popover",            "0 0% 98%");
       style.setProperty("--popover-foreground", "240 10% 10%");
       style.setProperty("--muted",              "240 5% 94%");
-      style.setProperty("--muted-foreground",   "240 4% 42%");
+      style.setProperty("--muted-foreground",   "214 10% 40%");
       style.setProperty("--border",             "240 6% 90%");
       style.setProperty("--input",              "240 6% 90%");
     } else {
@@ -529,7 +559,7 @@ const storeImpl: StateCreator<
       style.setProperty("--popover",            "240 8% 11%");
       style.setProperty("--popover-foreground", "240 5% 89%");
       style.setProperty("--muted",              "240 5% 15%");
-      style.setProperty("--muted-foreground",   "240 5% 64%");
+      style.setProperty("--muted-foreground",   "212 9% 58%");
       style.setProperty("--border",             "240 8% 18%");
       style.setProperty("--input",              "240 8% 18%");
     }

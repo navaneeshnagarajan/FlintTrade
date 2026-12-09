@@ -29,7 +29,7 @@ function UnknownHomeWidgetCard({ componentId }: { componentId: string }) {
     <BentoCard size="default" label="Unavailable widget">
       <div className="flex h-full min-h-28 flex-col justify-center gap-2 p-4">
         <p className="text-xs font-medium text-text-primary">Unavailable widget</p>
-        <p className="text-[11px] leading-snug text-text-muted">
+        <p className="text-xs leading-snug text-text-muted">
           {componentId} is saved in this layout but is not registered in the home dashboard.
         </p>
       </div>

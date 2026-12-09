@@ -2174,7 +2174,7 @@ export function FlintDonutBreakdown({
         {hasCenterContent && (
           <div className="flex h-full w-full flex-col items-center justify-center px-1 text-center">
             {centerValue !== undefined && (
-              <span className="font-mono text-[11px] font-semibold leading-tight text-text-primary">
+              <span className="font-mono text-xs font-semibold leading-tight text-text-primary">
                 {centerValue}
               </span>
             )}

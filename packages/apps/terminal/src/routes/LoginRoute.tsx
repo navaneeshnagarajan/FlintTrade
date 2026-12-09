@@ -682,7 +682,7 @@ function TwoFactorRecovery({
               <QRCodeSVG value={result.totpUri} size={160} aria-label="New 2FA QR code" />
             </div>
             {secret && (
-              <p className="text-[11px] text-text-muted text-center">
+              <p className="text-xs text-text-muted text-center">
                 Or enter the key manually:
                 <br />
                 <span className="font-mono text-text-secondary break-all">{secret}</span>
@@ -698,7 +698,7 @@ function TwoFactorRecovery({
               <span key={code} className="font-mono text-sm text-text-primary text-center tracking-wider">{code}</span>
             ))}
           </div>
-          <div role="alert" className="flex items-start gap-2 p-2.5 rounded-lg bg-loss/10 border border-loss/30 text-[11px] text-loss">
+          <div role="alert" className="flex items-start gap-2 p-2.5 rounded-lg bg-loss/10 border border-loss/30 text-xs text-loss">
             <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
             <span>Save these now — they are your only recovery if you lose your device again.</span>
           </div>
