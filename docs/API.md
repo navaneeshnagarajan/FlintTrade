@@ -68,7 +68,7 @@ contract's lot. An unverified lot is
 `Not placed. The lot size for <name> isn't verified.`
 `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. The Order Pad shows it once, inline. The Practice
 sandbox returns that sentence as HTTP 400 with `status: error` and no
-`code` field. NIFTY 1,800, BANKNIFTY 900, FINNIFTY 1,800, MIDCPNIFTY 2,800,
+`code` field. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800,
 NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap,
 with HTTP 400 and code `quantity_admission`. A broker `freeze_qty` on the
 body refuses the same way and is used ahead of that table. `message` is
@@ -76,8 +76,7 @@ body refuses the same way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when `lot_size` is set, and
 the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, and BANKEX options 900 are
-unverified and do not refuse when the body has no `freeze_qty`.
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`.
 
 When the request sends `X-FlintTrade-Mode` and that value differs from the
 JWT `mode` claim, place, the broker place route, and the extended gated
@@ -847,7 +846,7 @@ Not every endpoint emits `code`:
 
 | Code or status | Meaning |
 |---|---|
-| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 900, FINNIFTY 1,800, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, and BANKEX options 900 are unverified and do not refuse when the body has no `freeze_qty`. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
+| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
 | `lot_size_unknown` | `POST /api/v1/orders/options-strategy`, after the Live unlock check, when the instrument master has no lot for the underlying. HTTP 422. `message` is `Not placed. The lot size for <name> isn't verified.` |
 | `lot_size_mismatch` | `POST /api/v1/orders/options-strategy`, when the body's `lot_size` differs from the instrument master. HTTP 422. `message` is `Lot size <N> doesn't match <UNDERLYING>. Use <lot>.`, for example `Lot size 50 doesn't match NIFTY. Use 65.` |
 | Mode header mismatch | `X-FlintTrade-Mode` is present and differs from the JWT `mode` claim — HTTP 403. Body is `{"status":"error","message":"X-FlintTrade-Mode does not match the authenticated mode"}` and has no `code` field. |

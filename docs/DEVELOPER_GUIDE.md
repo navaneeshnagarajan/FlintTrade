@@ -937,8 +937,8 @@ that do not refuse an order show only `lot_unknown_message`:
 `The lot size for <name> isn't verified.` The Order Pad also shows a lot-multiple refusal once, inline:
 `Quantity must be a multiple of the lot size (N).`
 A quantity that is not a positive multiple of the lot is refused before
-the decision model, with HTTP 400 `quantity_admission`. NIFTY 1,800, BANKNIFTY 900,
-FINNIFTY 1,800, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each
+the decision model, with HTTP 400 `quantity_admission`. NIFTY 1,800, BANKNIFTY 600,
+FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each
 refuse an order above the cap with that HTTP 400 and code
 `quantity_admission`. A broker `freeze_qty` on the body refuses the same
 way and is used ahead of that table. `message` is
@@ -946,8 +946,7 @@ way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when the lot size is known,
 and the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, and BANKEX options 900 are
-unverified and do not refuse when the body has no `freeze_qty`. Above
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. Above
 one of them, the Order Pad shows one line under Quantity,
 `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`,
 and the order continues. `{symbol}` is that index. `{freeze}` is that
