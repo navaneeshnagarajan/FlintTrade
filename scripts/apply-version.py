@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+_COPY_TS = ROOT / "packages/core/design-system/src/brand/copy.ts"
 
 _spec = importlib.util.spec_from_file_location(
     "check_version_consistency", ROOT / "scripts" / "check-version-consistency.py"
@@ -67,6 +68,18 @@ def _changelog_section(bare: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _brand_modes_line() -> str:
+    """Read BRAND_MODES_LINE from the design-system copy source."""
+    match = re.search(
+        r'^export const BRAND_MODES_LINE = "([^"]*)";$',
+        _COPY_TS.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit(f"BRAND_MODES_LINE missing from {_COPY_TS}")
+    return match.group(1)
+
+
 def _release_disclaimer(tag: str) -> str:
     """Return release-channel wording without labelling stable tags as beta."""
     bare = tag.removeprefix("v")
@@ -81,7 +94,7 @@ def _release_disclaimer(tag: str) -> str:
     else:
         channel = "a stable release"
     safety = (
-        " It is not production ready; use Explore and Practice modes before connecting any live broker workflow."
+        f" It is not production ready. {_brand_modes_line()}"
         if major == 0 or separator
         else ""
     )

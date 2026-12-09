@@ -34,6 +34,8 @@ describe('site marketing copy after the native HTTP freeze', () => {
   it('presents native adapters as evidence-gated', () => {
     expect(homepage).toMatch(/Supported native brokers/);
     expect(homepage).toMatch(/evidence-gated/);
+    expect(homepage).toContain('Install, open Practice, and learn the workspace.');
+    expect(homepage).not.toContain('Broker sessions are not available in the terminal yet.');
   });
 
   it('does not say a broker session cannot be started from the terminal today', () => {

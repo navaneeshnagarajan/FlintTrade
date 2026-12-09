@@ -72,11 +72,12 @@ describe('product-led homepage with the preserved signature', () => {
   it('renders the hero slogan and value line from core', () => {
     expect(pageSource).toContain("from '@flinttrade/design-system/brand'");
     expect(pageSource).toContain('{BRAND_SLOGAN_SENTENCE}');
-    expect(pageSource).toContain('{BRAND_VALUE_LINE}');
+    expect(pageSource).toContain('<p>{BRAND_VALUE_LINE}</p>');
     expect(pageSource).not.toContain(`'${BRAND_SLOGAN_SENTENCE}'`);
     expect(pageSource).not.toContain(`"${BRAND_SLOGAN_SENTENCE}"`);
     expect(pageSource).not.toContain(`'${BRAND_VALUE_LINE}'`);
     expect(pageSource).not.toContain(`"${BRAND_VALUE_LINE}"`);
+    expect(pageSource).not.toContain('Use Practice and example data first');
     expect(pageSource).toContain('v0.0.1 is not production ready');
     expect(pageSource).toContain('/demo-app/welcome');
   });
