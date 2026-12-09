@@ -254,8 +254,9 @@ export const NSE_INDEX_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
 
 /**
  * BSE index freeze values in units, not lots, from BSE notices 20230621-48,
- * 20230526-54 and 20231201-16. They never refuse an order: a larger quantity
- * gets a warning when the broker sends no freeze_qty.
+ * 20230526-54 and 20231201-16. Options and futures have separate limits. They
+ * apply when the broker sends no freeze_qty, and an order above one is refused
+ * whole.
  */
 export const BSE_OPTION_FREEZE_QUANTITY: Readonly<Record<string, number>> = {
   SENSEX: 1000,
@@ -316,7 +317,6 @@ export function orderSymbolLabel(symbol: string): string {
 
 /** Visible quantity sentences. Match engine admission so wording is one edit. */
 export const OVER_MAX_REFUSAL = "Max {cap} per order for {symbol}. Place smaller orders.";
-export const BSE_FREEZE_WARNING = "Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.";
 export const LOT_MULTIPLE_REFUSAL = "Quantity must be a multiple of the lot size ({lot}).";
 
 /** Reasons a disabled order control gives, one sentence each. */
@@ -365,7 +365,7 @@ export function quantityCapLabel(lotSize: number, placeable: number): string {
 
 /**
  * Broker freeze quantity when it is a positive whole number, otherwise the
- * NSE index table. BSE values only warn; see `quantityFreezeWarning`.
+ * NSE index table, then the BSE table.
  */
 export function resolveFreezeQuantity(
   symbol: string,
@@ -375,29 +375,8 @@ export function resolveFreezeQuantity(
     return brokerFreezeQty;
   }
   const underlying = indexUnderlying(symbol);
-  if (!underlying) return null;
-  return NSE_INDEX_FREEZE_QUANTITY[underlying] ?? null;
-}
-
-/**
- * Warning for a quantity in units above a BSE freeze value.
- *
- * Only when the broker sends no freeze quantity and no verified limit covers
- * the symbol. The order is still allowed.
- */
-export function quantityFreezeWarning(
-  symbol: string,
-  quantity: number,
-  brokerFreezeQty?: number | null,
-): string | null {
-  if (!Number.isInteger(quantity) || quantity < 1) return null;
-  if (resolveFreezeQuantity(symbol, brokerFreezeQty) != null) return null;
-  const entry = bseFreezeEntry(symbol);
-  if (entry == null || quantity <= entry[1]) return null;
-  const [name, limit] = entry;
-  return BSE_FREEZE_WARNING
-    .replace("{symbol}", name)
-    .replace("{freeze}", formatIndianQuantity(limit));
+  if (underlying) return NSE_INDEX_FREEZE_QUANTITY[underlying] ?? null;
+  return bseFreezeQuantity(symbol);
 }
 
 /**

@@ -17,7 +17,6 @@ import {
   sliceOrderQuantities,
   NSE_INDEX_FREEZE_QUANTITY,
   resolveFreezeQuantity,
-  quantityFreezeWarning,
   bseFreezeQuantity,
   checkOrderQuantityLimit,
   checkPriceForOrderType,
@@ -351,76 +350,58 @@ describe("needsLargeOrderConfirmation", () => {
   });
 });
 
-const bseWarning = (name: string, freeze: string) =>
-  `Max per order for ${name} may be ${freeze} qty. Split if the broker rejects.`;
+const BSE_CONTRACTS: Array<[string, string, number, number, string]> = [
+  ["SENSEX25DEC85000CE", "SENSEX", 1000, 20, "1,000"],
+  ["SENSEX25DECFUT", "SENSEX", 500, 20, "500"],
+  ["BANKEX25DEC60000CE", "BANKEX", 900, 30, "900"],
+  ["BANKEX25DECFUT", "BANKEX", 600, 30, "600"],
+  ["SENSEX5025DEC30000CE", "SENSEX50", 1800, 75, "1,800"],
+  ["SENSEX5025DECFUT", "SENSEX50", 1800, 75, "1,800"],
+];
 
 describe("BSE freeze values", () => {
+  it.each(BSE_CONTRACTS)("reads %s against its own BSE entry", (symbol, _name, freeze) => {
+    expect(bseFreezeQuantity(symbol)).toBe(freeze);
+    expect(resolveFreezeQuantity(symbol)).toBe(freeze);
+  });
+
   it.each([
-    ["SENSEX25DEC85000CE", 1000],
     ["SENSEX 85000 PE", 1000],
-    ["SENSEX25DECFUT", 500],
-    ["BANKEX25DEC60000CE", 900],
-    ["BANKEX25DECFUT", 600],
-    ["SENSEX5025DEC30000CE", 1800],
-    ["SENSEX5025DECFUT", 1800],
-  ])("warns but never refuses %s above %i", (symbol, freeze) => {
-    expect(resolveFreezeQuantity(symbol)).toBeNull();
-    expect(bseFreezeQuantity(symbol)).toBe(freeze);
-    expect(quantityAdmissionRefusal(symbol, freeze * 10)).toBeNull();
-    expect(quantityAdmissionRefusal(symbol, freeze * 10, freeze)).toBeNull();
-  });
-
-  it.each([
-    ["SENSEX25DEC85000CE", "SENSEX", 1000, "1,000"],
-    ["SENSEX25DECFUT", "SENSEX", 500, "500"],
-    ["BANKEX25DEC60000CE", "BANKEX", 900, "900"],
-    ["BANKEX25DECFUT", "BANKEX", 600, "600"],
-    ["SENSEX5025DEC30000CE", "SENSEX50", 1800, "1,800"],
-    ["SENSEX5025DECFUT", "SENSEX50", 1800, "1,800"],
-  ])("starts the %s warning one unit above %i", (symbol, name, freeze, shown) => {
-    expect(quantityFreezeWarning(symbol, freeze)).toBeNull();
-    expect(quantityFreezeWarning(symbol, freeze + 1)).toBe(bseWarning(name, shown));
-  });
-
-  it.each([
-    ["SENSEX25DEC85000CE", "SENSEX", 1000, 20, "1,000"],
-    ["SENSEX25DECFUT", "SENSEX", 500, 20, "500"],
-    ["BANKEX25DEC60000CE", "BANKEX", 900, 30, "900"],
-    ["BANKEX25DECFUT", "BANKEX", 600, 30, "600"],
-    ["SENSEX5025DEC30000CE", "SENSEX50", 1800, 75, "1,800"],
-    ["SENSEX5025DECFUT", "SENSEX50", 1800, 75, "1,800"],
-  ])("holds %s at %i in whole lots of %i", (symbol, name, freeze, lot, shown) => {
-    expect(freeze % lot).toBe(0);
-    expect(quantityFreezeWarning(symbol, freeze)).toBeNull();
-    expect(quantityFreezeWarning(symbol, freeze + lot)).toBe(bseWarning(name, shown));
-    expect(quantityAdmissionRefusal(symbol, freeze + lot, lot)).toBeNull();
-  });
-
-  it.each([
-    ["SENSEX5025DEC30000CE", 1800],
     ["SENSEX50 30000 PE", 1800],
-    ["SENSEX5025DECFUT", 1800],
-    ["SENSEX25DEC85000CE", 1000],
-    ["SENSEX25DECFUT", 500],
-  ])("reads %s against its own BSE entry", (symbol, freeze) => {
-    expect(bseFreezeQuantity(symbol)).toBe(freeze);
+  ])("reads the spaced symbol %s", (symbol, freeze) => {
+    expect(resolveFreezeQuantity(symbol)).toBe(freeze);
   });
 
-  it("compares the SENSEX value with units, not lots", () => {
-    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 50 * 20)).toBeNull();
-    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 51 * 20)).toBe(
-      "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects.",
+  it.each(BSE_CONTRACTS)("accepts %s at the limit in whole lots", (symbol, _name, freeze, lot) => {
+    expect(freeze % lot).toBe(0);
+    expect(maxPlaceableQuantity(symbol, lot)).toBe(freeze);
+    expect(quantityAdmissionRefusal(symbol, freeze, lot)).toBeNull();
+  });
+
+  it.each(BSE_CONTRACTS)("refuses %s one lot above the limit", (symbol, name, freeze, lot, shown) => {
+    expect(quantityAdmissionRefusal(symbol, freeze + lot, lot)).toBe(
+      `Max ${shown} per order for ${name}. Place smaller orders.`,
     );
   });
 
-  it("enforces a broker freeze quantity instead of warning", () => {
-    expect(quantityFreezeWarning("SENSEX25DEC85000CE", 2000, 900)).toBeNull();
+  it("refuses a SENSEX quantity in units, not lots", () => {
+    expect(quantityAdmissionRefusal("SENSEX25DEC85000CE", 50 * 20, 20)).toBeNull();
+    expect(quantityAdmissionRefusal("SENSEX25DEC85000CE", 51 * 20, 20)).toBe(
+      "Max 1,000 per order for SENSEX. Place smaller orders.",
+    );
+  });
+
+  it("does not limit a bare index name", () => {
+    expect(resolveFreezeQuantity("SENSEX")).toBeNull();
+    expect(quantityAdmissionRefusal("SENSEX", 100_000, 20)).toBeNull();
+  });
+
+  it("lets a broker freeze quantity win over the BSE value", () => {
     expect(quantityAdmissionRefusal("SENSEX25DEC85000CE", 1000, 20, 900)).toBe(
       "Max 900 per order for SENSEX. Place smaller orders.",
     );
   });
 });
-
 
 describe("freeze refusal label", () => {
   it.each([

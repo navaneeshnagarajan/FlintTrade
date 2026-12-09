@@ -1491,24 +1491,36 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     expect(mockPlaceOrder).not.toHaveBeenCalled();
   });
 
-  it("warns above the SENSEX freeze value and still opens the review", async () => {
+  it.each([
+    ["SENSEX26DEC85000CE", "SENSEX", 20, 1000, "1,000", "OPTIDX"],
+    ["SENSEX26DECFUT", "SENSEX", 20, 500, "500", "FUTIDX"],
+    ["BANKEX26DEC60000CE", "BANKEX", 30, 900, "900", "OPTIDX"],
+    ["BANKEX26DECFUT", "BANKEX", 30, 600, "600", "FUTIDX"],
+    ["SENSEX5026DEC30000CE", "SENSEX50", 75, 1800, "1,800", "OPTIDX"],
+    ["SENSEX5026DECFUT", "SENSEX50", 75, 1800, "1,800", "FUTIDX"],
+  ])("refuses %s one lot above the BSE freeze value and reviews it at the limit", async (
+    symbol, name, lot, limit, shown, type,
+  ) => {
     mockGetSymbol.mockResolvedValue({
-      symbol: "SENSEX26DEC85000CE", name: "SENSEX", exchange: "BFO",
-      instrumenttype: "OPTIDX", lotsize: 20, tick_size: 0.05,
+      symbol, name, exchange: "BFO", instrumenttype: type, lotsize: lot, tick_size: 0.05,
     });
     render(<OrderPadWidget {...makeWidgetPanelProps({
-      params: { symbol: "SENSEX26DEC85000CE", exchange: "BFO" },
+      params: { symbol, exchange: "BFO" },
     })} />);
-    await screen.findByText("Lot: 20");
+    await screen.findByText(`Lot ${lot} · Max ${shown} per order`);
     fireEvent.click(screen.getByRole("radio", { name: "LIMIT" }));
     fireEvent.change(document.getElementById("orderpad-price") as HTMLInputElement, { target: { value: "200" } });
     const qtyInput = document.getElementById("orderpad-qty") as HTMLInputElement;
-    fireEvent.change(qtyInput, { target: { value: "1000" } });
-    expect(screen.queryByText(/may be 1,000 qty/)).not.toBeInTheDocument();
-    fireEvent.change(qtyInput, { target: { value: "1020" } });
-    expect(
-      await screen.findByText("Max per order for SENSEX may be 1,000 qty. Split if the broker rejects."),
-    ).toHaveAttribute("role", "status");
+
+    fireEvent.change(qtyInput, { target: { value: String(limit + lot) } });
+    fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(`Max ${shown} per order for ${name}. Place smaller orders.`);
+    expect(alert).toHaveClass("text-loss");
+    expect(screen.queryByRole("dialog", { name: /review practice order/i })).not.toBeInTheDocument();
+    expect(mockPlaceOrder).not.toHaveBeenCalled();
+
+    fireEvent.change(qtyInput, { target: { value: String(limit) } });
     fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
     expect(await screen.findByRole("dialog", { name: /review practice order/i })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -1545,36 +1557,6 @@ describe("OrderPadWidget F&O lot-size validation", () => {
     expect(alert.className).not.toMatch(/truncate|line-clamp|overflow-hidden|text-ellipsis/);
     expect(alert.previousElementSibling).toHaveClass("grid", "grid-cols-2");
     expect(mockPlaceOrder).not.toHaveBeenCalled();
-  });
-
-  it("shows the BSE freeze warning on the reserved row and keeps the cap label visible", async () => {
-    mockGetSymbol.mockResolvedValue({
-      symbol: "SENSEX26NOV2680000CE", name: "SENSEX", exchange: "BFO",
-      instrumenttype: "OPTIDX", lotsize: 20, tick_size: 0.05,
-    });
-    render(<OrderPadWidget {...makeWidgetPanelProps({
-      params: { symbol: "SENSEX26NOV2680000CE", exchange: "BFO" },
-    })} />);
-    await screen.findByText("Lot: 20");
-    fireEvent.click(screen.getByRole("radio", { name: "LIMIT" }));
-    fireEvent.change(document.getElementById("orderpad-price") as HTMLInputElement, { target: { value: "200" } });
-    const hint = document.getElementById("orderpad-qty-hint") as HTMLElement;
-    const errorRow = document.getElementById("orderpad-qty-error") as HTMLElement;
-    expect(hint).toHaveClass("min-h-8", "text-xs", "leading-4", "text-text-muted");
-    expect(hint.className).not.toMatch(/truncate|line-clamp|overflow-hidden|text-ellipsis|whitespace-nowrap/);
-    expect(hint).not.toHaveAttribute("title");
-    fireEvent.change(document.getElementById("orderpad-qty") as HTMLInputElement, { target: { value: "1020" } });
-    const warning = "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects.";
-    const status = await screen.findByText(warning);
-    expect(status).toBe(errorRow);
-    expect(status).toHaveAttribute("role", "status");
-    expect(status).toHaveClass("min-h-8", "text-xxs", "text-warning");
-    expect(status).not.toHaveClass("text-loss");
-    expect(status.className).not.toMatch(/truncate|line-clamp|overflow-hidden|text-ellipsis/);
-    expect(hint).toHaveTextContent("Lot: 20");
-    fireEvent.click(screen.getByRole("button", { name: /practice buy/i }));
-    expect(await screen.findByRole("dialog", { name: /review practice order/i })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("uses the selected contract freeze quantity ahead of the index table", async () => {

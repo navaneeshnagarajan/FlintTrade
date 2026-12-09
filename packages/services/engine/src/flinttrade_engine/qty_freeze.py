@@ -120,9 +120,8 @@ _NSE_INDEX_FREEZE: dict[str, int] = {
 }
 
 # BSE index freeze limits in units, not lots, from BSE notices 20230621-48,
-# 20230526-54 and 20231201-16. They never refuse an order. When the broker
-# sends no freeze_qty and the quantity is above one of them, the order
-# continues with a warning.
+# 20230526-54 and 20231201-16. Options and futures have separate limits. When
+# the broker sends no freeze_qty, an order above one of them is refused.
 _BSE_OPTION_FREEZE: dict[str, int] = {"SENSEX": 1_000, "BANKEX": 900, "SENSEX50": 1_800}
 _BSE_FUTURE_FREEZE: dict[str, int] = {"SENSEX": 500, "BANKEX": 600, "SENSEX50": 1_800}
 
@@ -198,7 +197,6 @@ def order_symbol_label(symbol: str) -> str:
 # Visible quantity sentences. Admission and the order pad use these templates
 # so a wording change is one edit. The number is the lot-aligned cap.
 OVER_MAX_REFUSAL = "Max {cap} per order for {symbol}. Place smaller orders."
-BSE_FREEZE_WARNING = "Max per order for {symbol} may be {freeze} qty. Split if the broker rejects."
 LOT_MULTIPLE_REFUSAL = "Quantity must be a multiple of the lot size ({lot})."
 QUANTITY_CAP_LABEL = "Lot {lot} · Max {cap} per order"
 
@@ -238,9 +236,7 @@ def quantity_cap_label(lot_size: int, placeable: int) -> str:
 
 
 def resolve_freeze_quantity(symbol: str, broker_freeze_qty: int | None = None) -> int | None:
-    """Broker ``freeze_qty`` wins. Otherwise use the NSE index table.
-
-    BSE values are not returned here; see :func:`quantity_freeze_warning`.
+    """Broker ``freeze_qty`` wins. Otherwise use the NSE or BSE index table.
 
     Returns:
         The maximum quantity for one order, or ``None`` when no freeze applies.
@@ -249,34 +245,9 @@ def resolve_freeze_quantity(symbol: str, broker_freeze_qty: int | None = None) -
     if supplied is not None:
         return supplied
     underlying = index_underlying(symbol)
-    if underlying is None:
-        return None
-    return _NSE_INDEX_FREEZE[underlying]
-
-
-def quantity_freeze_warning(
-    symbol: str,
-    quantity: int,
-    *,
-    broker_freeze_qty: int | None = None,
-) -> str | None:
-    """Warning for a quantity above a BSE freeze value.
-
-    Applies only when the broker sends no freeze quantity and no NSE index limit
-    covers the symbol. ``quantity`` is in units (lots times lot size).
-    """
-    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
-        return None
-    if resolve_freeze_quantity(symbol, broker_freeze_qty) is not None:
-        return None
-    entry = _bse_freeze_entry(symbol)
-    if entry is None or quantity <= entry[1]:
-        return None
-    name, limit = entry
-    return BSE_FREEZE_WARNING.format(
-        symbol=name,
-        freeze=format_indian_quantity(limit),
-    )
+    if underlying is not None:
+        return _NSE_INDEX_FREEZE[underlying]
+    return bse_freeze_quantity(symbol)
 
 
 def max_placeable_quantity(

@@ -74,7 +74,6 @@ import {
   maxPlaceableQuantity,
   quantityAdmissionRefusal,
   quantityCapLabel,
-  quantityFreezeWarning,
   checkPriceForOrderType,
   OPTIONS_EXCHANGES,
 } from "@/lib/orderGuards";
@@ -1599,7 +1598,6 @@ function OrderPadWidget(props: WidgetProps) {
   }, [appMode, exitAlreadyPending, exitSide, getValues, loading, ltp, openQty, setValue, submitOrder]);
 
   const amoNote = muhuratAmoNote();
-  const freezeWarning = quantityFreezeWarning(symbol, Number(qty), brokerFreezeQty);
   const btnBase =
     "flex items-center justify-center gap-2 w-full h-9 rounded font-semibold text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed";
   const btnColor = isBuy
@@ -1933,7 +1931,7 @@ function OrderPadWidget(props: WidgetProps) {
                         max={stepperMax}
                         step={closeCap != null && lotSize > closeCap ? 1 : (lotSize > 0 ? lotSize : 1)}
                         invalid={!!errors.qty}
-                        errorId={errors.qty || freezeWarning ? "orderpad-qty-error" : "orderpad-qty-hint"}
+                        errorId={errors.qty ? "orderpad-qty-error" : "orderpad-qty-hint"}
                       />
                       <p id="orderpad-qty-hint" className="min-h-8 text-xs leading-4 text-text-muted">
                         {quantityHint || "\u00a0"}
@@ -1959,10 +1957,10 @@ function OrderPadWidget(props: WidgetProps) {
             </div>
             <p
               id="orderpad-qty-error"
-              role={errors.qty ? "alert" : freezeWarning ? "status" : undefined}
-              className={`min-h-8 text-xxs ${!errors.qty && freezeWarning ? "text-warning" : "text-loss"}`}
+              role={errors.qty ? "alert" : undefined}
+              className="min-h-8 text-xxs text-loss"
             >
-              {errors.qty?.message || freezeWarning || "\u00a0"}
+              {errors.qty?.message || "\u00a0"}
             </p>
             <OrderRuleLine
               id="orderpad-rule-line"
