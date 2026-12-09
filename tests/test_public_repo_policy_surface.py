@@ -152,7 +152,7 @@ def test_operator_docs_state_native_broker_http_freeze() -> None:
     assert "return `409`" in guide
     assert "Broker sessions are not available in the terminal" in changelog
     assert "broker_account_cutover_unavailable" in changelog
-    assert "Broker writes return 503 and broker reads return 409" in roadmap
+    assert "Broker writes return 503 and broker reads return 409" not in roadmap
     assert "Task 9D" not in guide
     assert "Task 9D" not in changelog
     assert "Task 9D" not in roadmap
