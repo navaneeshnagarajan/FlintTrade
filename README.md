@@ -22,10 +22,10 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/desk-dark-2560.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme/desk-light-2560.png">
-    <img alt="FlintTrade desk in Example mode: watchlist, chart, positions and orders" src="docs/assets/readme/desk-dark-2560.png" width="100%">
+    <img alt="FlintTrade desk with Example data: watchlist, chart, positions and orders" src="docs/assets/readme/desk-dark-2560.png" width="100%">
   </picture>
   <br>
-  <sub>Example mode, dark. Light follows your GitHub theme.</sub>
+  <sub>Example data, dark theme. Light follows your GitHub theme.</sub>
 </p>
 
 ## Quickstart
