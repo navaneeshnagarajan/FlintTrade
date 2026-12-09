@@ -2517,6 +2517,12 @@ describe("Native FlintTrade API client (api.ts)", () => {
     }
   });
 
+  it("keeps lot 1 for the default Order Pad symbol NIFTY on NSE", async () => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    await expect(getSymbol("NIFTY", "NSE")).resolves.toEqual(expect.objectContaining({ lotsize: 1 }));
+  });
+
   it("keeps lot 1 for a symbol that is not an Example index", async () => {
     mockConnectionState.apiKey = "";
     mockModeState.mode = "explore";

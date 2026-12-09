@@ -2089,6 +2089,8 @@ async function readAccountSnapshot<T>(
   return normaliseNativeRead(endpoint, value) as T;
 }
 
+const INDEX_EXCHANGES = new Set(["NSE_INDEX", "BSE_INDEX"]);
+
 function getExplorePostFallback<T>(endpoint: string, extra: object): T | undefined {
   const params = extra as Record<string, unknown>;
   const symbol = typeof params.symbol === "string" ? params.symbol : undefined;
@@ -2131,7 +2133,7 @@ function getExplorePostFallback<T>(endpoint: string, extra: object): T | undefin
         name: symbol ?? "NIFTY",
         exchange: exchange ?? "NSE_INDEX",
         instrumenttype: "INDEX",
-        lotsize: exampleIndexLotSize(symbol ?? "") ?? 1,
+        lotsize: (INDEX_EXCHANGES.has((exchange ?? "").toUpperCase()) ? exampleIndexLotSize(symbol ?? "") : undefined) ?? 1,
         tick_size: 0.05,
       } as T;
     }
