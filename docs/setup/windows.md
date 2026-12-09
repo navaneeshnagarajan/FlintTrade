@@ -6,7 +6,7 @@
 
 ## Contents
 
-- [One-line install (recommended — no prerequisites)](#one-line-install-recommended--no-prerequisites)
+- [One-line install (recommended, no prerequisites)](#one-line-install-recommended-no-prerequisites)
 - [Uninstall](#uninstall)
 - [Electron installer status](#electron-installer-status)
 - [Manual `.exe` download (after release availability)](#manual-exe-download-after-release-availability)
@@ -23,7 +23,7 @@ Bash, no make. Two Windows notes that apply to every command on this page:
   After an install, the shim makes the same subcommands available as
   `flinttrade <subcommand>`. `make <target>` is the POSIX alias only.
 
-## One-line install (recommended — no prerequisites)
+## One-line install (recommended, no prerequisites)
 
 The web-app installer needs nothing pre-installed: no Python, no Node, no git
 and no make. Open a normal (non-Administrator) Windows PowerShell window and

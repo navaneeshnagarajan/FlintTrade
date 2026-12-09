@@ -6,14 +6,14 @@
 
 ## Contents
 
-- [One-line install (recommended — no prerequisites)](#one-line-install-recommended--no-prerequisites)
+- [One-line install (recommended, no prerequisites)](#one-line-install-recommended-no-prerequisites)
 - [Uninstall](#uninstall)
 - [Electron installer status](#electron-installer-status)
 - [Manual `.dmg` download (after release availability)](#manual-dmg-download-after-release-availability)
 - [Source development](#source-development)
 - [Docker/server deployment (advanced)](#dockerserver-deployment-advanced)
 
-## One-line install (recommended — no prerequisites)
+## One-line install (recommended, no prerequisites)
 
 The web-app installer needs nothing pre-installed: no Python, no Node, no git
 and no make.
