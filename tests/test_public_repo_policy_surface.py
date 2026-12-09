@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_ELECTRON_GUIDANCE = (
     Path("packages/apps/desktop/README.md"),
-    Path("README.md"),
+    Path("docs/setup/install-options.md"),
     Path("docs/ARCHITECTURE.md"),
     Path("docs/DEVELOPER_GUIDE.md"),
 )

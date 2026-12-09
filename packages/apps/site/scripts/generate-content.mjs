@@ -80,6 +80,7 @@ const rootDocs = [
 
 const setupDocs = [
   ['docs/setup/QUICKSTART.md', 'setup/quickstart', 'Setup', 'Fast setup path for a new contributor machine'],
+  ['docs/setup/install-options.md', 'setup/install-options', 'Setup', 'Web, desktop, source and Docker installs, uninstall and purge'],
   ['docs/setup/macos.md', 'setup/macos', 'Setup', 'macOS setup guide'],
   ['docs/setup/linux.md', 'setup/linux', 'Setup', 'Linux setup guide'],
   ['docs/setup/windows.md', 'setup/windows', 'Setup', 'Windows setup guide'],

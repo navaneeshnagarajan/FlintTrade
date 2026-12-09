@@ -16,7 +16,8 @@ identically to a tagged one, so ```` ``` ```` + ``make setup && make start`` was
 complete bypass of both rules; an untagged fence is now scanned line by line and
 every line that looks like a shell command is held to the same contract.
 
-It also pins the canonical one-line install/uninstall contract into README.md and
+It also pins the canonical one-line install commands into README.md, the install and
+uninstall commands into docs/setup/install-options.md, and
 requires every per-OS setup page to tell the reader how to remove FlintTrade.
 
 The scan walks tracked files via ``git ls-files`` (not a filesystem glob) so that
@@ -382,19 +383,21 @@ def test_allowlist_globs_still_match_tracked_files() -> None:
 
 @pytest.mark.unit
 @pytest.mark.parametrize(
-    ("label", "command"),
+    ("page", "label", "command"),
     [
-        ("one-line install (macOS / Linux)", _WEB_INSTALL_POSIX),
-        ("one-line install (Windows 10/11)", _WEB_INSTALL_WINDOWS),
-        ("one-line uninstall (macOS / Linux)", _UNINSTALL_POSIX),
-        ("one-line uninstall (Windows 10/11)", _UNINSTALL_WINDOWS),
+        ("README.md", "one-line install (macOS / Linux)", _WEB_INSTALL_POSIX),
+        ("README.md", "one-line install (Windows 10/11)", _WEB_INSTALL_WINDOWS),
+        ("docs/setup/install-options.md", "one-line install (macOS / Linux)", _WEB_INSTALL_POSIX),
+        ("docs/setup/install-options.md", "one-line install (Windows 10/11)", _WEB_INSTALL_WINDOWS),
+        ("docs/setup/install-options.md", "one-line uninstall (macOS / Linux)", _UNINSTALL_POSIX),
+        ("docs/setup/install-options.md", "one-line uninstall (Windows 10/11)", _UNINSTALL_WINDOWS),
     ],
 )
-def test_readme_carries_the_canonical_one_line_commands(label: str, command: str) -> None:
-    readme = _REPO_ROOT / "README.md"
-    assert readme.is_file(), "README.md must exist at the repo root"
-    text = readme.read_text(encoding="utf-8")
-    assert command in text, f"README.md is missing the verbatim {label} command: {command}"
+def test_readme_carries_the_canonical_one_line_commands(page: str, label: str, command: str) -> None:
+    doc = _REPO_ROOT / page
+    assert doc.is_file(), f"{page} must exist"
+    text = doc.read_text(encoding="utf-8")
+    assert command in text, f"{page} is missing the verbatim {label} command: {command}"
 
 
 @pytest.mark.unit
