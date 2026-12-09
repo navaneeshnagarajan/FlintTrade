@@ -21,6 +21,18 @@ export class FtApiError<T = unknown> extends Error {
   }
 }
 
+/**
+ * True only for an error reply that came from Core itself: Core answers every
+ * failure with a JSON `{"status": "error"}` envelope. A proxy or dev-server
+ * failure (502, 503, 504, or a 500 with an empty or non-JSON body) has no such
+ * envelope, so it means Core was not reached.
+ */
+export function isCoreErrorReply(error: unknown): boolean {
+  if (!(error instanceof FtApiError)) return false;
+  const body = error.body;
+  return body !== null && typeof body === "object" && (body as { status?: unknown }).status === "error";
+}
+
 export function getBase(): string {
   if (import.meta.env.DEV) return "/ft-api";
   return "";

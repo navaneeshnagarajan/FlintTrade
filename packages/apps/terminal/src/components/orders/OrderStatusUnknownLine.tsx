@@ -7,7 +7,7 @@ function openOrders(): void {
   window.dispatchEvent(new CustomEvent("flinttrade:addWidget", { detail: { widgetId: "orders" } }));
 }
 
-function OpenOrdersButton({ title, describedBy }: { title?: string; describedBy?: string }) {
+export function OpenOrdersButton({ title, describedBy }: { title?: string; describedBy?: string }) {
   return (
     <button
       type="button"
@@ -40,44 +40,21 @@ export function OrderStatusUnknownLink({ className = "" }: { className?: string 
 export const ORDER_STATUS_UNKNOWN_COMPACT = "Status unknown";
 
 /**
- * One-line unknown status when the full sentence does not fit. The approved
- * sentence is the tooltip and accessible description.
+ * One-line unknown status for a 20px header row, at 12px and never clipped.
+ * The visible words are the compact form. The full sentence is the title and
+ * the text a screen reader announces.
  */
-export function OrderStatusUnknownCompact({ className = "" }: { className?: string }) {
-  const id = useId();
+export function OrderStatusUnknownHeaderLine() {
   return (
     <p
       role="status"
+      aria-live="polite"
       title={ORDER_STATUS_UNKNOWN}
-      aria-describedby={id}
-      className={`flex items-center gap-1 text-xs text-warning whitespace-nowrap ${className}`}
+      className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-normal normal-case leading-4 tracking-tight text-warning"
     >
-      <AlertTriangle size={12} aria-hidden className="shrink-0" />
-      <span>{ORDER_STATUS_UNKNOWN_COMPACT}</span>
-      <span aria-hidden="true">·</span>
-      <OpenOrdersButton title={ORDER_STATUS_UNKNOWN} describedBy={id} />
-      <span id={id} hidden>{ORDER_STATUS_UNKNOWN}</span>
-    </p>
-  );
-}
-
-/**
- * Tightest one-line unknown status: drops the icon and mid-dot so
- * "Status unknown Open Orders" stays on one row in a narrow slot. The
- * approved sentence is still the tooltip and accessible description.
- */
-export function OrderStatusUnknownTight({ className = "" }: { className?: string }) {
-  const id = useId();
-  return (
-    <p
-      role="status"
-      title={ORDER_STATUS_UNKNOWN}
-      aria-describedby={id}
-      className={`flex items-center gap-1 text-xxs text-warning whitespace-nowrap ${className}`}
-    >
-      <span>{ORDER_STATUS_UNKNOWN_COMPACT} </span>
-      <OpenOrdersButton title={ORDER_STATUS_UNKNOWN} describedBy={id} />
-      <span id={id} hidden>{ORDER_STATUS_UNKNOWN}</span>
+      <span className="sr-only">{ORDER_STATUS_UNKNOWN}</span>
+      <span aria-hidden="true">{ORDER_STATUS_UNKNOWN_COMPACT} ·</span>
+      <OpenOrdersButton title={ORDER_STATUS_UNKNOWN} />
     </p>
   );
 }

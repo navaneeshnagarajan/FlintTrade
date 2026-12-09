@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { OrderApiError } from "@/services/api";
-import { LAYA_DEGRADED_LIMITS, layaNoticeFromOrderError } from "@/lib/layaAdmission";
+import { LAYA_DEGRADED_LIMITS, layaDenialText, layaNoticeFromOrderError } from "@/lib/layaAdmission";
+
+function deny(body: Record<string, unknown>) {
+  return layaNoticeFromOrderError(new OrderApiError("", 403, { code: "decision_model_denied", ...body }));
+}
 
 describe("layaNoticeFromOrderError", () => {
-  it("shows the server reason under Laya denied and keeps the limits line", () => {
+  it("keeps the server reason and the limits line, with no headline", () => {
     const notice = layaNoticeFromOrderError(new OrderApiError("Quantity refused.", 403, {
       code: "decision_model_denied",
       reason: "Quantity refused.",
@@ -12,7 +16,6 @@ describe("layaNoticeFromOrderError", () => {
     }));
     expect(notice).toEqual({
       kind: "deny",
-      headline: "Denied by decision model",
       reason: "Quantity refused.",
       limitsLine: "Max quantity 1.",
       appliedQuantity: null,
@@ -25,7 +28,6 @@ describe("layaNoticeFromOrderError", () => {
     }));
     expect(notice).toEqual({
       kind: "deny",
-      headline: "Denied by decision model",
       reason: "Not placed. Decision model denied this order.",
       limitsLine: null,
       appliedQuantity: null,
@@ -43,10 +45,11 @@ describe("layaNoticeFromOrderError", () => {
         limits: { max_quantity: 4 },
       },
     ));
-    expect(notice?.kind).toBe("clamp");
-    expect(notice?.headline).toBe("Not placed. Decision model allows up to 4.");
-    expect(notice?.appliedQuantity).toBe(4);
-    expect(notice?.headline).not.toMatch(/denied/i);
+    expect(notice).toEqual({
+      kind: "clamp",
+      headline: "Not placed. Decision model allows up to 4.",
+      appliedQuantity: 4,
+    });
   });
 
   it("refuses one unverified decision without saying Down or offering a quantity", () => {
@@ -60,13 +63,11 @@ describe("layaNoticeFromOrderError", () => {
     }));
     expect(notice).toEqual({
       kind: "deny",
-      headline: sentence,
-      reason: "",
+      reason: sentence,
       limitsLine: null,
       appliedQuantity: null,
     });
-    expect(notice?.headline).not.toMatch(/Down/);
-    expect(notice?.headline).not.toMatch(/allows up to/);
+    expect(layaDenialText(notice!)).not.toMatch(/Down|allows up to/);
   });
 
   it("hides a quantity ceiling when Laya is Down", () => {
@@ -80,9 +81,42 @@ describe("layaNoticeFromOrderError", () => {
         limits: { max_quantity: 100 },
       },
     ));
-    expect(notice?.limitsLine).toBeNull();
-    expect(notice?.reason).toBe("Not placed. Decision model is down. Start it from Status.");
-    expect(notice?.reason).not.toContain("Practice orders are blocked");
+    expect(notice).toEqual({
+      kind: "deny",
+      reason: "Not placed. Decision model is down. Start it from Status.",
+      limitsLine: null,
+      appliedQuantity: null,
+    });
+  });
+
+  describe("deny text", () => {
+    it("is a bare reason as it is, with no prefix", () => {
+      expect(layaDenialText(deny({ reason: "Order is outside today's plan." })!)).toBe("Order is outside today's plan.");
+    });
+
+    it("keeps a reason that starts with Not placed. as sent, once", () => {
+      expect(layaDenialText(deny({ reason: "Not placed. Order is outside today's plan." })!))
+        .toBe("Not placed. Order is outside today's plan.");
+    });
+
+    it("falls back to the message, then to the fixed sentence", () => {
+      expect(layaDenialText(deny({ message: "Plan check refused this order." })!)).toBe("Plan check refused this order.");
+      expect(layaDenialText(deny({})!)).toBe("Not placed. Decision model denied this order.");
+    });
+
+    it("adds Max quantity after the reason only for a limit of 1 or more", () => {
+      expect(layaDenialText(deny({ reason: "Quantity is above the limit.", limits: { max_quantity: 5 } })!))
+        .toBe("Quantity is above the limit. Max quantity 5.");
+      expect(layaDenialText(deny({ reason: "Quantity is above the limit.", limits: { max_quantity: 1 } })!))
+        .toBe("Quantity is above the limit. Max quantity 1.");
+      expect(layaDenialText(deny({ reason: "Quantity is above the limit.", limits: { max_quantity: 0 } })!))
+        .toBe("Quantity is above the limit.");
+    });
+
+    it("never carries the old headline", () => {
+      expect(deny({ reason: "Order is outside today's plan." })).not.toHaveProperty("headline");
+      expect(layaDenialText(deny({ reason: "Order is outside today's plan." })!)).not.toContain("Denied by decision model");
+    });
   });
 
   it("does not turn a Live Down mute into a deny", () => {

@@ -623,3 +623,9 @@ html[data-mode="dark"] .ft-workspace {
   .ft-layout-management button, .ft-layout-management input, .ft-layout-management select,
   .ft-compact-panel select { min-height: 2.75rem; }
 }
+
+/* Light-theme dialog cards use the card surface. */
+html.theme-light [data-slot="dialog-content"],
+html.theme-light [data-slot="alert-dialog-content"] {
+  background-color: var(--color-surface-card);
+}
