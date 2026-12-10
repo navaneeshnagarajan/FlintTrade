@@ -21,6 +21,9 @@ on:
   schedule:
     - cron: "0 3 * * 1"          # weekly Monday 03:00 UTC = 08:30 IST (per §3.4)
   workflow_dispatch:
+  # Merge queue groups run the audits before the combined result lands on main.
+  merge_group:
+    types: [checks_requested]
 
 concurrency:
   group: supply-chain-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
