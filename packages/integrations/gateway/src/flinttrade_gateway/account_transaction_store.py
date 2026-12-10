@@ -293,9 +293,22 @@ def _operation_snapshot(body: dict) -> AccountOperationSnapshot:
     )
 
 
+class _VerifiedRows:
+    """Rows already proven sound, keyed by their exact stored contents.
+
+    A row is reused only while every stored column still matches what was
+    checked, so any edit to a row or its source operation is checked again.
+    Checks that span rows are never cached.
+    """
+
+    def __init__(self) -> None:
+        self.operations: dict[str, tuple[tuple, AccountOperationSnapshot]] = {}
+        self.events: dict[str, tuple[tuple, AccountMutationAudit]] = {}
+
+
 def _validate_ledger(
     conn: sqlite3.Connection, *, key_storage: tuple[bytes, bytes], incarnation: UUID,
-    mac: Callable[..., str], legacy: bool = False,
+    mac: Callable[..., str], legacy: bool = False, verified: _VerifiedRows | None = None,
 ) -> None:
     try:
         key = conn.execute("SELECT salt,encrypted_creds FROM account_store_key").fetchone()
@@ -335,7 +348,15 @@ def _validate_ledger(
         ):
             raise AccountTransactionError
         snapshots = {}
+        scope = (intent.workspace_instance, intent.vault_incarnation)
+        retained_operations: dict[str, tuple[tuple, AccountOperationSnapshot]] = {}
         for row in rows:
+            fingerprint = (scope, *tuple(row))
+            known = None if verified is None else verified.operations.get(row["operation_id"])
+            if known is not None and known[0] == fingerprint:
+                snapshots[row["operation_id"]] = known[1]
+                retained_operations[row["operation_id"]] = known
+                continue
             if not hmac.compare_digest(
                 row["mac"],
                 mac(
@@ -395,12 +416,21 @@ def _validate_ledger(
             elif snapshot.witness is not None:
                 raise AccountTransactionError
             snapshots[row["operation_id"]] = snapshot
+            retained_operations[row["operation_id"]] = (fingerprint, snapshot)
+        retained_events: dict[str, tuple[tuple, AccountMutationAudit]] = {}
         if not legacy:
             events = {}
             for row in outbox:
+                if row["operation_id"] not in snapshots:
+                    raise AccountTransactionError
+                fingerprint = (scope, *tuple(row), retained_operations[row["operation_id"]][0])
+                known = None if verified is None else verified.events.get(row["operation_id"])
+                if known is not None and known[0] == fingerprint:
+                    events[row["operation_id"]] = known[1]
+                    retained_events[row["operation_id"]] = known
+                    continue
                 if (
                     type(row["delivered"]) is not int or row["delivered"] not in (0, 1)
-                    or row["operation_id"] not in snapshots
                     or not hmac.compare_digest(row["mac"], _audit_row_mac(row, mac))
                 ):
                     raise AccountTransactionError
@@ -411,6 +441,7 @@ def _validate_ledger(
                 if str(event.event_id) != row["event_id"] or event != _audit_event(parse_account_json(source[0]), mac):
                     raise AccountTransactionError
                 events[row["operation_id"]] = event
+                retained_events[row["operation_id"]] = (fingerprint, event)
             if set(events) != {key for key, snapshot in snapshots.items() if snapshot.state in _TERMINAL}:
                 raise AccountTransactionError
         if head["claim"] is not None:
@@ -427,6 +458,9 @@ def _validate_ledger(
                 or snapshots[str(witness.operation_id)].witness != witness
             ):
                 raise AccountTransactionError
+        if verified is not None and not legacy:
+            verified.operations = retained_operations
+            verified.events = retained_events
     except Exception:
         raise AccountTransactionError from None
 
@@ -444,6 +478,7 @@ class AccountTransactionStore:
         self._credentials = credentials
         self._capability = credentials._issue_account_capability(self._proof)
         self._unknown_release: UUID | None = None
+        self._verified = _VerifiedRows()
         try:
             with credentials._transaction(_account_capability=self._capability) as conn:
                 row = conn.execute("SELECT * FROM account_store_key").fetchone()
@@ -581,6 +616,7 @@ class AccountTransactionStore:
     def _validate(self, conn: sqlite3.Connection) -> None:
         _validate_ledger(
             conn, key_storage=self._key_storage, incarnation=self._credentials._incarnation, mac=self._mac,
+            verified=self._verified,
         )
 
     def prepare_enrolment(self, workspace: WorkspaceSnapshot) -> AccountEnrolmentIntent:
@@ -1100,8 +1136,12 @@ class AccountTransactionStore:
 
     def _latest_operation(self, conn: sqlite3.Connection, selector: BrokerSelector) -> AccountOperationSnapshot | None:
         """The newest operation on one account, whatever its stage."""
-        for row in conn.execute("SELECT body FROM account_operations ORDER BY rowid DESC"):
-            snapshot = _operation_snapshot(parse_account_json(row["body"]))
+        for row in conn.execute("SELECT * FROM account_operations ORDER BY rowid DESC"):
+            known = self._verified.operations.get(row["operation_id"])
+            if known is not None and known[0][1:] == tuple(row):
+                snapshot = known[1]
+            else:
+                snapshot = _operation_snapshot(parse_account_json(row["body"]))
             if snapshot.selector == selector:
                 return snapshot
         return None

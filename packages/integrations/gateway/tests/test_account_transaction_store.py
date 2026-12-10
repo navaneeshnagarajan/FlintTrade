@@ -516,7 +516,6 @@ def test_the_same_account_can_reconnect_after_its_unconfirmed_claim_is_released(
     assert store.admit(retry).operation_id == retry.operation_id
 
 
-@pytest.mark.timeout(300)
 def test_sign_in_outcome_reads_past_two_hundred_newer_operations(owned):
     c, _, store, head = enrolled(owned)
     selector = BrokerSelector("upstox", "U1")
@@ -531,6 +530,65 @@ def test_sign_in_outcome_reads_past_two_hundred_newer_operations(owned):
         store.settle(noise.operation_id, state=c.AccountOperationStage.REJECTED, reason="authentication_rejected")
         store.release_claim(noise.operation_id)
     assert store.sign_in_outcome(selector) == "unconfirmed"
+
+
+def _settled_rejections(owned, c, store, head, count):
+    for index in range(count):
+        noise = request(owned, c, head, selector=BrokerSelector("dhan", f"A{index}"))
+        store.admit(noise)
+        store.mark_authentication_started(noise.operation_id)
+        store.settle(noise.operation_id, state=c.AccountOperationStage.REJECTED, reason="authentication_rejected")
+        store.release_claim(noise.operation_id)
+
+
+def test_a_repeat_read_does_not_rebuild_retained_operations(owned, monkeypatch):
+    c, m, store, head = enrolled(owned)
+    _settled_rejections(owned, c, store, head, 5)
+    store.head()
+    rebuilt = []
+    original = m._operation_snapshot
+    monkeypatch.setattr(m, "_operation_snapshot", lambda body: rebuilt.append(1) or original(body))
+    store.head()
+    assert rebuilt == []
+
+
+@pytest.mark.parametrize("retained", [2, 9])
+def test_admission_rebuilds_a_fixed_number_of_rows(owned, monkeypatch, retained):
+    c, m, store, head = enrolled(owned)
+    _settled_rejections(owned, c, store, head, retained)
+    store.head()
+    rebuilt = []
+    original = m._operation_snapshot
+    monkeypatch.setattr(m, "_operation_snapshot", lambda body: rebuilt.append(1) or original(body))
+    store.admit(request(owned, c, head, selector=BrokerSelector("dhan", "Fresh")))
+    assert len(rebuilt) <= 4
+
+
+@pytest.mark.parametrize("target", ["operation_body", "operation_mac", "outbox_body", "outbox_missing", "operation_missing"])
+def test_damage_after_a_clean_read_still_fails_closed(owned, target):
+    c, _, store, head = enrolled(owned)
+    _settled_rejections(owned, c, store, head, 3)
+    store.head()
+    with closing(sqlite3.connect(owned[0] / "vault.db")) as db:
+        operation_id = db.execute("SELECT operation_id FROM account_operations LIMIT 1").fetchone()[0]
+        if target == "operation_body":
+            db.execute(
+                "UPDATE account_operations SET body=replace(body,'rejected','blocked') WHERE operation_id=?",
+                (operation_id,),
+            )
+        elif target == "operation_mac":
+            db.execute("UPDATE account_operations SET mac=? WHERE operation_id=?", ("0" * 64, operation_id))
+        elif target == "outbox_body":
+            db.execute(
+                "UPDATE account_audit_outbox SET body=body||' ' WHERE operation_id=?", (operation_id,)
+            )
+        elif target == "outbox_missing":
+            db.execute("DELETE FROM account_audit_outbox WHERE operation_id=?", (operation_id,))
+        else:
+            db.execute("DELETE FROM account_operations WHERE operation_id=?", (operation_id,))
+        db.commit()
+    with pytest.raises(vault.CredentialError):
+        store.head()
 
 
 def test_wrong_workspace_and_revoked_backend_refuse(owned):
