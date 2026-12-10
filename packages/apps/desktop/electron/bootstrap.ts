@@ -827,7 +827,6 @@ export function createFirstRunBootstrap(options: BootstrapOptions) {
         const from = JSON.stringify(parsed.repository);
         const to = JSON.stringify(repository.gitUrl);
         if (!raw.includes(from)) break;
-        await dependencies.fileSystem.writeTextAtomic(candidate, raw.replace(from, to));
         if (provenance === "git") {
           const remote = await dependencies.command.run({
             args: ["remote", "set-url", "origin", repository.gitUrl],
@@ -840,6 +839,7 @@ export function createFirstRunBootstrap(options: BootstrapOptions) {
             throw new Error("The recorded source origin could not be moved to the current repository.");
           }
         }
+        await dependencies.fileSystem.writeTextAtomic(candidate, raw.replace(from, to));
         parsed.repository = repository.gitUrl;
       }
       requireToolVersion(parsed.node, "The recorded Node version");

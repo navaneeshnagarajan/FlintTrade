@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 function readSite(relativePath: string): string {
   return readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 }
@@ -13,7 +15,7 @@ describe('shared Fumadocs layout options', () => {
     const docsLayout = readSite('src/app/docs/layout.tsx');
 
     expect(docsLayout).toContain('baseOptions()');
-    expect(shared).toContain("githubUrl: 'https://github.com/navaneeshnagarajan/FlintTrade'");
+    expect(shared).toContain(`githubUrl: '${REPO_URL}'`);
     expect(shared).not.toMatch(/type:\s*'icon'[\s\S]*GitHub/);
     expect(shared).not.toContain("text: 'GitHub'");
     expect(shared).not.toContain('GithubIcon');
@@ -24,6 +26,6 @@ describe('shared Fumadocs layout options', () => {
     const matches = header.match(/github-link/g) ?? [];
 
     expect(matches).toHaveLength(1);
-    expect(header).toContain('https://github.com/navaneeshnagarajan/FlintTrade');
+    expect(header).toContain(REPO_URL);
   });
 });

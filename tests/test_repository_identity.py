@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -70,16 +71,76 @@ def test_lookalike_and_mixed_pairs_are_refused(owner: str, owner_id: int) -> Non
 
 _ROOT = Path(__file__).resolve().parents[1]
 _HOST_PREFIXES = ("github.com/", "api.github.com/repos/", "codeload.github.com/", "raw.githubusercontent.com/")
+
+
+def _digit_groups(value: int) -> str:
+    """Match a numeric id written plainly or with Python underscore separators."""
+    digits = str(value)
+    groups = [digits[max(len(digits) - end - 3, 0):len(digits) - end] for end in range(0, len(digits), 3)]
+    return "_?".join(reversed(groups))
+
+
 _ACCEPTED_OWNERS = "|".join(re.escape(owner) for owner, _owner_id in ACCEPTED_REPOSITORY_IDENTITIES)
+_OWNER_IDS = "|".join(_digit_groups(owner_id) for _owner, owner_id in ACCEPTED_REPOSITORY_IDENTITIES)
 _REPO_PATH = re.compile(
     "(?:" + "|".join(re.escape(prefix) for prefix in _HOST_PREFIXES) + ")"
     rf"(?:{_ACCEPTED_OWNERS})(?=/)"
     rf"|(?:{_ACCEPTED_OWNERS})/{re.escape(REPO_NAME)}"
+    rf"|(?<![\w-])(?:{_ACCEPTED_OWNERS}|{_OWNER_IDS})(?![\w-])"
 )
+
+# The core definition of the repository identity, and this test, which pins the expected values.
+_CORE_IDENTITY = (
+    "packages/core/design-system/src/repository.json",
+    "tests/test_repository_identity.py",
+)
+
+# Repository paths only, for checks that already verify a bare owner field against core.
+_REPO_URL_PATH = re.compile(
+    "(?:" + "|".join(re.escape(prefix) for prefix in _HOST_PREFIXES) + ")"
+    rf"(?:{_ACCEPTED_OWNERS})(?=/)"
+    rf"|(?:{_ACCEPTED_OWNERS})/{re.escape(REPO_NAME)}"
+)
+
+_PREVIOUS_OWNERS = "|".join(
+    re.escape(owner) for owner, _owner_id in ACCEPTED_REPOSITORY_IDENTITIES if owner != CANONICAL_OWNER
+)
+_PREVIOUS_OWNER_IDS = "|".join(
+    _digit_groups(owner_id) for owner, owner_id in ACCEPTED_REPOSITORY_IDENTITIES if owner != CANONICAL_OWNER
+)
+# Previous owner only. Markdown and MDX may link to the current owner.
+_PREVIOUS_OWNER = re.compile(rf"(?<![\w-])(?:{_PREVIOUS_OWNERS}|{_PREVIOUS_OWNER_IDS})(?![\w-])")
+
 _CANONICAL_OWNER_PATHS = {
     *(prefix + CANONICAL_OWNER for prefix in _HOST_PREFIXES),
     REPO_SLUG,
 }
+
+# These name a GitHub user who approves or reviews, not where the repository lives.
+_PEOPLE = (
+    ".github/CODEOWNERS",  # names the account that owns review of each path
+    "brokers.lock",  # approved_by records the person who approved each broker entry
+)
+
+# These tests spell out owner names and ids to check lookalikes and mixed pairs.
+_IDENTITY_TESTS = (
+    "packages/apps/desktop/electron/repository-identity.test.ts",
+    "packages/apps/desktop/electron/shell-attestation.test.ts",
+    "packages/apps/desktop/electron/source-provenance.test.ts",
+    "scripts/__tests__/test_recover_release_please_overflow.py",
+)
+
+# These pin the owner and are tested against core by test_installer_owner_fields_match_the_canonical_owner.
+_OWNER_PINS = (
+    "infra/install/install-docker.sh",
+    "infra/install/install-native.sh",
+    "infra/scripts/setup-production.sh",
+    "scripts/install/flinttrade-install.sh",
+    "scripts/install/flinttrade-install.ps1",
+    "scripts/install/flinttrade-web-install.sh",
+    "scripts/install/flinttrade-web-install.ps1",
+    "scripts/check-cla-gpg-binding.py",
+)
 
 # Docs still names the previous repository path. Remove a path when that copy is gone.
 _DOCS_PENDING = (
@@ -101,18 +162,6 @@ _DOCS_PENDING = (
     "docs/setup/windows.md",
     "packages/apps/desktop/README.md",
     "packages/apps/site/README.md",
-    "packages/apps/site/scripts/rewrite-repository-links.test.mjs",
-    "packages/apps/site/src/app/api/desktop-release/route.test.ts",
-    "packages/apps/site/src/app/download/page.tsx",
-    "packages/apps/site/src/components/site-header.tsx",
-    "packages/apps/site/src/lib/desktop-release.fixtures.ts",
-    "packages/apps/site/src/lib/desktop-release.test.ts",
-    "packages/apps/site/src/lib/docs-page-pilot.test.ts",
-    "packages/apps/site/src/lib/install-script-routes.test.ts",
-    "packages/apps/site/src/lib/install-script-routes.ts",
-    "packages/apps/site/src/lib/layout.shared.test.ts",
-    "packages/apps/site/src/lib/layout.shared.tsx",
-    "packages/apps/site/src/lib/rewrite-repository-links.test.ts",
     "packages/apps/terminal/README.md",
     "packages/core/core/README.md",
     "packages/core/data/README.md",
@@ -157,25 +206,27 @@ def _tracked_text() -> list[tuple[str, str]]:
 
 
 def _is_docs(rel: str) -> bool:
-    if rel == "packages/apps/site/src/lib/desktop-release.ts":
-        return False
     return (
         rel == "docs.json"
         or rel.startswith("docs/")
-        or rel.startswith("packages/apps/site/")
         or rel.endswith(".md")
         or rel.endswith(".mdx")
     )
 
 
 def test_repository_paths_are_not_hand_written_outside_core() -> None:
-    allowed = set(_DOCS_PENDING) | set(_CANONICAL_LITERALS)
-    offenders = [rel for rel, text in _tracked_text() if rel not in allowed and _REPO_PATH.search(text)]
+    allowed = set(_DOCS_PENDING) | set(_CANONICAL_LITERALS) | set(_CORE_IDENTITY) | set(_PEOPLE) | set(_IDENTITY_TESTS) | set(_OWNER_PINS)
+    offenders = [
+        rel
+        for rel, text in _tracked_text()
+        if rel not in allowed and (_PREVIOUS_OWNER if _is_docs(rel) else _REPO_PATH).search(text)
+    ]
     assert offenders == []
 
 
 def test_docs_allowlist_is_only_pending_site_and_docs() -> None:
-    present = {rel for rel, text in _tracked_text() if _is_docs(rel) and _REPO_PATH.search(text)}
+    tracked = dict(_tracked_text())
+    present = {rel for rel, text in tracked.items() if _is_docs(rel) and _PREVIOUS_OWNER.search(text)}
     assert present == set(_DOCS_PENDING)
     assert all(_is_docs(rel) for rel in _DOCS_PENDING)
 
@@ -183,7 +234,7 @@ def test_docs_allowlist_is_only_pending_site_and_docs() -> None:
 def test_literal_repository_paths_use_the_canonical_owner() -> None:
     for rel in _CANONICAL_LITERALS:
         text = (_ROOT / rel).read_text(encoding="utf-8")
-        matches = list(_REPO_PATH.finditer(text))
+        matches = list(_REPO_URL_PATH.finditer(text))
         assert matches, rel
         assert {match.group(0) for match in matches} <= _CANONICAL_OWNER_PATHS
         previous_owners = [owner for owner, _owner_id in ACCEPTED_REPOSITORY_IDENTITIES if owner != CANONICAL_OWNER]
@@ -193,21 +244,13 @@ def test_literal_repository_paths_use_the_canonical_owner() -> None:
 
 
 def test_installer_owner_fields_match_the_canonical_owner() -> None:
-    from flinttrade_core.repository import CANONICAL_OWNER, REPO_NAME
-
-    scripts = (
-        "infra/install/install-docker.sh",
-        "infra/install/install-native.sh",
-        "infra/scripts/setup-production.sh",
-        "scripts/install/flinttrade-install.sh",
-        "scripts/install/flinttrade-web-install.sh",
-        "scripts/install/flinttrade-install.ps1",
-        "scripts/install/flinttrade-web-install.ps1",
-    )
-    owner_pattern = re.compile(r'(?:REPO_OWNER|\$RepoOwner)\s*=\s*"([^"]+)"')
+    core = json.loads((_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8"))
+    owner_pattern = re.compile(r'(?:REPO_OWNER|\$RepoOwner)\s*=\s*"([^"]+)"|repo_owner",\s*"([^"]+)"')
     name_pattern = re.compile(r'(?:REPO_NAME|\$RepoName)\s*=\s*"([^"]+)"')
-    for rel in scripts:
+    for rel in _OWNER_PINS:
         text = (_ROOT / rel).read_text(encoding="utf-8")
-        assert owner_pattern.findall(text) == [CANONICAL_OWNER], rel
-        assert name_pattern.findall(text) == [REPO_NAME], rel
-        assert not _REPO_PATH.search(text), rel
+        owners = [a or b for a, b in owner_pattern.findall(text)]
+        assert owners == [core["canonical_owner"]], rel
+        names = name_pattern.findall(text)
+        assert names in ([], [core["name"]]), rel
+        assert not _REPO_URL_PATH.search(text), rel

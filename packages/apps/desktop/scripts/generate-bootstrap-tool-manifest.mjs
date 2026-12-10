@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nodeVersion = "26.11.1";
 const uvVersion = "0.13.1";
-const pnpmVersion = "12.11.2";
+const rootPackage = JSON.parse(readFileSync(path.resolve(desktopRoot, "../../..", "package.json"), "utf8"));
+const pnpmVersion = /^pnpm@(\d+\.\d+\.\d+)\+sha512\.[0-9a-f]{128}$/.exec(rootPackage.packageManager ?? "")?.[1];
+if (!pnpmVersion) {
+  throw new Error("root package.json must pin pnpm with an integrity hash in its packageManager field");
+}
 const authoritativeChecksumDigests = Object.freeze({
   node: "75ff0c104acddb008964dd5feb88f58844b652820cb1cb01696f95031372b293",
   uv: "8804e68a18189ed9750e6330db95c49310f320adb89e66dd429c92058f25e1e1",

@@ -33,13 +33,19 @@ _PYTHON_SCRIPTS = (
     "scripts/apply-site-url.py",
 )
 _COMPOSE_FILES = ("docker-compose.yml",)
-_ALL_FILES = _SHELL_SCRIPTS + _POWERSHELL_SCRIPTS + _PYTHON_SCRIPTS + _COMPOSE_FILES
+_BOOTSTRAP_FILES = (
+    "packages/apps/desktop/resources/bootstrap/flinttrade-bootstrap.sh",
+    "packages/apps/desktop/resources/bootstrap/flinttrade-bootstrap.ps1",
+    "packages/apps/desktop/scripts/generate-bootstrap-tool-manifest.mjs",
+)
+_ALL_FILES = _SHELL_SCRIPTS + _POWERSHELL_SCRIPTS + _PYTHON_SCRIPTS + _COMPOSE_FILES + _BOOTSTRAP_FILES
 
 # A literal pnpm version written into a file: ``pnpm@10.34.5``, ``pnpm 10.34.5``,
 # or an assignment such as ``PINNED_PNPM_VERSION="10.34.5"``.
 _LITERAL_PNPM_VERSION = re.compile(
     r"""pnpm[@ ]v?\d+\.\d+\.\d+"""
-    r"""|(?:PINNED_PNPM_VERSION|PinnedPnpmVersion)\s*=\s*["']\d+\.\d+\.\d+["']"""
+    r"""|(?:PINNED_PNPM_VERSION|PinnedPnpmVersion|pnpmVersion)\s*=\s*["']\d+\.\d+\.\d+["']"""
+    r"""|(?:pnpm_version_expected|PnpmVersion)\s*(?:=|-[a-z]+)\s*["']\d+\.\d+\.\d+["']"""
 )
 
 
