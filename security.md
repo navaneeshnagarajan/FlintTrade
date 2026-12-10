@@ -19,7 +19,7 @@ When 1.0 ships, this policy will expand to cover the previous minor for a define
 
 Please report issues privately. Do **not** open a public GitHub issue with details.
 
-**Primary channel:** [Open a private GitHub Security Advisory](https://github.com/navaneeshnagarajan/FlintTrade/security/advisories/new) for this repository. GitHub Security Advisories let maintainers triage, discuss, and coordinate a fix in private, then publish the advisory once a patch is available.
+**Primary channel:** [Open a private GitHub Security Advisory](https://github.com/ChurtLabs/FlintTrade/security/advisories/new) for this repository. GitHub Security Advisories let maintainers triage, discuss, and coordinate a fix in private, then publish the advisory once a patch is available.
 
 **Fallback channel:** If you cannot use Security Advisories, open a regular issue titled `[SECURITY]` with no technical detail, asking a maintainer to contact you privately. A maintainer will follow up.
 
@@ -70,6 +70,6 @@ We will not pursue legal action against anyone who:
 
 ## Recent advisories
 
-Once published, advisories live at: <https://github.com/navaneeshnagarajan/FlintTrade/security/advisories>.
+Once published, advisories live at: <https://github.com/ChurtLabs/FlintTrade/security/advisories>.
 
 Thank you for taking the time to report responsibly — it makes the platform better for every trader who depends on it.

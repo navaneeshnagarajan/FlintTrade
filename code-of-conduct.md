@@ -20,6 +20,6 @@ is one canonical text to keep current.
 ## Reporting
 
 Report unacceptable behaviour through a
-[GitHub Security Advisory](https://github.com/navaneeshnagarajan/FlintTrade/security/advisories/new)
+[GitHub Security Advisory](https://github.com/ChurtLabs/FlintTrade/security/advisories/new)
 or by opening an issue if the matter is not sensitive. See
 [security.md](security.md) for the private-disclosure route.

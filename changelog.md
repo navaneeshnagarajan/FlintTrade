@@ -1111,9 +1111,9 @@ Versioning: [Semantic Versioning](https://semver.org/).
 
 - **Clear-text secret logging in service-connection tests.** CodeQL
   `py/clear-text-logging-sensitive-data` alerts
-  [#420](https://github.com/navaneeshnagarajan/FlintTrade/security/code-scanning/420)
+  [#420](https://github.com/ChurtLabs/FlintTrade/security/code-scanning/420)
   and
-  [#421](https://github.com/navaneeshnagarajan/FlintTrade/security/code-scanning/421)
+  [#421](https://github.com/ChurtLabs/FlintTrade/security/code-scanning/421)
   flagged `packages/core/core/tests/test_service_connections.py` for passing a
   `secret_version` object to `logger.debug`. The redaction contract still
   asserts that binding identity and supplied credential material never appear

@@ -26,13 +26,13 @@ your shell as an error page. This form fetches the same script straight from
 GitHub and depends on no deployment:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 To read the script before running it, clone the repository and run the file:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 bash scripts/install/flinttrade-web-install.sh
 ```
@@ -57,7 +57,7 @@ If the site is unreachable, fetch the same uninstaller straight from GitHub —
 the hosted URL is only a redirect to it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 Or run the same script from a clone or from the managed source checkout
@@ -91,7 +91,7 @@ survives launch — the launch log is at
 [`scripts/install/`](../../scripts/install/) — read it before piping to a
 shell if that is your policy (it should be). If the site is unreachable, run it
 repo-direct with
-`curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
+`curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
 
 ## Manual `.AppImage` download
 
@@ -126,7 +126,7 @@ Node dropped Corepack in 25.0.0, so it is optional.
 To run the built web app from source:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install

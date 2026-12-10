@@ -65,7 +65,7 @@ you have, trying Corepack, then a pinned `pnpm` on `PATH`, then
 ### Install
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync                          # Python interpreter + all Python package deps
 pnpm install                     # JS/TS workspace deps (terminal, site, …)
@@ -304,7 +304,7 @@ User-visible strings, error messages, ARIA labels, docstrings, comments, and doc
 
 ## Areas where help is wanted
 
-Look at the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) label for entry points. Beyond that, here are useful implementation and test-coverage areas:
+Look at the [`good first issue`](https://github.com/ChurtLabs/FlintTrade/labels/good%20first%20issue) label for entry points. Beyond that, here are useful implementation and test-coverage areas:
 
 - **Broker adapters** — capability metadata, mocked SDK coverage, error handling, and credential-vault tests.
 - **Strategy templates** — backtest fixtures, parameter validation, result serialisation, and regression coverage.
@@ -318,7 +318,7 @@ Chrome extension and Tauri shell are gone; do not open work against them.
 
 ## Good first issue pointers
 
-If you're new to the project, start with the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) label. Look for:
+If you're new to the project, start with the [`good first issue`](https://github.com/ChurtLabs/FlintTrade/labels/good%20first%20issue) label. Look for:
 
 - Issues tagged `docs` — usually self-contained and a good way to learn the codebase.
 - Issues tagged `widget` with a clear screenshot — small, visual, satisfying.

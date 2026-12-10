@@ -133,13 +133,13 @@ same two scripts straight from GitHub and depend on no deployment:
 
 ```bash
 # macOS / Linux — install
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 ```powershell
 # Windows 10/11 — install
 # Run in a normal (non-Administrator) PowerShell window
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
 ```
 
 Replace `flinttrade-web-install` with `flinttrade-uninstall` to remove
@@ -149,7 +149,7 @@ and `--dry-run`). To read the script before running it, clone the repository and
 instead:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 bash scripts/install/flinttrade-web-install.sh
 ```
@@ -205,7 +205,7 @@ above, substituting `flinttrade-install` for the install script. To build and ve
 locally (these lines run unchanged in bash, zsh and Windows PowerShell):
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 pnpm install --frozen-lockfile
 python scripts/ft.py desktop-test
@@ -229,7 +229,7 @@ installer it expects you to supply the toolchain: git, Python 3.14+, Node
 22.23.4+, `uv` and `pnpm`.
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install
@@ -329,7 +329,7 @@ each dependency does, exact-version sources, and the terminal's About screen.
 
 ## Community
 
-- [GitHub Issues](https://github.com/navaneeshnagarajan/FlintTrade/issues): bug reports, feature requests, and usage questions via the repository templates.
+- [GitHub Issues](https://github.com/ChurtLabs/FlintTrade/issues): bug reports, feature requests, and usage questions via the repository templates.
 - [contributing.md](contributing.md): how to propose changes, run tests, and open a PR.
 
 ## Independence & attribution

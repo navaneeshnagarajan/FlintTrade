@@ -172,12 +172,12 @@ than redirecting. Fetch the same installer straight from GitHub:
 
 ```bash
 # macOS or Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.sh | bash
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex
 ```
 
 Or run the same file from a clone — see [`scripts/install/`](../scripts/install/):
@@ -326,12 +326,12 @@ uninstaller straight from GitHub:
 
 ```bash
 # macOS or Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
 ```
 
 Or run the same uninstaller directly from a clone (or from the managed source

@@ -29,13 +29,13 @@ your shell as an error page. This form fetches the same script straight from
 GitHub and depends on no deployment:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 To read the script before running it, clone the repository and run the file:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 bash scripts/install/flinttrade-web-install.sh
 ```
@@ -60,7 +60,7 @@ If the site is unreachable, fetch the same uninstaller straight from GitHub —
 the hosted URL is only a redirect to it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 Or run the same script from a clone or from the managed source checkout
@@ -92,7 +92,7 @@ The script requires the canonical universal DMG and checksum asset from the
 same official release before installing it. First launch then verifies pinned
 tools and builds the managed FlintTrade source checkout; no `.env` file is
 required. If the site is unreachable, run it repo-direct with
-`curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
+`curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
 
 ## Manual `.dmg` download (after release availability)
 
@@ -158,7 +158,7 @@ Node dropped Corepack in 25.0.0, so it is optional.
 To run the built web app from source:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install
@@ -186,7 +186,7 @@ Docker is retained for advanced self-hosting and contributor testing, not for
 the normal desktop app.
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 docker compose up
 ```
