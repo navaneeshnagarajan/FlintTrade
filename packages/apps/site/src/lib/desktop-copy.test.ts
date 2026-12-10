@@ -40,6 +40,8 @@ describe('Electron source-bootstrap website copy', () => {
     expect(webInstallCommands).toContain('web-install.sh | bash');
     expect(webInstallCommands).toContain('web-install.ps1 | iex');
     expect(home).toContain('Electron installer pending');
+    expect(home).toContain('{BRAND_VALUE_LINE}');
+    expect(home).not.toContain('manual orders, automation, and AI-assisted workflows');
     expect(home).toContain('href="/docs/desktop"');
   });
 

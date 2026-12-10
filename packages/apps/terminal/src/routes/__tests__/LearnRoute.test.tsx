@@ -160,7 +160,11 @@ describe("LearnRoute", () => {
     renderLearnRoute();
     fireEvent.click(screen.getByRole("tab", { name: "Practice Trading" }));
 
-    expect(screen.getByText("Practice is built in. Open the Trade desk and place a simulated order, no broker needed.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Trade desk" })).toHaveAttribute("href", "/trade");
     expect(screen.getByText(/Choose Practice from the Mode menu/)).toBeInTheDocument();
     expect(screen.getByRole("tabpanel")).toHaveClass("min-w-0");

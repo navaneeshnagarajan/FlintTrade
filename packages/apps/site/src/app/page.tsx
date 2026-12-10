@@ -1,4 +1,4 @@
-import { BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
+import { BRAND_MODES_LINE, BRAND_SLOGAN_SENTENCE, BRAND_SLOGAN_WORDS, BRAND_VALUE_LINE, BRAND_WORDMARK, LogoIcon } from '@flinttrade/design-system/brand';
 import { ArrowRight, Bot, ExternalLink, ShieldCheck, TerminalSquare } from 'lucide-react';
 import Link from 'next/link';
 
@@ -15,12 +15,12 @@ const featureCards = [
   {
     icon: TerminalSquare,
     title: 'A self-hosted workflow workspace',
-    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace. A broker session cannot be started from the terminal today. Practice mode works without a broker.',
+    copy: 'React, FlexLayout, Python services, Rust tick processing, and the native broker gateway in one inspectable workspace.',
   },
   {
     icon: ShieldCheck,
     title: 'Safety before automation',
-    copy: 'Practice and Live are session modes. Connected (read) is a broker status. Example data is not a Mode.',
+    copy: 'Practice and Live are session modes. Connected (read) is a broker status.',
   },
   {
     icon: Bot,
@@ -35,7 +35,7 @@ const docsCards = [
     label: 'Install',
     copy: 'Install the self-hosted web app in one line. Electron installers stay withheld until a checksummed release exists.',
   },
-  { href: '/docs/user-guide', label: 'User Guide', copy: 'Install, open Practice, and learn the workspace. Broker sessions are not available in the terminal yet.' },
+  { href: '/docs/user-guide', label: 'User Guide', copy: 'Install, open Practice, and learn the workspace.' },
   { href: '/docs/developer-guide', label: 'Developer Guide', copy: 'Repo map, tests, coding style, widgets, strategies, and PR flow.' },
   { href: '/docs/disclaimer', label: 'Beta Disclaimer', copy: 'Not production ready, no financial advice, and Live-mode risk notes.' },
   { href: '/api-reference', label: 'API Reference', copy: 'FlintTrade terminal endpoints, authentication, and native broker contracts.' },
@@ -105,15 +105,9 @@ export default async function HomePage() {
               </span>
             ))}
           </div>
-          <p>
-            Research, practise and review Indian markets. Open-source self-hosted trading software for
-            manual orders, automation, and AI-assisted workflows. Practice mode and
-            example data work without a broker. It runs in
-            the browser from your own machine. A desktop shell comes after a checksummed
-            Electron release.
-          </p>
+          <p>{BRAND_VALUE_LINE}</p>
           <p className="hero-disclaimer">
-            v0.0.1 is not production ready. It is pre-release software. Use Practice and example data first. Trading involves the risk of loss.
+            v0.0.1 is not production ready. It is pre-release software. Trading involves the risk of loss.
           </p>
           <div className="hero-feature-grid">
             {welcomeFeatures.map((item) => (
@@ -164,9 +158,13 @@ export default async function HomePage() {
 
       <section className="section">
         <div className="metric-rail" aria-label="Project facts">
-          <div>
+          <div className="metric-wide metric-full-md">
             <strong>Gateway</strong>
-            <span>Broker connections use the native gateway. A broker session cannot be started from the terminal today. Practice mode works without a broker. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+            <span>Broker connections use the native gateway. Adapters stay evidence-gated behind credential, ACL, and SDK checks.</span>
+          </div>
+          <div className="metric-wide metric-full-md">
+            <strong>Modes</strong>
+            <span>{BRAND_MODES_LINE}</span>
           </div>
           <div>
             <strong>18</strong>
@@ -176,7 +174,7 @@ export default async function HomePage() {
             <strong>71</strong>
             <span>Terminal widgets described by the public contributor documentation.</span>
           </div>
-          <div>
+          <div className="metric-full-md">
             <strong>AGPL</strong>
             <span>AGPL-3.0: if you share a copy, or run a modified copy as a network service, make its source available to the people who receive or use it.</span>
           </div>

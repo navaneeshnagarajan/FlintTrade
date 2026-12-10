@@ -911,11 +911,9 @@ review dialog also shows the refusal. **Limit exit** opens the exit ticket as
 **LIMIT** for the full open quantity, with the price empty.
 
 In Practice, an exit that only reduces a position fills at once at the last
-price when that price is within its limit. It does not need tick capture.
-When tick capture is off and the last price is outside the limit, the exit is
-refused with HTTP 400 `The last price is outside the limit.` A new Practice
-**LIMIT** or stop order still needs tick capture, and without it is HTTP 503
-`Practice LIMIT and stop orders require tick capture to be running`.
+price when that price is within its limit. When the last price is outside the
+limit, the exit is refused with HTTP 400 `The last price is outside the limit.`
+A new Practice **LIMIT** or stop order returns 503.
 
 **Stop-loss and target.** A Live bracket goes out as separate orders through
 `POST /api/v1/orders/bracket`: the entry plus exactly one stop-loss or one
@@ -1054,13 +1052,11 @@ A Bracket can show each leg on its own. In Orders, a Bracket whose entry was pla
 
 ### Learn → Practice Trading
 
-The tab explains: “Practice is built in. Open the Trade desk and place a
-simulated order, no broker needed.” Choose **Practice** from the Mode menu,
+The tab explains: “Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.” Choose **Practice** from the Mode menu,
 then use **Open Trade desk**. That link opens `/trade`, which opens Terminal, and preserves the selected
 Mode; it does not silently switch to Practice or Live. Use the Order Pad to
 place a simulated order, then review simulated orders, positions and P&L.
-Practice uses virtual funds, and simulated fills do not guarantee the same
-results in Live trading. Broker sandbox setup is not a prerequisite.
+Simulated fills do not guarantee the same results in Live trading.
 
 Under `/learn` → Glossary → Lot Size, the index-lot line follows the loaded
 instrument master, with contract expiry months where available. When a
