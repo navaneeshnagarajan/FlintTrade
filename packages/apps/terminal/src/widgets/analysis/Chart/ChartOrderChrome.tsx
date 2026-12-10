@@ -228,7 +228,6 @@ function RailStatus({ ordersState, onReloadOrders }: ChartOrderChromeProps) {
           size="sm"
           className="px-3 py-2"
           title="No chart orders."
-          description="Press B or S, or click + on the price scale."
         />
       );
     default: {

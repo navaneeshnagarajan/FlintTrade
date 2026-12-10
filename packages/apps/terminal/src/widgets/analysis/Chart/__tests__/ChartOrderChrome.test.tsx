@@ -92,7 +92,7 @@ describe("ChartOrderChrome", () => {
     expect(screen.getByRole("button", { name: "BUY 121.00" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByText("1 × 65")).toBeInTheDocument();
     expect(screen.getByText("No chart orders.")).toBeInTheDocument();
-    expect(screen.getByText("Press B or S, or click + on the price scale.")).toBeInTheDocument();
+    expect(screen.queryByText(/Press B or S/)).not.toBeInTheDocument();
     expect(screen.getByRole("complementary")).toHaveStyle({ width: "380px" });
   });
 
