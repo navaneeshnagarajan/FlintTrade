@@ -16,7 +16,7 @@ _MANIFESTS = (
 )
 
 _ACTIVE_ARCHITECTURE_SURFACES = (
-    ROOT / "readme.md",
+    ROOT / "README.md",
     ROOT / "packages" / "services" / "ai" / "README.md",
     ROOT / "packages" / "core" / "core" / "src" / "flinttrade_core" / "app.py",
     ROOT / ".env.example",
@@ -39,7 +39,7 @@ def test_chromadb_is_absent_from_python_dependency_surfaces() -> None:
 def test_active_architecture_docs_describe_the_local_vector_store() -> None:
     """Current architecture and env surfaces must not advertise the removed backend.
 
-    Migration notes in changelog.md may still name legacy ``chroma.sqlite3``;
+    Migration notes in CHANGELOG.md may still name legacy ``chroma.sqlite3``;
     that file is covered by ``test_legacy_vector_upgrade_policy_is_documented``
     and is intentionally not listed here.
     """
@@ -53,7 +53,7 @@ def test_active_architecture_docs_describe_the_local_vector_store() -> None:
 
 def test_legacy_vector_upgrade_policy_is_documented() -> None:
     """Operators must be warned that legacy vectors are preserved but not auto-migrated."""
-    changelog = (ROOT / "changelog.md").read_text(encoding="utf-8").lower()
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").lower()
 
     assert "chroma.sqlite3" in changelog
     assert "flinttrade_vectors.sqlite" in changelog

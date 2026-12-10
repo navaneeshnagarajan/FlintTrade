@@ -25,13 +25,13 @@ Maximum profit = net credit collected. Maximum loss = width of spread − credit
 3. **ADX < 20 or market in established trading range:** Trending markets are the primary risk to iron condors.
 4. **India VIX < 20:** High VIX increases probability of large moves that breach strikes.
 
-**Optimal entry timing:** Tuesday or Wednesday of the expiry week for weekly condors. This captures 3–4 days of accelerated theta decay.
+**Optimal entry timing:** 3–4 trading days before a weekly expiry (Tuesday for Nifty, Thursday for Sensex). This captures the days of accelerated theta decay.
 
 ## Strike Selection (16-Delta Rule)
 
 Target the 16-delta strike for both short strikes. At 16 delta, the option has approximately a 16% probability of expiring ITM (84% OTM) — statistically sound for premium collection.
 
-For Nifty at 22,000, typical weekly (Thursday) condor setup:
+For Nifty at 22,000, typical weekly (Tuesday expiry) condor setup:
 - Short put: 22,000 − 200 = 21,800 (≈ 16-delta on low vol week)
 - Long put: 21,800 − 100 = 21,700 (wing, buys protection)
 - Short call: 22,000 + 200 = 22,200 (≈ 16-delta)
