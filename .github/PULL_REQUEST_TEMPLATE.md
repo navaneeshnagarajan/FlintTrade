@@ -27,7 +27,7 @@
 
 <!-- Commands you ran and their results. One per line — Windows PowerShell has
      no `&&`. e.g.: -->
-```
+```text
 python scripts/ft.py test                   # 9,089 passed
 pnpm --filter @flinttrade/terminal test     # 2,973 passed
 python scripts/ft.py lint                   # clean

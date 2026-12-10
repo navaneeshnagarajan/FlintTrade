@@ -36,7 +36,7 @@ PACKAGES = [
 # Files every fresh clone must have at the repo root for the project to make
 # sense to a contributor or user.
 REQUIRED_ROOT_FILES = [
-    "readme.md",
+    "README.md",
     "VERSION",
     "LICENSE",
     "notice",
@@ -44,10 +44,10 @@ REQUIRED_ROOT_FILES = [
     ".env.example",
     "flint.toml",
     "Makefile",
-    "contributing.md",
-    "changelog.md",
-    "code-of-conduct.md",
-    "security.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
     "PLAN.md",
     "ROADMAP.md",
     "RETICLE.md",

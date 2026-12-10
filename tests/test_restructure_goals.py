@@ -54,25 +54,26 @@ def test_github_workflows_do_not_reference_pre_restructure_paths() -> None:
     assert offenders == []
 
 
-def test_root_documents_use_restructure_lowercase_names() -> None:
-    """Commit 1 renames root documentation files to lowercase names."""
+def test_root_community_files_use_uppercase_names() -> None:
+    """Root community files use the uppercase names GitHub and most repos use."""
     tracked = set(
         subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
     )
     expected = {
-        "readme.md",
-        "changelog.md",
-        "contributing.md",
-        "code-of-conduct.md",
-        "security.md",
-        "notice",
-    }
-    forbidden = {
         "README.md",
         "CHANGELOG.md",
         "CONTRIBUTING.md",
         "CODE_OF_CONDUCT.md",
         "SECURITY.md",
+        "notice",
+    }
+    forbidden = {
+        "readme.md",
+        "changelog.md",
+        "contributing.md",
+        "code-of-conduct.md",
+        "security.md",
+        ".github/CODE_OF_CONDUCT.md",
         "NOTICE",
     }
 
@@ -112,10 +113,10 @@ def test_runtime_code_does_not_use_pre_restructure_repo_paths() -> None:
     forbidden = {
         "packages/terminal",
         "packages/backtest-engine",
-        "CHANGELOG.md",
-        "CONTRIBUTING.md",
-        "SECURITY.md",
-        "CODE_OF_CONDUCT.md",
+        "changelog.md",
+        "contributing.md",
+        "security.md",
+        "code-of-conduct.md",
     }
     offenders: list[str] = []
     for production_root in production_roots:

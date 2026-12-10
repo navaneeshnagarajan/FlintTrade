@@ -1,7 +1,7 @@
 # Release automation.
 #
 # On every push to main, release-please maintains a release PR that bumps the
-# canonical root package.json and writes the changelog.md section from
+# canonical root package.json and writes the CHANGELOG.md section from
 # Conventional Commits. A follow-up step propagates the version across the
 # repository-wide release contract via scripts/apply-version.py and
 # pushes the propagation into the same PR.
