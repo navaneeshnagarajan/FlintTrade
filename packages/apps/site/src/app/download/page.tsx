@@ -441,8 +441,7 @@ export default async function DownloadPage() {
         </div>
 
         <p className="hero-disclaimer">
-          {desktopAvailabilityNote(manifest, installerReleaseAvailable, lookupFailed)}{' '}
-          Use Practice and example data first; Live mode remains your own risk.
+          {desktopAvailabilityNote(manifest, installerReleaseAvailable, lookupFailed)}
         </p>
       </section>
       <SiteFooter />

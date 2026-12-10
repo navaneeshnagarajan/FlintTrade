@@ -4,12 +4,11 @@
 
 # FlintTrade
 
-FlintTrade is self-hosted trading software for Indian markets. It supports
-manual, automated, algorithmic, and AI-assisted workflows from a browser, with
-an optional desktop shell around the same backend. The FlintTrade backend
-serves the terminal and API from a single origin (port 5100).
+Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
+The FlintTrade backend serves the terminal and API from a single origin
+(port 5100), and an optional desktop shell wraps the same backend.
 
-Practice mode and example data work without a broker. The public roadmap is
+Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. The public roadmap is
 [ROADMAP.md](ROADMAP.md).
 
 <p align="center">
@@ -49,7 +48,7 @@ Practice mode and example data work without a broker. The public roadmap is
    ```
 
 2. Open <http://127.0.0.1:5100> and finish Setup. No `.env` file is required.
-3. Pick Example or Practice. Both work without a broker.
+3. Pick Example for sample data without a broker, or Practice with a connected broker.
 
 Desktop, source, Docker, uninstall and the site-unreachable fallback: [Install options](docs/setup/install-options.md).
 

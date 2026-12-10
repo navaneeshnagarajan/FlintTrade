@@ -75,6 +75,13 @@ class TestFallbackTable:
     def test_sensex_lot_size_is_20(self):
         assert FALLBACK_LOT_SIZES["SENSEX"] == 20
 
+    def test_bankex_and_sensex50_lot_sizes(self):
+        assert FALLBACK_LOT_SIZES["BANKEX"] == 30
+        assert FALLBACK_LOT_SIZES["SENSEX50"] == 75
+
+    def test_niftynxt50_lot_size_is_25(self):
+        assert FALLBACK_LOT_SIZES["NIFTYNXT50"] == 25
+
     def test_merge_kept_the_union_of_both_tables(self):
         """The unification merged both tables — nothing was dropped.
 
@@ -427,3 +434,19 @@ def test_unknown_lot_message_names_the_underlying(monkeypatch):
     assert missing_lot_refusal("M&M26DECFUT") == (
         "Not placed. The lot size for M&M isn't verified."
     )
+
+
+def test_terminal_example_lots_match_the_fallback_table():
+    """Indices outside the instrument master: the terminal's Example lots equal this table."""
+    import re
+    from pathlib import Path
+
+    from flinttrade_screener.lot_sizes import _MASTER_UNDERLYINGS, FALLBACK_LOT_SIZES
+
+    source = Path(__file__).resolve().parents[4] / "packages/apps/terminal/src/services/exampleFoInstruments.ts"
+    rows = dict(re.findall(r'\{ name: "(\w+)", exchange: "\w+", lotsize: (\d+)', source.read_text()))
+    assert rows
+    for name, lot in rows.items():
+        if name in _MASTER_UNDERLYINGS or name not in FALLBACK_LOT_SIZES:
+            continue
+        assert int(lot) == FALLBACK_LOT_SIZES[name], name

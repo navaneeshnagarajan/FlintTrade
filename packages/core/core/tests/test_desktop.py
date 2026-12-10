@@ -1520,3 +1520,30 @@ def test_desktop_safety_wiring_reuses_client_loop_for_nonblocking_native_mtm(
     finally:
         safety.unbind_runtime_loop(client.loop)
         client.close()
+
+
+@pytest.mark.unit
+def test_desktop_safety_binds_the_native_broker_client_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The desktop BrokerClient exposes the loop that its own calls run on."""
+    from flinttrade_core.broker_client import BrokerClient
+    from flinttrade_engine.safety import SafetySystem
+
+    client = BrokerClient()
+    safety = SafetySystem()
+    bound: list[asyncio.AbstractEventLoop] = []
+    monkeypatch.setattr(safety, "bind_runtime_loop", bound.append)
+    monkeypatch.setattr(desktop, "_bind_runtime_emergency_dispatcher", lambda *_args: "dispatcher")
+
+    async def running_loop() -> asyncio.AbstractEventLoop:
+        return asyncio.get_running_loop()
+
+    try:
+        assert desktop._bind_desktop_safety_runtime(Flask("desktop-owner-loop"), safety, client) == "dispatcher"
+        assert len(bound) == 1
+        assert client.run_sync(running_loop()) is bound[0]
+        assert client._ensure_owner_loop() is bound[0]
+    finally:
+        client.close_sync()
+    assert bound[0].is_closed()
+    with pytest.raises(RuntimeError, match="closed"):
+        client._ensure_owner_loop()

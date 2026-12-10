@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,16 @@ const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const repoRoot = process.env.FLINTTRADE_REPO_ROOT
   ? path.resolve(process.env.FLINTTRADE_REPO_ROOT)
   : path.resolve(siteRoot, '..', '..', '..');
+
+function brandValueLine() {
+  const copyPath = path.join(repoRoot, 'packages/core/design-system/src/brand/copy.ts');
+  const source = readFileSync(copyPath, 'utf8');
+  const match = source.match(/^export const BRAND_VALUE_LINE = "([^"]*)";$/m);
+  if (!match) {
+    throw new Error(`BRAND_VALUE_LINE missing from ${copyPath}`);
+  }
+  return match[1];
+}
 
 const contentRoot = path.join(siteRoot, 'content', 'docs');
 const generatedRoot = path.join(siteRoot, 'src', 'generated');
@@ -726,7 +737,7 @@ async function main() {
     '',
     `Version: ${versionInfo.versionTag}`,
     '',
-    'Open-source self-hosted trading software built with Python, React, TypeScript, and Rust.',
+    brandValueLine(),
     '',
     '## Core docs',
     ...docs.map((doc) => `- [${doc.title}](/docs/${doc.slug === 'index' ? '' : doc.slug}): ${doc.description}`),

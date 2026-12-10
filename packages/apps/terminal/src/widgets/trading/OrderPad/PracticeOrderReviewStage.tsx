@@ -16,6 +16,7 @@ interface PracticeOrderReviewStageProps {
   review: PracticeOrderReviewSnapshot;
   confirming: boolean;
   admission?: LayaNotice | null;
+  source?: string;
   onBack: () => void;
   onConfirm: () => void;
   onPlaceClamped?: (quantity: number) => void;
@@ -46,6 +47,7 @@ export function PracticeOrderReviewStage({
   review,
   confirming,
   admission = null,
+  source,
   onBack,
   onConfirm,
   onPlaceClamped,
@@ -122,6 +124,7 @@ export function PracticeOrderReviewStage({
             ? detailRow("Trigger", currency.format(params.triggerPrice))
             : null}
           {detailRow("Estimated exposure", exposureText, true)}
+          {source ? detailRow("Source", source) : null}
         </dl>
 
         <div className="mt-3">

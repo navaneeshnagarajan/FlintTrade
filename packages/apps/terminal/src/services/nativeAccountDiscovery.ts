@@ -22,6 +22,7 @@ const discoverySchema = z.looseObject({
     needs_relogin: z.boolean().optional(),
     login_retryable: z.boolean().optional(),
     login_error: z.string().nullable().optional(),
+    sign_in: z.enum(["rejected", "unconfirmed"]).optional().catch(undefined),
   })),
 });
 
@@ -54,7 +55,7 @@ function accountAuthority(accounts: BrokerAccount[]): string {
   return JSON.stringify(accounts.map((account) => [
     account.source, account.broker, account.account_id, account.is_primary,
     account.status, account.connected_at, account.expires_at, account.read_only,
-    account.read_smoke_ok, account.needs_relogin, account.login_retryable,
+    account.read_smoke_ok, account.needs_relogin, account.login_retryable, account.sign_in,
   ]));
 }
 

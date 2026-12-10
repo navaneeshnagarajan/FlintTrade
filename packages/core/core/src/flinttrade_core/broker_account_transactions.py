@@ -678,6 +678,27 @@ class BrokerAccountTransactionCoordinator:
         self.reconcile_audit()
         return receipts
 
+    def release_unconfirmed(self, operation_id: UUID) -> None:
+        """Release a held unconfirmed sign-in so another operation can be admitted.
+
+        The held attempt must be idle with its local custody drained. Nothing is
+        released otherwise, and no authentication runs here.
+        """
+        from flinttrade_gateway.account_transaction_store import AccountOperationConflict
+
+        attempt = self._attempts.get(operation_id)
+        if attempt is None or attempt.borrowing:
+            raise AccountOperationConflict
+        self.store.permit_unknown_release(operation_id)
+        try:
+            settled = self.lifecycle.settle(attempt.lease, durable_disposition=True)
+        finally:
+            self.store.revoke_unknown_release()
+        if not settled:
+            raise AccountOperationConflict
+        attempt.settled = True
+        self._attempts.pop(operation_id, None)
+
     def reconcile_audit(self, *, limit: int = 100) -> int:
         """Deliver retained terminal evidence outside mutation/publication fences.
 

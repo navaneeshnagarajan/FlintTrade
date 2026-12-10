@@ -20,6 +20,8 @@ describe("HomeWidgetPicker", () => {
 
     const watchlist = screen.getByRole("button", { name: /watchlist widget/i });
     expect(watchlist).toBeDisabled();
+    expect(watchlist).toHaveAttribute("aria-disabled", "true");
+    expect(watchlist.className).not.toMatch(/opacity-/);
     expect(watchlist).toHaveTextContent("Already on the dashboard");
 
     await user.click(watchlist);

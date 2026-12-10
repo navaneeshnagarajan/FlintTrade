@@ -6,6 +6,7 @@ local HTTP pool is not broker logout, token revocation or claim settlement.
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -19,6 +20,7 @@ from .account_lifecycle_contracts import AccountContractError
 from .account_setup import AccountSetupDriver
 from .broker_account_cutover import BrokerAccountCutoverUnavailable
 from .broker_identity import BrokerSelector
+from .exceptions import CredentialsInvalid
 
 
 def _validate_dhan(selector: BrokerSelector, credentials: Mapping[str, object]) -> None:
@@ -50,9 +52,33 @@ def production_account_drivers(
     dhan = DhanAdapter(**(adapter_kwargs("dhan") if adapter_kwargs is not None else {}))
     kotak = KotakNeoAdapter(**(adapter_kwargs("kotakneo") if adapter_kwargs is not None else {}))
     return (
-        AccountSetupDriver("dhan", dhan, dhan.dispose_session, _validate_dhan),
-        AccountSetupDriver("kotakneo", kotak, _dispose_kotak, _validate_kotak),
+        AccountSetupDriver("dhan", dhan, dhan.dispose_session, _validate_dhan, _dhan_rejected_token),
+        AccountSetupDriver("kotakneo", kotak, _dispose_kotak, _validate_kotak, _kotak_rejected_credentials),
     )
+
+
+_DHAN_PROFILE_FAILURE = "Failed to fetch user profile: "
+_DHAN_REPLY_LIMIT = 2_048
+
+
+def _dhan_rejected_token(error: BaseException) -> bool:
+    """Match only the profile reply that reports an invalid token (DH-901)."""
+    text = str(error)
+    if type(error) is not Exception or not text.startswith(_DHAN_PROFILE_FAILURE):
+        return False
+    body = text.removeprefix(_DHAN_PROFILE_FAILURE)
+    if len(body) > _DHAN_REPLY_LIMIT:
+        return False
+    try:
+        reply = ast.literal_eval(body)
+    except Exception:  # noqa: BLE001 - any unparseable body is not a definite rejection
+        return False
+    return type(reply) is dict and reply.get("errorCode") == "DH-901"
+
+
+def _kotak_rejected_credentials(error: BaseException) -> bool:
+    """Match only an HTTP 401 on the TOTP or MPIN step, not 403, malformed or partial replies."""
+    return type(error) is CredentialsInvalid and getattr(error, "broker_code", None) == "401"
 
 
 def _validate_kotak(selector: BrokerSelector, credentials: Mapping[str, object]) -> None:

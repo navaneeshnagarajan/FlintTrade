@@ -1,6 +1,6 @@
 # FlintTrade Architecture
 
-Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
 ## Contents
 
@@ -401,9 +401,7 @@ not go through the write router.
 
 The native account foundation provides immutable transaction contracts, an
 encrypted vault participant, a workspace commit witness and one app-lifetime
-runtime owner. Its coordinator is exercised with synthetic drivers. Production
-native account mutations still return `503` and native HTTP reads still return
-`409`; this foundation does not install a provider driver or complete broker sessions in the terminal.
+runtime owner. Its coordinator is exercised with synthetic drivers. This foundation does not install a provider driver or complete broker sessions in the terminal.
 
 Vault schema 4 retains credential incarnation and operation evidence while
 anchoring the current ledger and audit outbox in an authenticated head digest.

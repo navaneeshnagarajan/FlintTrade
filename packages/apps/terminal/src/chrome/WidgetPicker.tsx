@@ -287,7 +287,7 @@ function WidgetButton({ widget, onAdd, onLocked, searchQuery = "" }: WidgetButto
       {widget.description && (
         <span
           className={cn(
-            "text-[11px] leading-snug transition-colors line-clamp-2",
+            "text-xs leading-snug transition-colors line-clamp-2",
             isLocked ? "text-text-muted/60" : "text-text-muted group-hover:text-text-secondary",
           )}
         >

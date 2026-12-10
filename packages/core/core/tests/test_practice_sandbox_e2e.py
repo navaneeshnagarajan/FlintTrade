@@ -14,6 +14,7 @@ frozen. Kotak Neo has no Practice sandbox and is not implemented here.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from flask import Flask
@@ -84,6 +85,7 @@ def _practice_app(db_path: Path) -> Flask:
     app.config["TICK_RECORDER"] = None
     app.register_blueprint(orders_bp)
     app.register_blueprint(data_sandbox_bp)
+    app.config["REGISTRY"] = _connected_broker_registry()
     return app
 
 
@@ -215,3 +217,7 @@ def test_practice_exit_ticket_on_a_flat_position_is_not_sent(practice_app: Flask
     assert resp.get_json()["rule_results"][0]["rule_id"] == "exit-position-closed"
     assert sandbox.get_orders() == []
     _assert_live_path_dark(practice_app)
+
+
+def _connected_broker_registry() -> SimpleNamespace:
+    return SimpleNamespace(list_exact_states=lambda: (SimpleNamespace(status="connected"),))

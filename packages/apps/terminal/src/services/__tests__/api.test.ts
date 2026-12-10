@@ -2456,6 +2456,79 @@ describe("Native FlintTrade API client (api.ts)", () => {
     expect(searched.every((row) => row.exchange === "NFO")).toBe(true);
   });
 
+  it.each([
+    ["NIFTY", "NSE_INDEX", 65],
+    ["BANKNIFTY", "NSE_INDEX", 30],
+    ["FINNIFTY", "NSE_INDEX", 60],
+    ["MIDCPNIFTY", "NSE_INDEX", 120],
+    ["NIFTYNXT50", "NSE_INDEX", 25],
+    ["NIFTYFPI", "NSE_INDEX", 1100],
+    ["SENSEX", "BSE_INDEX", 20],
+    ["BANKEX", "BSE_INDEX", 30],
+    ["SENSEX50", "BSE_INDEX", 75],
+  ])("shows the %s Example lot size, not 1", async (symbol, exchange, lotsize) => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    vi.setSystemTime(new Date("2026-12-09T10:00:00+05:30"));
+    try {
+      await expect(getSymbol(symbol, exchange)).resolves.toEqual(expect.objectContaining({ symbol, lotsize }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["FINNIFTY-OCT2026-FUT", "NFO", 60, 1200],
+    ["FINNIFTY 24000 CE", "NFO", 60, 1200],
+    ["MIDCPNIFTY 12000 PE", "NFO", 120, 2800],
+    ["NIFTYNXT50-OCT2026-FUT", "NFO", 25, 600],
+    ["NIFTYFPI-OCT2026-FUT", "NFO", 1100, 8500],
+    ["SENSEX-OCT2026-FUT", "BFO", 20, 500],
+    ["SENSEX 80000 CE", "BFO", 20, 1000],
+    ["BANKEX-OCT2026-FUT", "BFO", 30, 600],
+    ["BANKEX 60000 PE", "BFO", 30, 900],
+    ["SENSEX50-OCT2026-FUT", "BFO", 75, 1800],
+    ["SENSEX50 30000 CE", "BFO", 75, 1800],
+  ])("resolves the Example contract %s with lot %i and freeze %i", async (symbol, exchange, lotsize, freeze) => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    vi.setSystemTime(new Date("2026-12-09T10:00:00+05:30"));
+    try {
+      await expect(getSymbol(symbol, exchange)).resolves.toEqual(
+        expect.objectContaining({ symbol, exchange, lotsize, freezeQty: freeze, freeze_qty: freeze }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("moves the Example SENSEX lot to 25 when the December contract expires", async () => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    try {
+      vi.setSystemTime(new Date("2026-12-31T23:00:00+05:30"));
+      await expect(getSymbol("SENSEX 80000 CE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 20 }));
+      vi.setSystemTime(new Date("2027-01-01T00:30:00+05:30"));
+      await expect(getSymbol("SENSEX 80000 CE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 25 }));
+      await expect(getSymbol("SENSEX", "BSE_INDEX")).resolves.toEqual(expect.objectContaining({ lotsize: 25 }));
+      await expect(getSymbol("BANKEX 60000 PE", "BFO")).resolves.toEqual(expect.objectContaining({ lotsize: 30 }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps lot 1 for the default Order Pad symbol NIFTY on NSE", async () => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    await expect(getSymbol("NIFTY", "NSE")).resolves.toEqual(expect.objectContaining({ lotsize: 1 }));
+  });
+
+  it("keeps lot 1 for a symbol that is not an Example index", async () => {
+    mockConnectionState.apiKey = "";
+    mockModeState.mode = "explore";
+    await expect(getSymbol("RELIANCE", "NSE")).resolves.toEqual(expect.objectContaining({ lotsize: 1 }));
+  });
+
   it("resolves Practice symbol search from the Example catalogue when native search is unavailable", async () => {
     mockModeState.mode = "practice";
     mockBrokerState.accounts = [];

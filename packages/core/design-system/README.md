@@ -2,7 +2,7 @@
 
 > Shared FlintTrade design tokens, brand primitives, layer scale, motion contracts, and React UI components.
 
-**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** TypeScript + React 19
 

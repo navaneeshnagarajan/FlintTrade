@@ -5,7 +5,7 @@
 [project]
 name = "FlintTrade"
 version = "v0.0.1"
-description = "Open-source self-hosted trading software with native backend"
+description = "Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows."
 license = "AGPL-3.0"
 repository_identity = "packages/core/design-system/src/repository.json"
 # Canonical public site origin — the single source of truth for the domain that

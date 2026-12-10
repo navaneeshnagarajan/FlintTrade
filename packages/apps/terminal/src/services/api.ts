@@ -83,6 +83,7 @@ import { OrderPreflightRefusal } from "./orderPreflightRefusal";
 import { mockDataEngine } from "@/services/mockDataEngine";
 import {
   exampleFoSymbolPayload,
+  exampleIndexLotSize,
   findExampleFoInstrument,
   searchExampleFoInstruments,
 } from "@/services/exampleFoInstruments";
@@ -1845,16 +1846,7 @@ function normalisePracticePosition(value: unknown): Position | undefined {
     ? averagePrice + (unrealisedPnl / quantity)
     : toNumber(value.ltp ?? averagePrice);
   const cost = Math.abs(quantity * averagePrice);
-  const priceSourceRaw = String(value.priceSource ?? value.price_source ?? "");
-  const priceSource = priceSourceRaw === "ltp" || priceSourceRaw === "last_close"
-    ? priceSourceRaw
-    : undefined;
-  const ageRaw = value.priceAgeS ?? value.price_age_s;
-  const priceAgeS = ageRaw === null || ageRaw === undefined || ageRaw === ""
-    ? undefined
-    : toNumber(ageRaw);
-  const hasLiveMark = quantity !== 0 && unrealisedPnl !== 0;
-  const ltpBasis = priceSource === "last_close" && !hasLiveMark ? "last_close" as const : undefined;
+  const priceSource = String(value.priceSource ?? value.price_source ?? "") === "ltp" ? "ltp" as const : undefined;
   return {
     symbol: String(value.symbol ?? ""),
     exchange: String(value.exchange ?? ""),
@@ -1866,8 +1858,6 @@ function normalisePracticePosition(value: unknown): Position | undefined {
     pnlPercent: cost > 0 ? (pnl / cost) * 100 : 0,
     restored: value.restored === true,
     ...(priceSource ? { priceSource } : {}),
-    ...(priceAgeS !== undefined ? { priceAgeS } : {}),
-    ...(ltpBasis ? { ltpBasis } : {}),
     ...practiceBidAsk(value),
   };
 }
@@ -2088,6 +2078,8 @@ async function readAccountSnapshot<T>(
   return normaliseNativeRead(endpoint, value) as T;
 }
 
+const INDEX_EXCHANGES = new Set(["NSE_INDEX", "BSE_INDEX"]);
+
 function getExplorePostFallback<T>(endpoint: string, extra: object): T | undefined {
   const params = extra as Record<string, unknown>;
   const symbol = typeof params.symbol === "string" ? params.symbol : undefined;
@@ -2130,7 +2122,7 @@ function getExplorePostFallback<T>(endpoint: string, extra: object): T | undefin
         name: symbol ?? "NIFTY",
         exchange: exchange ?? "NSE_INDEX",
         instrumenttype: "INDEX",
-        lotsize: 1,
+        lotsize: (INDEX_EXCHANGES.has((exchange ?? "").toUpperCase()) ? exampleIndexLotSize(symbol ?? "") : undefined) ?? 1,
         tick_size: 0.05,
       } as T;
     }

@@ -2,7 +2,7 @@
 
 > Cron scheduler, Telegram bot with kill switch, post-market analysis pipelines.
 
-**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** Python
 

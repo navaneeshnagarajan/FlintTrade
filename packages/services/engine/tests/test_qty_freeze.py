@@ -116,7 +116,7 @@ def test_validate_no_limit_always_allows(mgr: QuantityFreezeManager) -> None:
 
 
 def test_validate_blocked_order_shows_in_recent_blocks(mgr: QuantityFreezeManager) -> None:
-    mgr.set_limit("BANKNIFTY", "NFO", 900)
+    mgr.set_limit("BANKNIFTY", "NFO", 600)
     mgr.validate("BANKNIFTY", "NFO", 1000)
     blocks = mgr.recent_blocks()
     assert len(blocks) >= 1
@@ -166,13 +166,13 @@ def test_load_from_csv_basic(mgr: QuantityFreezeManager, tmp_path: Path) -> None
         tmp_path / "freeze.csv",
         [
             {"SYMBOL": "NIFTY", "EXCHANGE": "NFO", "MAX_QTY": "1800"},
-            {"SYMBOL": "BANKNIFTY", "EXCHANGE": "NFO", "MAX_QTY": "900"},
+            {"SYMBOL": "BANKNIFTY", "EXCHANGE": "NFO", "MAX_QTY": "600"},
         ],
     )
     loaded = mgr.load_from_csv(csv_path)
     assert loaded == 2
     assert mgr.get_limit("NIFTY", "NFO") == 1800
-    assert mgr.get_limit("BANKNIFTY", "NFO") == 900
+    assert mgr.get_limit("BANKNIFTY", "NFO") == 600
 
 
 def test_load_from_csv_returns_count(mgr: QuantityFreezeManager, tmp_path: Path) -> None:
@@ -554,95 +554,65 @@ def test_admission_refuses_a_quantity_that_is_not_a_lot_multiple() -> None:
     assert quantity_admission_refusal("SBIN", "NSE", 7) is None
 
 
+BSE_CONTRACTS = [
+    ("SENSEX25DEC85000CE", "SENSEX", 1_000, 20, "1,000"),
+    ("SENSEX25DECFUT", "SENSEX", 500, 20, "500"),
+    ("BANKEX25DEC60000CE", "BANKEX", 900, 30, "900"),
+    ("BANKEX25DECFUT", "BANKEX", 600, 30, "600"),
+    ("SENSEX5025DEC30000CE", "SENSEX50", 1_800, 75, "1,800"),
+    ("SENSEX5025DECFUT", "SENSEX50", 1_800, 75, "1,800"),
+]
+
+
+@pytest.mark.parametrize(("symbol", "_name", "freeze", "_lot", "_shown"), BSE_CONTRACTS)
+def test_bse_symbols_resolve_their_own_freeze(symbol, _name, freeze, _lot, _shown):
+    assert qty_freeze.bse_freeze_quantity(symbol) == freeze
+    assert qty_freeze.resolve_freeze_quantity(symbol) == freeze
+
+
 @pytest.mark.parametrize(
     ("symbol", "freeze"),
-    [
-        ("SENSEX25DEC85000CE", 1_000),
-        ("SENSEX 85000 PE", 1_000),
-        ("SENSEX25DECFUT", 500),
-        ("BANKEX25DEC60000CE", 900),
-        ("BANKEX25DECFUT", 600),
-        ("SENSEX5025DEC30000CE", 1_800),
-        ("SENSEX5025DECFUT", 1_800),
-    ],
+    [("SENSEX 85000 PE", 1_000), ("SENSEX50 30000 PE", 1_800)],
 )
-def test_bse_values_warn_and_never_refuse(symbol, freeze):
-    assert qty_freeze.resolve_freeze_quantity(symbol) is None
-    assert qty_freeze.bse_freeze_quantity(symbol) == freeze
-    assert quantity_admission_refusal(symbol, "BFO", freeze * 10) is None
-    assert quantity_admission_refusal(symbol, "BFO", freeze * 10, lot_size=freeze) is None
+def test_spaced_bse_symbols_resolve_their_own_freeze(symbol, freeze):
+    assert qty_freeze.resolve_freeze_quantity(symbol) == freeze
 
 
-def _bse_warning(name: str, freeze: int) -> str:
-    return f"Max per order for {name} may be {qty_freeze.format_indian_quantity(freeze)} qty. Split if the broker rejects."
-
-
-@pytest.mark.parametrize(
-    ("symbol", "name", "freeze"),
-    [
-        ("SENSEX25DEC85000CE", "SENSEX", 1_000),
-        ("SENSEX25DECFUT", "SENSEX", 500),
-        ("BANKEX25DEC60000CE", "BANKEX", 900),
-        ("BANKEX25DECFUT", "BANKEX", 600),
-        ("SENSEX5025DEC30000CE", "SENSEX50", 1_800),
-        ("SENSEX5025DECFUT", "SENSEX50", 1_800),
-    ],
-)
-def test_bse_warning_starts_one_unit_above_the_limit(symbol, name, freeze):
-    assert qty_freeze.quantity_freeze_warning(symbol, freeze) is None
-    assert qty_freeze.quantity_freeze_warning(symbol, freeze + 1) == _bse_warning(name, freeze)
-
-
-@pytest.mark.parametrize(
-    ("symbol", "name", "freeze", "lot"),
-    [
-        ("SENSEX25DEC85000CE", "SENSEX", 1_000, 20),
-        ("SENSEX25DECFUT", "SENSEX", 500, 20),
-        ("BANKEX25DEC60000CE", "BANKEX", 900, 30),
-        ("BANKEX25DECFUT", "BANKEX", 600, 30),
-        ("SENSEX5025DEC30000CE", "SENSEX50", 1_800, 75),
-        ("SENSEX5025DECFUT", "SENSEX50", 1_800, 75),
-    ],
-)
-def test_bse_limit_is_a_whole_number_of_lots(symbol, name, freeze, lot):
+@pytest.mark.parametrize(("symbol", "_name", "freeze", "lot", "_shown"), BSE_CONTRACTS)
+def test_bse_quantity_at_the_limit_is_accepted(symbol, _name, freeze, lot, _shown):
     assert freeze % lot == 0
-    assert qty_freeze.quantity_freeze_warning(symbol, freeze) is None
-    assert qty_freeze.quantity_freeze_warning(symbol, freeze + lot) == _bse_warning(name, freeze)
-    assert quantity_admission_refusal(symbol, "BFO", freeze + lot, lot_size=lot) is None
+    assert qty_freeze.max_placeable_quantity(symbol, lot) == freeze
+    assert quantity_admission_refusal(symbol, "BFO", freeze, lot_size=lot) is None
 
 
-@pytest.mark.parametrize(
-    ("symbol", "freeze"),
-    [
-        ("SENSEX5025DEC30000CE", 1_800),
-        ("SENSEX50 30000 PE", 1_800),
-        ("SENSEX5025DECFUT", 1_800),
-        ("SENSEX25DEC85000CE", 1_000),
-        ("SENSEX25DECFUT", 500),
-    ],
-)
-def test_sensex50_and_sensex_use_their_own_entries(symbol, freeze):
-    assert qty_freeze.bse_freeze_quantity(symbol) == freeze
-
-
-def test_sensex_warning_compares_units_not_lots():
-    # A lot of 20 makes 1,000 units 50 lots.
-    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 50 * 20) is None
-    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 51 * 20) == (
-        "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects."
-    )
-    assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 51 * 20, lot_size=20) is None
-
-
-def test_bse_warning_needs_an_option_or_future_symbol():
-    assert qty_freeze.quantity_freeze_warning("SENSEX", 1_001) is None
-    assert qty_freeze.quantity_freeze_warning("SENSEX26DECFUT", 520) == (
-        "Max per order for SENSEX may be 500 qty. Split if the broker rejects."
+@pytest.mark.parametrize(("symbol", "name", "freeze", "lot", "shown"), BSE_CONTRACTS)
+def test_bse_quantity_one_lot_above_the_limit_is_refused(symbol, name, freeze, lot, shown):
+    assert quantity_admission_refusal(symbol, "BFO", freeze + lot, lot_size=lot) == (
+        f"Max {shown} per order for {name}. Place smaller orders."
     )
 
 
-def test_broker_freeze_for_bse_is_still_enforced():
-    assert qty_freeze.quantity_freeze_warning("SENSEX25DEC85000CE", 2_000, broker_freeze_qty=900) is None
+@pytest.mark.parametrize(("symbol", "name", "freeze", "_lot", "shown"), BSE_CONTRACTS)
+def test_bse_quantity_without_a_lot_size_compares_with_the_raw_limit(symbol, name, freeze, _lot, shown):
+    assert quantity_admission_refusal(symbol, "BFO", freeze) is None
+    assert quantity_admission_refusal(symbol, "BFO", freeze + 1) == (
+        f"Max {shown} per order for {name}. Place smaller orders."
+    )
+
+
+def test_sensex_limit_compares_units_not_lots():
+    assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 50 * 20, lot_size=20) is None
+    assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 51 * 20, lot_size=20) == (
+        "Max 1,000 per order for SENSEX. Place smaller orders."
+    )
+
+
+def test_bse_limit_needs_an_option_or_future_symbol():
+    assert qty_freeze.resolve_freeze_quantity("SENSEX") is None
+    assert quantity_admission_refusal("SENSEX", "BSE_INDEX", 100_000, lot_size=20) is None
+
+
+def test_broker_freeze_for_bse_wins_over_the_table():
     assert quantity_admission_refusal("SENSEX25DEC85000CE", "BFO", 1_000, lot_size=20, broker_freeze_qty=900) == (
         "Max 900 per order for SENSEX. Place smaller orders."
     )

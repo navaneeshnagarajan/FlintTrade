@@ -9,8 +9,9 @@ const NIFTY_CAP = "Lot 65 · Max 1,755 per order";
 const LOT_MULTIPLE = "Quantity must be a multiple of the lot size (65).";
 const FREEZE = "Max 1,755 per order for NIFTY. Place smaller orders.";
 const UNKNOWN = "Not placed. The lot size for SENSEX isn't verified.";
-const BSE_WARNING = "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects.";
-const SENSEX_WARN = "SENSEX26NOV2680000CE";
+const SENSEX_CAP = "Lot 20 · Max 1,000 per order";
+const BSE_REFUSAL = "Max 1,000 per order for SENSEX. Place smaller orders.";
+const SENSEX_LIMIT = "SENSEX26NOV2680000CE";
 const SENSEX_UNKNOWN = "SENSEX26DEC85000CE";
 const TOKEN = [
   Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),
@@ -55,12 +56,12 @@ async function mockApi(page: Page): Promise<void> {
       if (symbol === SENSEX_UNKNOWN) {
         return route.fulfill({ json: { status: "success", data: [] } });
       }
-      if (symbol === SENSEX_WARN) {
+      if (symbol === SENSEX_LIMIT) {
         return route.fulfill({
           json: {
             status: "success",
             data: [{
-              symbol: SENSEX_WARN,
+              symbol: SENSEX_LIMIT,
               name: "SENSEX",
               exchange: "BFO",
               instrumenttype: "OPTIDX",
@@ -337,23 +338,24 @@ test.describe("Order Pad reserved quantity row", () => {
       expect(await buyY(page)).toBe(emptyY);
     }
 
-    await bootPad(page, SENSEX_WARN, "BFO");
-    await expect(page.getByText("Lot: 20", { exact: true })).toBeVisible();
+    await bootPad(page, SENSEX_LIMIT, "BFO");
+    await expect(page.getByText(SENSEX_CAP, { exact: true })).toBeVisible();
     await page.getByRole("radio", { name: "LIMIT" }).click();
     await page.locator("#orderpad-price").fill("200");
     const sensexQty = page.getByRole("spinbutton", { name: "Quantity" });
     for (const width of WIDTHS) {
       await constrainPad(page, width);
       await sensexQty.fill("20");
-      await expect(page.getByText(BSE_WARNING)).toHaveCount(0);
+      await expect(page.getByText(BSE_REFUSAL)).toHaveCount(0);
       const emptyY = await buyY(page);
       await sensexQty.fill("1020");
-      const row = page.locator("#orderpad-qty-error");
-      await expect(row).toHaveText(BSE_WARNING);
-      await expect(row).toHaveAttribute("role", "status");
-      shifts.push({ width, state: "bse-warning", shift: await buyY(page) - emptyY });
-      await expect(page.locator("#orderpad-qty-hint")).toHaveText("Lot: 20");
+      await page.getByRole("button", { name: "Practice Buy" }).click();
+      await expect(page.getByRole("alert")).toHaveText(BSE_REFUSAL);
+      shifts.push({ width, state: "bse-freeze", shift: await buyY(page) - emptyY });
+      await expect(page.locator("#orderpad-qty-hint")).toHaveText(SENSEX_CAP);
       await shot(page, width, "bse");
+      await sensexQty.fill("1000");
+      await expect(page.getByText(BSE_REFUSAL)).toHaveCount(0);
     }
     await page.getByRole("button", { name: "Practice Buy" }).click();
     await expect(page.getByRole("dialog", { name: "Review Practice order" })).toBeVisible();

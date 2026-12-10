@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 import sys
 from pathlib import Path
 
@@ -29,6 +30,19 @@ _REPOSITORY = json.loads(
 _REPO_URL = f"https://github.com/{_REPOSITORY['canonical_owner']}/{_REPOSITORY['name']}"
 PURPOSES_FILE = REPO_ROOT / "templates" / "package-purposes.yml"
 PACKAGES_DIR = REPO_ROOT / "packages"
+_COPY_TS = REPO_ROOT / "packages/core/design-system/src/brand/copy.ts"
+
+
+def brand_value_line() -> str:
+    """Read BRAND_VALUE_LINE from the design-system copy source."""
+    match = re.search(
+        r'^export const BRAND_VALUE_LINE = "([^"]*)";$',
+        _COPY_TS.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit(f"BRAND_VALUE_LINE missing from {_COPY_TS}")
+    return match.group(1)
 
 
 def link_from_package(pkg_path: str, target: str) -> str:
@@ -134,9 +148,11 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     license_path = link_from_package(pkg_name, "LICENSE")
 
     entry_lines = "\n".join(_entry_line(str(ep)) for ep in entry_points)
+    value_line = brand_value_line()
     custom = info.get("readme")
     if isinstance(custom, str):
-        return custom.replace("{REPO_URL}", _REPO_URL).rstrip("\n") + "\n"
+        rendered = custom.replace("{REPO_URL}", _REPO_URL).replace("{BRAND_VALUE_LINE}", value_line)
+        return rendered.rstrip("\n") + "\n"
     shell_note = SHELL_NOTE if info.get("shell_note", True) else ""
     extra = info.get("extra_sections", "")
     assert isinstance(extra, str)
@@ -146,7 +162,7 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
 
 > {purpose}
 
-**Part of [FlintTrade]({_REPO_URL}):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade]({_REPO_URL}):** {value_line}
 
 **Language:** {language}
 

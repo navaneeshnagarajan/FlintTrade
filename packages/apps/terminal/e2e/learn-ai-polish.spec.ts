@@ -18,7 +18,9 @@ test("Learn teaches built-in Practice and its Trade link preserves the selected 
   await expect(page.getByRole("region", { name: "Learn app", exact: true }).getByRole("heading", { level: 1, name: "Learn", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Practice Trading" }).click();
   const practice = page.getByTestId("practice-trading");
-  await expect(practice).toContainText("Practice is built in. Open the Trade desk and place a simulated order, no broker needed.");
+  await expect(practice).toContainText(
+    "Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.",
+  );
   await expect(practice).not.toContainText(/sandbox|Kotak/i);
   await expect(practice.getByRole("link", { name: "Open Trade desk" })).toHaveAttribute("href", "/trade");
   await page.screenshot({ path: info.outputPath("learn-practice.png"), fullPage: true });

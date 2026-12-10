@@ -2,6 +2,8 @@
 
 How to set up, test and submit a change to FlintTrade. For contributors to the code, docs and tests.
 
+Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
+
 ## Contents
 
 - [Before you start](#before-you-start)
