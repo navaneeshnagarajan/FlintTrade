@@ -745,6 +745,29 @@ describe("PositionsWidget", () => {
       }
     });
 
+    it("shows the refusal on an unexpected position's row with a limit exit and no notification", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      const held = { ...futures, quantity: 65 };
+      mockUsePositions.mockReturnValue(queryResult({ data: [held] }));
+      const tickets = captureTickets();
+      try {
+        const { rerender } = render(<PositionsWidget {...defaultProps} />);
+        mockUsePositions.mockReturnValue(queryResult({ data: [{ ...held, quantity: -65 }] }));
+        rerender(<PositionsWidget {...defaultProps} params={{ nonce: 1 }} />);
+        fireEvent.click(screen.getByRole("button", { name: "Close NIFTY25NOVFUT" }));
+
+        const inline = await screen.findByTestId("close-refusal-NIFTY25NOVFUT");
+        expect(inline).toHaveTextContent(refusal);
+        expect(mockEmitNotification).not.toHaveBeenCalled();
+        fireEvent.click(within(inline).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
+        expect(tickets.opened).toEqual([{ ...ticket, props: { ...ticket.props, action: "BUY" } }]);
+        expect(screen.queryByTestId("close-refusal-NIFTY25NOVFUT")).not.toBeInTheDocument();
+      } finally {
+        tickets.stop();
+      }
+    });
+
     it("offers no limit exit for any other refusal", async () => {
       mockModeState.mode = "practice";
       const other = practiceRefusal("practice_price_unavailable", "NIFTY25NOVFUT");

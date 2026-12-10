@@ -1310,8 +1310,11 @@ function PositionsWidget(props: WidgetProps) {
 
   // ---- Table view ---------------------------------------------------------
 
+  const [closeRefusal, setCloseRefusal] = useState<{ key: string; position: PositionRow; message: string } | null>(null);
+
   const closeReduced = useCallback(async (position: PositionRow) => {
     if (contractHasOpenExit(position, orders) || position.quantity === 0) return;
+    setCloseRefusal(null);
     const product = squareOffProduct(position);
     if (!product || !isSquareOffAllowed()) return;
     const identity = captureAccountAuthority(readIdentityRef.current);
@@ -1348,15 +1351,16 @@ function PositionsWidget(props: WidgetProps) {
       refreshPositions(identity, getCurrentReadIdentity);
     } catch (err) {
       if (!accountAuthorityMatches(identity, getCurrentReadIdentity())) return;
-      emitNotification({
-        category: "alert",
-        title: "Exit request update",
-        body: orderRefusalMessage(
-          orderErrorCode(err),
-          position.symbol,
-          exitRequestErrorMessage(err),
-        ),
-      });
+      const message = orderRefusalMessage(
+        orderErrorCode(err),
+        position.symbol,
+        exitRequestErrorMessage(err),
+      );
+      if (needsLimitExit(err)) {
+        setCloseRefusal({ key: positionContractKey(position), position, message });
+        return;
+      }
+      emitNotification({ category: "alert", title: "Exit request update", body: message });
     }
   }, [appMode, getCurrentReadIdentity, isSquareOffAllowed, orders, refreshPositions, submitGuard]);
 
@@ -1388,6 +1392,12 @@ function PositionsWidget(props: WidgetProps) {
           >
             Close
           </Button>
+        )}
+        {closeRefusal?.key === positionContractKey(position) && (
+          <span className="flex min-w-0 items-center gap-1" data-testid={`close-refusal-${position.symbol}`}>
+            <OutcomeCopy message={closeRefusal.message} />
+            <LimitExitButton position={closeRefusal.position} onOpen={() => setCloseRefusal(null)} />
+          </span>
         )}
         {canSquareOff && position.quantity !== 0 && (
           <Button
@@ -1430,6 +1440,7 @@ function PositionsWidget(props: WidgetProps) {
     canSquareOff,
     canUseNativePositionVerbs,
     closeReduced,
+    closeRefusal,
     isExplore,
     pendingExitKeys,
     readIdentity,
