@@ -218,12 +218,12 @@ describe('docs.page pilot publication guards', () => {
   it('requires exact canonical public links for README, setup, developer, CI, ORDER_SAFETY, disclaimer (no placeholders)', () => {
     const allContent = PILOT_MDX_FILES.map((f) => readFileSync(join(DOCS_DIR, f), 'utf8')).join('\n');
     const required = [
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/readme.md',
+      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/README.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/setup/QUICKSTART.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/DEVELOPER_GUIDE.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/CI.md',
       'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/ORDER_SAFETY.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/disclaimer.md',
+      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/DISCLAIMER.md',
     ];
     for (const url of required) {
       expect(allContent).toContain(url);

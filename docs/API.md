@@ -532,7 +532,7 @@ The terminal has two development proxy namespaces:
 | Endpoint | Purpose |
 |---|---|
 | `errors` | Front-end error reporting sink. The terminal posts unhandled errors here. |
-| `changelog` | Read the bundled changelog.md programmatically (used by the "What's new" widget). |
+| `changelog` | Read the bundled CHANGELOG.md programmatically (used by the "What's new" widget). |
 
 ### Support diagnostics (`/ft-api/v1/support/*`)
 

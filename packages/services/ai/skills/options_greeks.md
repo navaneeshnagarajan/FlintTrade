@@ -28,7 +28,7 @@ description: Delta, gamma, theta, vega explained with practical trading implicat
 - Long options: positive gamma (good — delta works in your favour)
 - Short options: negative gamma (bad — delta works against you)
 
-**Practical:** On expiry Thursday, short ATM straddles carry extreme negative gamma. Even a 1% move can result in massive losses. Reduce or close shorts before expiry.
+**Practical:** On expiry day, short ATM straddles carry extreme negative gamma. Even a 1% move can result in massive losses. Reduce or close shorts before expiry.
 
 ## Theta (Θ)
 

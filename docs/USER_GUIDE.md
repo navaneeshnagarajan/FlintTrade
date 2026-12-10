@@ -6,7 +6,7 @@ Every section builds on the one before it. If you already have FlintTrade runnin
 [Workspace tour](#5-workspace-tour) or use the section list in the sidebar.
 
 > **Beta software.** FlintTrade `v0.0.1` is not production ready and
-> does not provide financial advice. Read [disclaimer.md](../disclaimer.md)
+> does not provide financial advice. Read [DISCLAIMER.md](../DISCLAIMER.md)
 > before connecting a broker or switching to Live mode.
 
 > **One local app, nine workspaces.** The app bar lists Terminal, Testing,
@@ -1104,7 +1104,7 @@ software safeguards, prompts, and recovery controls in a local setup.
 - [ ] Daily P&L pause and hard-stop percentages are configured in Settings → Risk.
 
 - [ ] You have read the risk and user-responsibility notes in
-      [disclaimer.md](../disclaimer.md).
+      [DISCLAIMER.md](../DISCLAIMER.md).
 
 - [ ] You get a static IP and register it with your broker. See
       [Broker static IP](#broker-static-ip).
@@ -2485,7 +2485,7 @@ broker snapshot. Change it on the broker platform, not in FlintTrade.
 - **Question issue template:** for focused usage questions and setup help.
 - **GitHub Issues:** for bugs and feature requests (use the templates in
   `.github/ISSUE_TEMPLATE/`).
-- **security.md:** for security issues (private disclosure via GitHub
+- **SECURITY.md:** for security issues (private disclosure via GitHub
   Security Advisories).
 
 If your issue requires a backend log, attach the relevant lines from the

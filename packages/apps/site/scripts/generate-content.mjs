@@ -63,7 +63,7 @@ const rootDocs = [
   ['docs/README.md', 'index', 'Docs', 'Project documentation index'],
   ['docs/INVENTORY.md', 'inventory', 'Docs', 'Build-status inventory: built & working, built but untested, referenced but not built'],
   ['ROADMAP.md', 'roadmap', 'Docs', 'What works today, what is in progress, and what comes next'],
-  ['disclaimer.md', 'disclaimer', 'Safety', 'Pre-release, no-advice, trading-risk, and user-responsibility notice'],
+  ['DISCLAIMER.md', 'disclaimer', 'Safety', 'Pre-release, no-advice, trading-risk, and user-responsibility notice'],
   ['docs/DESKTOP.md', 'desktop', 'Setup', 'End-user desktop app install, uninstall, configuration, and local build guide'],
   ['docs/USER_GUIDE.md', 'user-guide', 'Docs', 'User guide for local setup and FlintTrade workspaces'],
   ['docs/FAQ.md', 'faq', 'Docs', 'Install, Practice, brokers, static IP, and licence answers'],
@@ -84,6 +84,7 @@ const rootDocs = [
 
 const setupDocs = [
   ['docs/setup/QUICKSTART.md', 'setup/quickstart', 'Setup', 'Fast setup path for a new contributor machine'],
+  ['docs/setup/install-options.md', 'setup/install-options', 'Setup', 'Web, desktop, source and Docker installs, uninstall and purge'],
   ['docs/setup/upgrade.md', 'setup/upgrade', 'Setup', 'Upgrade a one-line install and what happens to the workspace'],
   ['docs/setup/macos.md', 'setup/macos', 'Setup', 'macOS setup guide'],
   ['docs/setup/linux.md', 'setup/linux', 'Setup', 'Linux setup guide'],
@@ -135,18 +136,18 @@ function githubFallbackUrl(kind, repoPath) {
 }
 
 const repositoryFileUrls = new Map([
-  ['changelog.md', githubFallbackUrl('blob', 'changelog.md')],
-  ['contributing.md', githubFallbackUrl('blob', 'contributing.md')],
+  ['CHANGELOG.md', githubFallbackUrl('blob', 'CHANGELOG.md')],
+  ['CONTRIBUTING.md', githubFallbackUrl('blob', 'CONTRIBUTING.md')],
   ['docs/releases/', githubFallbackUrl('tree', 'docs/releases')],
   ['docs/screenshots/', githubFallbackUrl('tree', 'docs/screenshots')],
   ['docs/setup/', githubFallbackUrl('tree', 'docs/setup')],
   ['docs/DESKTOP.md', githubFallbackUrl('blob', 'docs/DESKTOP.md')],
   ['ROADMAP.md', githubFallbackUrl('blob', 'ROADMAP.md')],
-  ['disclaimer.md', githubFallbackUrl('blob', 'disclaimer.md')],
+  ['DISCLAIMER.md', githubFallbackUrl('blob', 'DISCLAIMER.md')],
   ['flint.toml', githubFallbackUrl('blob', 'flint.toml')],
   ['LICENSE', githubFallbackUrl('blob', 'LICENSE')],
-  ['readme.md', githubFallbackUrl('blob', 'readme.md')],
-  ['security.md', githubFallbackUrl('blob', 'security.md')],
+  ['README.md', githubFallbackUrl('blob', 'README.md')],
+  ['SECURITY.md', githubFallbackUrl('blob', 'SECURITY.md')],
 ]);
 
 /**
