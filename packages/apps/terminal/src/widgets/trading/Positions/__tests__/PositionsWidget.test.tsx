@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
+import { TICKET_CLOSED_EVENT } from "@/lib/ticketClosed";
 
 // Force DEV mode so ftApi.helpers' getBase() returns "/ft-api" — the convert
 // and exit-all actions go through the real helpers with a stubbed fetch.
@@ -739,7 +740,8 @@ describe("PositionsWidget", () => {
         expect(row).toHaveTextContent(refusal);
         expect(screen.getByRole("button", { name: "Confirm exit all positions" })).toHaveTextContent("Exit all positions");
         fireEvent.click(within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
-        expect(tickets.opened).toEqual([ticket]);
+        const button = within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" });
+        expect(tickets.opened).toEqual([{ ...ticket, openerId: button.id }]);
       } finally {
         tickets.stop();
       }
@@ -766,6 +768,62 @@ describe("PositionsWidget", () => {
       } finally {
         tickets.stop();
       }
+    });
+
+    async function openExitAllWithRefusal() {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+      fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+      const row = await screen.findByTestId("exit-all-row-NIFTY25NOVFUT");
+      return within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" });
+    }
+
+    function closeTicket(openerId: string | undefined) {
+      act(() => {
+        window.dispatchEvent(new CustomEvent(TICKET_CLOSED_EVENT, { detail: { openerId } }));
+      });
+    }
+
+    it("names the Limit exit button that opened the ticket in the open request", async () => {
+      const button = await openExitAllWithRefusal();
+      const tickets = captureTickets();
+      try {
+        fireEvent.click(button);
+        expect(button.id).not.toBe("");
+        expect(tickets.opened).toEqual([{ ...ticket, openerId: button.id }]);
+      } finally {
+        tickets.stop();
+      }
+    });
+
+    it("returns focus to the row's Limit exit button when that ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      fireEvent.click(button);
+      button.blur();
+      closeTicket(button.id);
+      expect(button).toHaveFocus();
+    });
+
+    it("moves focus to the Exit all heading when the row is gone by the time the ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      const openerId = button.id;
+      fireEvent.click(button);
+      mockUsePositions.mockReturnValue(queryResult({ data: [] }));
+      button.remove();
+      closeTicket(openerId);
+      expect(screen.getByRole("heading", { name: "Exit all positions?" })).toHaveFocus();
+    });
+
+    it("leaves focus alone when another control's ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      fireEvent.click(button);
+      button.blur();
+      closeTicket("some-other-control");
+      expect(button).not.toHaveFocus();
     });
 
     it("offers no limit exit for any other refusal", async () => {

@@ -51,7 +51,7 @@
  * the figures are frozen and when.
  */
 
-import { useMemo, useState, useCallback, useEffect, useRef, memo } from "react";
+import { useMemo, useState, useCallback, useEffect, useId, useRef, memo } from "react";
 import {
   Clock,
   Layers,
@@ -159,6 +159,7 @@ import {
 } from "./positionBook";
 import { SAMPLE_POSITION_BOOK } from "./sampleBook";
 import { StopLossNotFilledChip as SharedStopLossNotFilledChip } from "@/components/orders/StopLossNotFilledChip";
+import { openTicket, TICKET_CLOSED_EVENT, type TicketClosedDetail } from "@/lib/ticketClosed";
 import { contractKeyOf, exitNowTicket, exitTicketQuote, openExitTicket, stopLossNotFilledKeys } from "@/lib/stopLossState";
 import {
   instrumentKind,
@@ -493,14 +494,25 @@ function needsLimitExit(err: unknown): boolean {
   return orderErrorCode(err) === PRACTICE_EXIT_NO_LIVE_PRICE;
 }
 
-function LimitExitButton({ position, onOpen }: { position: PositionRow; onOpen?: () => void }) {
+function LimitExitButton({ position, onOpen, returnsFocus = false, onTicketOpened }: {
+  position: PositionRow;
+  onOpen?: () => void;
+  onTicketOpened?: (openerId: string) => void;
+  /** Name this button in the open request so a ticket-closed signal can return focus to it. */
+  returnsFocus?: boolean;
+}) {
+  const id = useId();
   return (
     <Button
+      id={returnsFocus ? id : undefined}
       size="sm"
       variant="outline"
       onClick={() => {
         const ticket = exitNowTicket(position, null);
-        if (ticket) openExitTicket(ticket);
+        if (ticket && returnsFocus) {
+          openTicket(ticket, id);
+          onTicketOpened?.(id);
+        } else if (ticket) openExitTicket(ticket);
         onOpen?.();
       }}
       aria-label={`Limit exit ${position.symbol}`}
@@ -747,6 +759,20 @@ function ExitAllDialog({
   const [liveExitUnknown, setLiveExitUnknown] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rowFailures, setRowFailures] = useState<ExitAllRowFailure[]>([]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const ticketOpenerRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    function onTicketClosed(event: Event) {
+      const openerId = (event as CustomEvent<TicketClosedDetail>).detail?.openerId;
+      if (!openerId || openerId !== ticketOpenerRef.current) return;
+      ticketOpenerRef.current = null;
+      const opener = document.getElementById(openerId);
+      (opener ?? headingRef.current)?.focus();
+    }
+    window.addEventListener(TICKET_CLOSED_EVENT, onTicketClosed);
+    return () => window.removeEventListener(TICKET_CLOSED_EVENT, onTicketClosed);
+  }, []);
   const [submittedExits, setSubmittedExits] = useState<string[]>([]);
   const confirmed = confirmText.trim() === "EXIT";
   const openRows = positions.filter((row) => row.quantity !== 0);
@@ -921,7 +947,7 @@ function ExitAllDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Exit all positions?</DialogTitle>
+          <DialogTitle ref={headingRef} tabIndex={-1}>Exit all positions?</DialogTitle>
           <DialogDescription>
             {practice
               ? `This requests an opposite order for every open Practice position (${positionCount}). A refusal is shown on that row.`
@@ -970,7 +996,13 @@ function ExitAllDialog({
             ) : (
               <span className="flex min-w-0 items-center gap-2">
                 <OutcomeCopy message={failure.message} />
-                {failure.limitExit && <LimitExitButton position={failure.limitExit} />}
+                {failure.limitExit && <LimitExitButton
+                  position={failure.limitExit}
+                  returnsFocus
+                  onTicketOpened={(openerId) => {
+                    ticketOpenerRef.current = openerId;
+                  }}
+                />}
               </span>
             )}
           </div>
