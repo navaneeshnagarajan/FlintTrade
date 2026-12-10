@@ -252,8 +252,15 @@ jobs:
     # auto-attested; Identity H8 remains required for real external contributors.
     if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name != github.repository }}
     steps:
+      # Base commit only: the check script and CLA config must not come from the PR head.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 }   # full history for GPG signature verification
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0   # full history for GPG signature verification
+      - name: Fetch pull request head commits for signature verification
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "3.14.10" }
       - run: pip install --require-hashes -r supply-chain/audit-tooling.lock
@@ -261,4 +268,6 @@ jobs:
       - run: python scripts/check-cla-gpg-binding.py
         env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLA_CONFIG_PATH: ${{ github.workspace }}/.github/cla-config.yml
           GITHUB_BASE_REF: ${{ github.base_ref }}

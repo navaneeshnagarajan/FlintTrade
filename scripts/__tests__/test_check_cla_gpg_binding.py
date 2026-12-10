@@ -7,7 +7,9 @@ cursor[bot] squash-merge must not treat the merger as a CLA subject.
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
+import subprocess
 
 import pytest
 import yaml
@@ -147,3 +149,70 @@ def test_repo_owner_without_auto_attested_entry_does_not_skip(monkeypatch, tmp_p
 
     assert checker.main() == 1
     assert "missing_gpg_fingerprint" in capsys.readouterr().err
+
+
+@pytest.mark.unit
+def test_config_path_from_env_wins_over_the_checked_out_copy(monkeypatch, tmp_path, capsys) -> None:
+    checker = _load_checker()
+    _clear_author_env(monkeypatch)
+    head_config = tmp_path / "head" / "cla-config.yml"
+    head_config.parent.mkdir()
+    head_config.write_text("contributors:\n" + _ATTESTED_PERSON.replace("listed-maintainer", "fork-author"), encoding="utf-8")
+    base_config = tmp_path / "base" / "cla-config.yml"
+    base_config.parent.mkdir()
+    base_config.write_text("contributors: []\n", encoding="utf-8")
+    monkeypatch.setattr(checker, "CLA_CONFIG", head_config)
+    monkeypatch.setenv("CLA_CONFIG_PATH", str(base_config))
+    monkeypatch.setenv("PR_AUTHOR", "fork-author")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+
+    assert checker.main() == 1
+    assert "unsigned_cla" in capsys.readouterr().err
+
+
+def _cla_job() -> dict:
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "supply-chain.yml").read_text(encoding="utf-8"))
+    return workflow["jobs"]["cla-gpg-binding"]
+
+
+@pytest.mark.unit
+def test_supply_chain_cla_job_checks_out_the_base_commit() -> None:
+    steps = _cla_job()["steps"]
+    checkouts = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]
+    assert len(checkouts) == 1
+    assert checkouts[0]["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    runs = [s for s in steps if "check-cla-gpg-binding.py" in str(s.get("run", ""))]
+    assert len(runs) == 1
+    assert "python scripts/check-cla-gpg-binding.py" in runs[0]["run"]
+    assert runs[0]["env"]["CLA_CONFIG_PATH"] == "${{ github.workspace }}/.github/cla-config.yml"
+    assert runs[0]["env"]["PR_HEAD_SHA"] == "${{ github.event.pull_request.head.sha }}"
+    fetch = [s for s in steps if "pull/" in str(s.get("run", "")) and "/head" in str(s.get("run", ""))]
+    assert len(fetch) == 1
+
+
+def _git(cwd, *args: str) -> str:
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.test"}
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env={**os.environ, **env}).stdout.strip()
+
+
+@pytest.mark.unit
+def test_commit_range_uses_the_pull_request_head_when_checked_out_at_base(monkeypatch, tmp_path) -> None:
+    checker = _load_checker()
+    _git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "a").write_text("a")
+    _git(tmp_path, "add", "a")
+    _git(tmp_path, "commit", "-q", "-m", "base")
+    base = _git(tmp_path, "rev-parse", "HEAD")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", base)
+    _git(tmp_path, "checkout", "-q", "-b", "pr")
+    (tmp_path / "b").write_text("b")
+    _git(tmp_path, "add", "b")
+    _git(tmp_path, "commit", "-q", "-m", "pr commit")
+    pr_head = _git(tmp_path, "rev-parse", "HEAD")
+    _git(tmp_path, "checkout", "-q", "main")
+
+    monkeypatch.setattr(checker, "REPO", tmp_path)
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    monkeypatch.setenv("PR_HEAD_SHA", pr_head)
+
+    assert checker._commit_range() == [pr_head]
