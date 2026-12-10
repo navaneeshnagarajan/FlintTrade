@@ -1542,7 +1542,7 @@ def test_gated_verb_write_keeps_raw_account_id_out_of_logs(flask_app, monkeypatc
     assert account_ref(raw_account) in caplog.text
 
 
-PRACTICE_NO_LIVE_PRICE = "No live price. Connect a broker to trade in Practice."
+PRACTICE_NO_LIVE_PRICE = "No live price for {symbol}. Connect a broker."
 NO_LIVE_PRICE_FOR_NIFTY = "No live price for NIFTY. Market orders need a live price from a connected broker."
 
 
@@ -1584,7 +1584,7 @@ def test_marked_live_price_without_a_broker_is_refused(flask_app, client, monkey
     resp = _place_practice_ltp(client)
 
     assert resp.status_code == 400
-    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE.format(symbol="NIFTY")
     sandbox.place_order.assert_not_called()
 
 
@@ -1596,7 +1596,7 @@ def test_marked_live_price_with_an_expired_broker_is_refused(flask_app, client, 
     resp = _place_practice_ltp(client)
 
     assert resp.status_code == 400
-    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE.format(symbol="NIFTY")
     sandbox.place_order.assert_not_called()
 
 
@@ -1625,7 +1625,7 @@ def test_practice_agent_live_price_without_a_broker_is_refused(flask_app, client
     )
 
     assert resp.status_code == 400
-    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE
+    assert resp.get_json()["message"] == PRACTICE_NO_LIVE_PRICE.format(symbol="NIFTY")
     sandbox.place_order.assert_not_called()
 
 

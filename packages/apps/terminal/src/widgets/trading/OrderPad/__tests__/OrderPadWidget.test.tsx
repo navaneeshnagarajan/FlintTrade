@@ -106,7 +106,7 @@ vi.mock("jotai", async () => {
 // ---------------------------------------------------------------------------
 
 import OrderPadWidget, { stepQuantityOnLotGrid } from "../OrderPadWidget";
-import { PRACTICE_NO_LIVE_PRICE } from "@/lib/practicePrice";
+import { practiceNoLivePrice } from "@/lib/practicePrice";
 import { OrderApiError, placeOrder, getPositionbook, getSymbol, searchSymbol } from "@/services/api";
 import { OrderPreflightRefusal } from "@/services/orderPreflightRefusal";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
@@ -962,10 +962,11 @@ describe("OrderPadWidget", () => {
 
   it("shows the Practice no-live-price refusal in the ticket error line", async () => {
     selectedMode.current = "practice";
+    const refusal = practiceNoLivePrice("NIFTY");
     mockPlaceOrder.mockRejectedValueOnce(new OrderApiError(
-      PRACTICE_NO_LIVE_PRICE,
+      refusal,
       400,
-      { status: "error", message: PRACTICE_NO_LIVE_PRICE },
+      { status: "error", message: refusal },
     ));
     render(<OrderPadWidget {...defaultProps} />);
     await screen.findByText("Lot 1 · Max 1,800 per order");
@@ -975,8 +976,8 @@ describe("OrderPadWidget", () => {
     }));
 
     const line = await screen.findByRole("alert");
-    expect(line).toHaveTextContent(PRACTICE_NO_LIVE_PRICE);
-    expect(PRACTICE_NO_LIVE_PRICE).toBe("No live price. Connect a broker to trade in Practice.");
+    expect(line).toHaveTextContent("No live price for NIFTY. Connect a broker.");
+    expect(line).not.toHaveTextContent("{symbol}");
     expect(screen.queryByTestId("order-pad-status-unknown")).not.toBeInTheDocument();
   });
 

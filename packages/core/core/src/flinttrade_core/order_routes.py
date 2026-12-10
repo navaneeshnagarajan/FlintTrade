@@ -3127,7 +3127,10 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
         trigger_price = 0.0
 
     if _unverified_practice_ltp(body, order_type):
-        return jsonify({"status": "error", "message": PRACTICE_NO_LIVE_PRICE}), 400
+        symbol = str(body.get("symbol") or "").strip().upper() or "this symbol"
+        return jsonify(
+            {"status": "error", "message": PRACTICE_NO_LIVE_PRICE.format(symbol=symbol)}
+        ), 400
     fill = _resolve_practice_market_fill(body, price=price, order_type=order_type)
     if isinstance(fill, str):
         return jsonify({"status": "error", "message": fill}), 400
