@@ -1009,7 +1009,7 @@ With example data, Terminal → Scalper, **Buy CE**, **Sell**, and **1-CLICK**
 stay off, as Settings → Telegram
 **Test Send** stays off on example data. They never open Confirm Order and never place.
 Helper: `Orders are blocked for Example. Switch to Practice or Live with a broker connected to trade.` **1-CLICK**
-stays OFF and disabled; its title is `One-click is unavailable for Example`. Sample quote preview is allowed; there is no Confirm
+stays OFF and disabled; its title is `One-click is unavailable in Example.`. Sample quote preview is allowed; there is no Confirm
 BUY / Confirm SELL chrome. Practice and Live open Confirm only
 when the Mode allows it and a gateway is configured. The
 backend refuses an example-data order if the UI slips.
