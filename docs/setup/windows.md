@@ -130,16 +130,16 @@ not cross-platform proof.
 
 ## Source development (advanced)
 
-Requires: Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm 10.34.5, Git, and
+Requires: Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm, Git, and
 optionally Rust. Those floors come from `[requirements]` in `flint.toml`, which
 is the single source of truth for them.
 `make` is **not** required and is not available on Windows — use
 `python scripts/ft.py <target>` instead.
 
-pnpm is pinned in the root `package.json` `packageManager` field, so install it
-directly (`npm install -g pnpm@10.34.5`) — Corepack still works if your Node
-bundles it, but Node dropped Corepack in 25.0.0, so it is an optional
-accelerator rather than a prerequisite.
+The pnpm version is the one in the `packageManager` field of the root
+`package.json`. Install that version directly with
+`npm install -g pnpm@<version>`. Corepack also works if your Node bundles it.
+Node dropped Corepack in 25.0.0, so it is optional.
 
 To run the built web app from source:
 

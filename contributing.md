@@ -37,14 +37,14 @@ the file and the disagreeing value — when a tracked surface drifts from it.
 `uv` and `pnpm` install cleanly on Linux, macOS, and Windows; follow each tool's
 own cross-platform instructions.
 
-The repo pins **pnpm 10.34.5** in the `packageManager` field of the root
+The repo pins pnpm in the `packageManager` field of the root
 `package.json`, integrity-hashed, and `packageManagerStrictVersion` in
 `pnpm-workspace.yaml` turns a mismatch into an error rather than a warning. Any
 of these gets you that version:
 
 ```bash
-npm install -g pnpm@10.34.5   # explicit install, works on every Node version
-pnpm --version                # must print 10.34.5
+npm install -g pnpm@<version>  # the version in packageManager; works on every Node version
+pnpm --version                 # must print that version
 ```
 
 ```bash
@@ -55,7 +55,7 @@ Corepack is an accelerator, not a prerequisite. Node unbundled it in 25.0.0, so
 on a current Node there is no `corepack` binary to enable and the command simply
 fails — install pnpm directly instead. `scripts/ft.py` already resolves whichever
 you have, trying Corepack, then a pinned `pnpm` on `PATH`, then
-`npx --yes pnpm@10.34.5`.
+`npx --yes pnpm@<version>` with the pinned version.
 
 > All pnpm settings live in `pnpm-workspace.yaml`. From pnpm 10 onwards `.npmrc`
 > is read for registry and auth keys only, so a resolution setting parked there
