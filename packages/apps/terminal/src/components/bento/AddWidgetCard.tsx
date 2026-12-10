@@ -53,7 +53,7 @@ export function AddWidgetCard({ onClick }: AddWidgetCardProps) {
       </span>
       <span
         style={{
-          fontSize: "11px",
+          fontSize: "12px",
           fontWeight: 500,
           letterSpacing: "0.04em",
           textTransform: "uppercase",

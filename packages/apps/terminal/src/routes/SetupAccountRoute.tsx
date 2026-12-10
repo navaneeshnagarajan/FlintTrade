@@ -742,7 +742,7 @@ function TotpDisplay({
             <AlertTriangle className="size-3.5" />
             Heads up — 2FA is a one-way step
           </p>
-          <p className="text-[11px] text-text-secondary leading-relaxed">
+          <p className="text-xs text-text-secondary leading-relaxed">
             Your account is already created on this machine. Once you continue
             and scan the QR, you cannot come back to change your username,
             email, or password without signing in first. To delete the account,
@@ -763,7 +763,7 @@ function TotpDisplay({
         {escapeAction === "reset-2fa" ? (
           <div className="rounded-lg border border-border-default p-3 space-y-2">
             <p className="text-xs text-text-primary font-medium">Enrol — confirm with your password</p>
-            <p className="text-[11px] text-text-muted">
+            <p className="text-xs text-text-muted">
               A fresh QR replaces any previous authenticator seed.
             </p>
             <Input
@@ -804,7 +804,7 @@ function TotpDisplay({
             </Button>
           </div>
         )}
-        <p className="text-[11px] text-text-muted text-right">
+        <p className="text-xs text-text-muted text-right">
           Example and Practice work with your password only. Enrol the
           authenticator before unlocking Live.
         </p>
@@ -865,7 +865,7 @@ function TotpDisplay({
               // cannot scan its own screen — without this key those users had
               // no path through 2FA at all.
               <div className="w-full space-y-1">
-                <p className="text-[11px] uppercase tracking-wide text-text-muted text-center">
+                <p className="text-xs uppercase tracking-wide text-text-muted text-center">
                   Manual entry key
                 </p>
                 <p

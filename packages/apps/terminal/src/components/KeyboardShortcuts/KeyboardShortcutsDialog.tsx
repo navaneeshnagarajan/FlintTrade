@@ -203,7 +203,7 @@ function KeyBadge({ token, mac }: KeyBadgeProps) {
     <kbd
       className={cn(
         "inline-flex items-center justify-center rounded border border-border-default",
-        "bg-surface-base text-text-secondary font-mono text-[11px] leading-none",
+        "bg-surface-base text-text-secondary font-mono text-xs leading-none",
         "select-none shrink-0",
         isSingleChar ? "h-5 min-w-5 px-1.5" : "h-5 px-2",
       )}

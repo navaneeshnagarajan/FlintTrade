@@ -7,8 +7,8 @@
 /* ---------- Typography roles ----------
    One class per role so page chrome shares a single type scale:
    page title 20/28, section title 16/24, card title 14/20, prose 14/22,
-   body (text-xs) 13px, caption 12/16, overline 11/16. Body copy stays at
-   least 13px on the default font scale. */
+   body (text-xs) 12px, caption 12/16, overline 12/16. Body copy stays at
+   least 12px on the default font scale. */
 @utility ft-text-page-title {
   font-family: var(--font-heading);
   font-size: 1.25rem;
@@ -36,43 +36,47 @@
   line-height: 1rem;
 }
 @utility ft-text-overline {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+@utility ft-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Base variables (shadcn/ui compat) ---------- */
 @layer base {
   :root {
-    --radius: 0.5rem;
+    --radius: 0.25rem;
     --background: 240 10% 3.9%;
     --foreground: 240 5% 89%;
     --card: 240 8% 8.5%;
     --card-foreground: 240 5% 89%;
     --popover: 240 8% 11%;
     --popover-foreground: 240 5% 89%;
-    --primary: 217 91% 60%;
+    --primary: 211 100% 68%;
     --primary-foreground: 0 0% 100%;
     --secondary: 240 5% 15%;
     --secondary-foreground: 240 5% 89%;
     --muted: 240 5% 15%;
-    --muted-foreground: 240 5% 64%;
+    --muted-foreground: 212 9% 58%;
     --accent: 240 5% 15%;
     --accent-foreground: 240 5% 89%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --border: 240 8% 18%;
     --input: 240 8% 18%;
-    --ring: 217 91% 60%;
+    --ring: 211 100% 68%;
     --chart-1: 217 91% 60%;
     --chart-2: 142 71% 45%;
     --chart-3: 0 84% 60%;
     --chart-4: 48 96% 53%;
     --chart-5: 280 65% 60%;
-    --text-2xl: clamp(20px, 2vw, 24px);
-    --text-lg: clamp(16px, 1.5vw, 18px);
+    --text-2xl: 20px;
+    --text-lg: 15px;
 
     /* User font scale (Settings → General → Font Size). Resolved from the
        `data-font-scale` attribute on <html> — see the overrides further down.
@@ -80,9 +84,9 @@
        chrome keep their fixed scale. Line heights stay proportional because
        Tailwind v4 line-height tokens are unitless ratios. */
     --ft-font-scale: 1;
-    --text-xs: calc(0.8125rem * var(--ft-font-scale, 1));
-    --text-sm: calc(0.875rem * var(--ft-font-scale, 1));
-    --text-base: calc(1rem * var(--ft-font-scale, 1));
+    --text-xs: max(12px, calc(0.75rem * var(--ft-font-scale, 1)));
+    --text-sm: max(12px, calc(0.8125rem * var(--ft-font-scale, 1)));
+    --text-base: calc(0.9375rem * var(--ft-font-scale, 1));
 
     /* Glass Adaptive surfaces */
     --glass-base: #08080e;
@@ -102,54 +106,60 @@
     --glass-hover-border: rgba(255, 255, 255, 0.09);
     --glass-hover-inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 
-    /* Surface defaults (overridden by theme CSS files) */
-    --color-surface-base: #0a0a0f;
-    --color-surface-card: #16161f;
-    --color-surface-elevated: #1e1e28;
-    --color-surface-hover: #24242e;
+    /* Surface defaults (overridden by themeStore.applyTheme) */
+    --color-surface-base: #0a0c0f;
+    --color-surface-card: #0f1216;
+    --color-surface-elevated: #161a1f;
+    --color-surface-hover: #1c2127;
     --color-surface-active: #2e2e3a;
     --color-surface-stripe: #0e0e16;
-    --color-border-default: #2a2a3a;
-    --color-border-subtle: #1e1e2e;
+    --color-border-default: #2f3842;
+    --color-border-subtle: #232a31;
     --color-border-strong: #3a3a4a;
-    --color-text-primary: #e4e4e7;
-    /* Secondary copy must stay brighter than muted copy on dark surfaces. */
-    --color-text-secondary: #a6a6b8;
-    --color-text-muted: #8a8aa2;
-    --color-text-disabled: #55556e;
-    /* Venue chips. Disabled and warning ink fail 4.5:1 on both Graphite surfaces. */
+    --color-border-control: #5b6672;
+    --color-text-primary: #e7eaee;
+    --color-text-secondary: #aab2bb;
+    --color-text-muted: #8a939d;
+    --color-text-disabled: #8a939d;
     --color-ticker-venue: #f4f4f8;
-    /* Practice chip. Amber-400 fails on the light wash; the light theme uses a darker amber. */
-    --color-practice-chip: #ffb900;
-    /* Live chip. Dark chrome keeps the profit green; light chrome darkens it. */
-    --color-live-chip: #22c55e;
-    /* Brand accent fallback before themeStore.applyTheme() writes the live value. */
-    --color-accent: #22c55e;
+    --color-mode-example: #aab2bb;
+    --color-mode-practice: #f5b041;
+    --color-mode-live: #ff5c5c;
+    --color-practice-chip: var(--color-mode-practice);
+    --color-live-chip: var(--color-mode-live);
+    --color-accent: #5aa9ff;
     --color-accent-text: #ffffff;
-    --color-profit: #22c55e;
-    /* Scoped opaque action defaults before theme hydration. State mixes move
-       away from the stable foreground, unlike alpha/brightness on the control. */
-    --color-profit-action: var(--color-profit);
-    --color-profit-foreground: #0a0a0f;
-    --color-profit-hover: color-mix(in srgb, var(--color-profit-action) 90%, #ffffff);
-    --color-profit-pressed: color-mix(in srgb, var(--color-profit-action) 80%, #ffffff);
+    --color-buy: #167a47;
+    --color-buy-foreground: #ffffff;
+    --color-sell: #c93838;
+    --color-sell-foreground: #ffffff;
+    --color-profit: #3ecf8e;
+    /* Action fills stay on buy and sell. State mixes move away from the label. */
+    --color-profit-action: var(--color-buy);
+    --color-profit-foreground: #ffffff;
+    --color-profit-hover: color-mix(in srgb, var(--color-profit-action) 90%, #0a0a0f);
+    --color-profit-pressed: color-mix(in srgb, var(--color-profit-action) 80%, #0a0a0f);
     --color-confirmation: var(--color-accent);
     --color-confirmation-foreground: #0a0a0f;
     --color-confirmation-hover: color-mix(in srgb, var(--color-confirmation) 90%, #ffffff);
     --color-confirmation-pressed: color-mix(in srgb, var(--color-confirmation) 80%, #ffffff);
-    --color-loss-action: #991b1b;
+    --color-loss-action: var(--color-sell);
     --color-loss-foreground: #ffffff;
     --color-loss-hover: color-mix(in srgb, var(--color-loss-action) 90%, #0a0a0f);
     --color-loss-pressed: color-mix(in srgb, var(--color-loss-action) 80%, #0a0a0f);
-    --color-loss: #ef4444;
-    --color-warning: #eab308;
+    --color-loss: #ff6b6b;
+    --color-warning: #f5b041;
+    --chart-grid: #171c22;
+    --chart-up: #2fb57a;
+    --chart-down: #e5534b;
     --color-bullish-bg: rgba(34, 197, 94, 0.10);
     --color-bullish-border: rgba(34, 197, 94, 0.30);
     --color-bullish-text: #22c55e;
     --color-bearish-bg: rgba(239, 68, 68, 0.10);
     --color-bearish-border: rgba(239, 68, 68, 0.30);
     --color-bearish-text: #ef4444;
-    --color-atm-bg: rgba(234, 179, 8, 0.08);
+    --color-atm-bg: #1a2027;
+    --color-itm-bg: #12171c;
     --color-atm-border: rgba(234, 179, 8, 0.30);
     --color-atm-text: #eab308;
     --color-neutral-bg: rgba(59, 130, 246, 0.10);
@@ -165,15 +175,22 @@
     --shadow-floating: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
 
     /* Typography scale (data sizes multiply by the user font scale) */
-    --data-hero: calc(2.25rem * var(--ft-font-scale, 1));
+    --data-hero: calc(1.25rem * var(--ft-font-scale, 1));
     --data-primary: calc(1.25rem * var(--ft-font-scale, 1));
     --data-cell: calc(0.8125rem * var(--ft-font-scale, 1));
-    --title-route: 1.5rem;
-    --title-section: 1.125rem;
+    --title-route: 1.25rem;
+    --title-section: 0.9375rem;
     --title-card: 0.9375rem;
 
     /* App shell and page layout (4-pt spacing scale) */
-    --ft-topbar-height: 44px;
+    --ft-topbar-height: 36px;
+    --ft-shell-h: 36px;
+    --ft-status-h: 24px;
+    --ft-tabbar-h: 28px;
+    --ft-toolbar-h: 32px;
+    --ft-row-h: 28px;
+    --ft-row-h-compact: 24px;
+    --ft-control-h: 28px;
     --ft-sidebar-width: 224px;
     --ft-sidebar-rail-width: 56px;
     --ft-page-gutter: 24px;
@@ -197,34 +214,43 @@
      themeStore.applyTheme() overrides these once React initialises. */
   @media (prefers-color-scheme: light) {
     :root {
-      --color-surface-base: #f8f8fa;
+      --color-surface-base: #f3f4f6;
       --color-surface-card: #ffffff;
-      --color-surface-elevated: #f0f0f5;
-      --color-surface-hover: #e8e8f0;
-      --color-border-default: #d0d0da;
-      --color-text-primary: #18181b;
-      --color-text-secondary: #52525b;
-      --color-text-muted: #6b6b74;
-      --color-text-disabled: #a1a1aa;
+      --color-surface-elevated: #f7f8fa;
+      --color-surface-hover: #eef0f3;
+      --color-border-default: #cdd2d8;
+      --color-border-subtle: #e1e4e8;
+      --color-border-control: #858e99;
+      --color-text-primary: #111418;
+      --color-text-secondary: #3d4550;
+      --color-text-muted: #5b6470;
+      --color-text-disabled: #5b6470;
       --color-ticker-venue: #1a1a1e;
-      --color-practice-chip: #6b4500;
-      --color-live-chip: #0f5c2c;
-      --color-accent: #166534;
+      --color-mode-example: #3d4550;
+      --color-mode-practice: #8a5a00;
+      --color-mode-live: #b3261e;
+      --color-practice-chip: var(--color-mode-practice);
+      --color-live-chip: var(--color-mode-live);
+      --color-accent: #1859ac;
       --color-accent-text: #ffffff;
-      /* WCAG AA contrast on white backgrounds — safer contrast margin */
-      --color-profit: #15803d;
+      --color-profit: #0e6e3d;
       --color-profit-foreground: #ffffff;
       --color-profit-hover: color-mix(in srgb, var(--color-profit-action) 90%, #0a0a0f);
       --color-profit-pressed: color-mix(in srgb, var(--color-profit-action) 80%, #0a0a0f);
       --color-confirmation-foreground: #ffffff;
       --color-confirmation-hover: color-mix(in srgb, var(--color-confirmation) 90%, #0a0a0f);
       --color-confirmation-pressed: color-mix(in srgb, var(--color-confirmation) 80%, #0a0a0f);
-      --color-loss-action: #991b1b;
+      --color-loss-action: var(--color-sell);
       --color-loss-foreground: #ffffff;
       --color-loss-hover: color-mix(in srgb, var(--color-loss-action) 90%, #0a0a0f);
       --color-loss-pressed: color-mix(in srgb, var(--color-loss-action) 80%, #0a0a0f);
-      --color-loss: #b91c1c;
-      --color-warning: #92400e;
+      --color-loss: #c62828;
+      --color-warning: #8a5a00;
+      --color-atm-bg: #eaf1fb;
+      --color-itm-bg: #f6f8fb;
+      --chart-grid: #eef0f3;
+      --chart-up: #13985a;
+      --chart-down: #d64541;
       --color-bullish-text: #166534;
       --color-bearish-text: #991b1b;
       --color-atm-text: #92400e;
@@ -233,16 +259,17 @@
       --color-neutral-text: #1d4ed8;
       --color-info: #0369a1;
       --color-surface-floating: #ffffff;
-      --shadow-raised: 0 1px 3px rgba(0,0,0,0.08);
+      --shadow-raised: none;
       --shadow-elevated: 0 4px 12px rgba(0,0,0,0.12);
       --shadow-floating: 0 8px 24px rgba(0,0,0,0.16);
     }
   }
 
   html.theme-light {
-    --color-accent: #166534;
+    --color-accent: #1859ac;
+    --color-profit: #0e6e3d;
     --color-info: #0369a1;
-    --color-warning: #92400e;
+    --color-warning: #8a5a00;
     --color-bullish-text: #166534;
     --color-bearish-text: #991b1b;
     --color-atm-text: #92400e;
@@ -250,8 +277,18 @@
     --color-otm-text: #9a3412;
     --color-neutral-text: #1d4ed8;
     --color-ticker-venue: #1a1a1e;
-    --color-practice-chip: #6b4500;
-    --color-live-chip: #0f5c2c;
+    --color-mode-example: #3d4550;
+    --color-mode-practice: #8a5a00;
+    --color-mode-live: #b3261e;
+    --color-practice-chip: var(--color-mode-practice);
+    --color-live-chip: var(--color-mode-live);
+    --color-border-control: #858e99;
+    --color-text-disabled: #5b6470;
+    --color-atm-bg: #eaf1fb;
+    --color-itm-bg: #f6f8fb;
+    --chart-grid: #eef0f3;
+    --chart-up: #13985a;
+    --chart-down: #d64541;
   }
 
   /* shadcn/ui HSL tokens for light mode (when .dark class is removed) */
@@ -262,19 +299,19 @@
     --card-foreground: 240 10% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 10%;
-    --primary: 142 71% 35%;
+    --primary: 213 76% 42%;
     --primary-foreground: 0 0% 100%;
     --secondary: 240 5% 92%;
     --secondary-foreground: 240 10% 10%;
     --muted: 240 5% 92%;
-    --muted-foreground: 240 4% 42%;
+    --muted-foreground: 214 10% 40%;
     --accent: 240 5% 92%;
     --accent-foreground: 240 10% 10%;
     --destructive: 0 74% 35%;
     --destructive-foreground: 0 0% 100%;
     --border: 240 6% 82%;
     --input: 240 6% 82%;
-    --ring: 142 71% 35%;
+    --ring: 213 76% 42%;
   }
 }
 
@@ -366,6 +403,7 @@ html.theme-light .text-blue-500 {
   --color-border-default: var(--color-border-default);
   --color-border-subtle: var(--color-border-subtle);
   --color-border-strong: var(--color-border-strong);
+  --color-border-control: var(--color-border-control);
 
   /* --- Text colors (read from :root, themeable) --- */
   --color-text-primary: var(--color-text-primary);
@@ -375,6 +413,13 @@ html.theme-light .text-blue-500 {
   --color-ticker-venue: var(--color-ticker-venue);
   --color-practice-chip: var(--color-practice-chip);
   --color-live-chip: var(--color-live-chip);
+  --color-mode-example: var(--color-mode-example);
+  --color-mode-practice: var(--color-mode-practice);
+  --color-mode-live: var(--color-mode-live);
+  --color-buy: var(--color-buy);
+  --color-buy-foreground: var(--color-buy-foreground);
+  --color-sell: var(--color-sell);
+  --color-sell-foreground: var(--color-sell-foreground);
 
   /* --- Trading semantic colors (read from :root, themeable) --- */
   --color-profit: var(--color-profit);
@@ -403,6 +448,7 @@ html.theme-light .text-blue-500 {
   --color-bearish-text: var(--color-bearish-text);
 
   --color-atm-bg: var(--color-atm-bg);
+  --color-itm-bg: var(--color-itm-bg);
   --color-atm-border: var(--color-atm-border);
   --color-atm-text: var(--color-atm-text);
 
@@ -508,3 +554,31 @@ html.theme-light .text-blue-500 {
 
 /* ---------- Balanced headings ---------- */
 h1, h2, h3 { text-wrap: balance; }
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+button[aria-disabled="true"],
+input[aria-disabled="true"],
+select[aria-disabled="true"],
+textarea[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 1;
+  background-color: var(--color-surface-card);
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-default);
+}
+
+button:disabled:hover,
+input:disabled:hover,
+select:disabled:hover,
+textarea:disabled:hover,
+button[aria-disabled="true"]:hover,
+input[aria-disabled="true"]:hover,
+select[aria-disabled="true"]:hover,
+textarea[aria-disabled="true"]:hover {
+  background-color: var(--color-surface-card);
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-default);
+}

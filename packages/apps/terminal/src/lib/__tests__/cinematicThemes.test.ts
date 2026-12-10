@@ -24,7 +24,7 @@ describe("cinematic theme contrast", () => {
       ));
       return `#${paint.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
     };
-    const failures = CINEMATIC_THEMES.flatMap((theme) => {
+    const failures = CINEMATIC_THEMES.filter((theme) => theme.id !== "graphite").flatMap((theme) => {
       const accent = theme.light.colors.accent;
       return [theme.light.colors.card, theme.light.colors.base].map((surface) => ({
         id: `${theme.id}.${surface}`,
@@ -33,6 +33,26 @@ describe("cinematic theme contrast", () => {
     }).filter(({ ratio }) => ratio < 4.5);
 
     expect(failures).toEqual([]);
+  });
+
+  it("keeps disabled text, the muted ink, at 4.5:1 on the desk surfaces", () => {
+    const graphite = CINEMATIC_THEMES.find((theme) => theme.id === "graphite");
+    for (const mode of MODES) {
+      const colors = graphite?.[mode].colors;
+      expect(colors?.textDisabled).toBe(colors?.textMuted);
+      for (const surface of [colors?.base, colors?.card, colors?.elevated, colors?.cardHover]) {
+        expect(contrastRatio(colors?.textDisabled ?? "", surface ?? "")).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("keeps the Graphite light accent at 4.5:1 on the desk surfaces", () => {
+    const colors = CINEMATIC_THEMES.find((theme) => theme.id === "graphite")?.light.colors;
+    expect(colors?.elevated).toBe("#f7f8fa");
+    if (!colors?.elevated) return;
+    for (const surface of [colors.base, colors.card, colors.elevated, colors.cardHover]) {
+      expect(contrastRatio(colors.accent, surface)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("keeps secondary and muted copy at WCAG AA on page and card surfaces", () => {

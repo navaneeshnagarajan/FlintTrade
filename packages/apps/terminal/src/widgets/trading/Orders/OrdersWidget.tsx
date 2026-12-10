@@ -23,6 +23,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { CHART_ORDER_SOURCE } from "@/widgets/analysis/Chart/chartOrderDispatch";
 import { useOrders } from "@/hooks/useOrders";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/services/queryKeys";
@@ -837,6 +838,14 @@ function OrdersWidget(_props: WidgetProps) {
             </span>
           );
         },
+      },
+      {
+        id: "source",
+        header: "Source",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-xs">{row.original.strategy === CHART_ORDER_SOURCE ? "Chart" : "—"}</span>
+        ),
       },
     ],
     [canManageOrders, isExplore, actionPending, currentIdentity, pendingCancelIds, unknownSubmits, cachedPositions],

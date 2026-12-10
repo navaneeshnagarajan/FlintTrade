@@ -69,7 +69,7 @@ export function SpotPricePane({ symbol, spotExchange, interval, dataScope }: Spo
         layout: {
           background: { color: "transparent" },
           fontFamily: "Inter, system-ui, sans-serif",
-          fontSize: 11,
+          fontSize: 12,
         },
         timeScale: { timeVisible: true, secondsVisible: false },
       },
@@ -101,7 +101,7 @@ export function SpotPricePane({ symbol, spotExchange, interval, dataScope }: Spo
       layout: {
         background: { color: "transparent" },
         fontFamily: "Inter, system-ui, sans-serif",
-        fontSize: 11,
+        fontSize: 12,
       },
       timeScale: { timeVisible: true, secondsVisible: false },
     });

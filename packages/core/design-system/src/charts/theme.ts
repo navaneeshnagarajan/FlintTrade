@@ -114,7 +114,7 @@ export interface FlintLightweightChartTheme {
 }
 
 const CROSSHAIR_NORMAL = 0;
-const LINE_DOTTED = 1;
+const LINE_SOLID = 0;
 const LINE_DASHED = 2;
 const TRACKING_EXIT_ON_NEXT_TAP = 1;
 
@@ -161,8 +161,8 @@ export function createFlintLightweightChartTheme(
       },
     },
     grid: {
-      vertLines: { color: withAlpha(palette.grid, 0.48), style: LINE_DOTTED, visible: true },
-      horzLines: { color: withAlpha(palette.grid, 0.54), style: LINE_DOTTED, visible: true },
+      vertLines: { color: palette.grid, style: LINE_SOLID, visible: true },
+      horzLines: { color: palette.grid, style: LINE_SOLID, visible: true },
     },
     crosshair: {
       mode: CROSSHAIR_NORMAL,
@@ -236,8 +236,8 @@ export function createFlintLightweightChartTheme(
       downColor: palette.down,
       borderUpColor: palette.up,
       borderDownColor: palette.down,
-      wickUpColor: withAlpha(palette.up, 0.92),
-      wickDownColor: withAlpha(palette.down, 0.92),
+      wickUpColor: palette.up,
+      wickDownColor: palette.down,
     },
     volume: {
       priceFormat: { type: "volume" },
