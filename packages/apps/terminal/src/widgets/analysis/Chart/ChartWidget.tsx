@@ -116,8 +116,6 @@ import {
   ChartOrderEntryGroup,
   ChartOrdersRail,
   ChartScalePlus,
-  ChartStudiesMenu,
-  UnbuiltStudyItems,
   type ChartOrderChromeProps,
 } from "./ChartOrderChrome";
 import { oneClickBlockReason, studiesPlacement } from "./chartOrderEntry";
@@ -1588,13 +1586,6 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain bg-surface-card border-border-default text-text-primary">
-            {studiesPlacement(workspaceWidth) === "merged" && (
-              <>
-                <DropdownMenuLabel className="text-xs text-text-muted uppercase tracking-wider px-2 py-1">Studies</DropdownMenuLabel>
-                <UnbuiltStudyItems />
-                <DropdownMenuSeparator className="bg-border-default" />
-              </>
-            )}
             <DropdownMenuLabel className="text-xs text-text-muted uppercase tracking-wider px-2 py-1">Overlays</DropdownMenuLabel>
             <DropdownMenuCheckboxItem checked={indicators.showEMA20} onCheckedChange={(v) => toggleIndicator("showEMA20", v)} className="text-xs gap-2">
               <span className="w-2 h-2 rounded-full bg-blue-500 inline-block shrink-0" />EMA
@@ -1829,7 +1820,6 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {studiesPlacement(workspaceWidth) === "separate" ? <ChartStudiesMenu /> : null}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

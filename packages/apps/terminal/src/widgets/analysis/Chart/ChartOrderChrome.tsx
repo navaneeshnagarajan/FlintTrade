@@ -4,12 +4,6 @@ import { Info, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -54,39 +48,6 @@ export function ChartOrderChrome(props: ChartOrderChromeProps) {
       <ChartScalePlus {...props} />
       <ChartOrdersRail {...props} />
     </>
-  );
-}
-
-export function UnbuiltStudyItems() {
-  return (
-    <>
-      <UnbuiltStudyItem label="Combined premium…" reason={terminalCopy("chart_combined_premium_unavailable")} />
-      <UnbuiltStudyItem label="Market profile (TPO)" reason={terminalCopy("chart_market_profile_unavailable")} />
-    </>
-  );
-}
-
-function UnbuiltStudyItem({ label, reason }: { label: string; reason: string }) {
-  return (
-    <DropdownMenuItem disabled className="flex-col items-start gap-0">
-      <span>{label}</span>
-      <span className="text-xxs text-text-muted">{reason}</span>
-    </DropdownMenuItem>
-  );
-}
-
-export function ChartStudiesMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" className="h-7 px-2 text-xs">
-          Studies
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <UnbuiltStudyItems />
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

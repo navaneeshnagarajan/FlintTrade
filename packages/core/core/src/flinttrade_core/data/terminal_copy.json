@@ -16,8 +16,6 @@
     "chart_stock_orders_off": "Chart order entry is off. Use the order ticket.",
     "chart_one_click_unavailable_example": "One-click is unavailable in Example.",
     "chart_no_bid_ask": "No bid or ask.",
-    "chart_combined_premium_unavailable": "Combined premium is not available yet.",
-    "chart_market_profile_unavailable": "Market profile is not available yet.",
     "chart_shortcuts": "Shortcuts",
     "chart_add_order_at_price": "Add order at price",
     "chart_studies_active": "Studies, {n} active",

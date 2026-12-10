@@ -755,6 +755,36 @@ describe("ChartWidget", () => {
     });
   });
 
+  it.each([1600, 2560])("shows no unbuilt studies in the chart menus at %ipx", async (width) => {
+    const user = userEvent.setup();
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class ResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          resizeCallbacks.push(callback);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+        unobserve = vi.fn();
+      },
+    );
+    render(<ChartWidget />);
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback([
+          { contentRect: { width, height: 900 } } as ResizeObserverEntry,
+        ], {} as ResizeObserver);
+      }
+    });
+
+    await user.click(await screen.findByRole("button", { name: /^(Studies|Indicators)/ }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Overlays")).toBeInTheDocument();
+    expect(within(menu).queryByText(/Combined premium/)).not.toBeInTheDocument();
+    expect(within(menu).queryByText(/Market profile/)).not.toBeInTheDocument();
+  });
+
   it("has a symbol search input", () => {
     render(<ChartWidget />);
     const searchInput = screen.getByPlaceholderText("Search symbol...");
