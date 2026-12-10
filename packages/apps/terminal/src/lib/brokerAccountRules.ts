@@ -11,6 +11,7 @@
  */
 
 import { FtApiError } from "@/services/ftApi.helpers";
+import { terminalCopy } from "@/lib/terminalCopy";
 import type { BrokerAccount } from "@/types/broker";
 
 /** True when `account` may be promoted to the primary / live write default. */
@@ -29,16 +30,16 @@ export interface SignInNotice {
 export function signInNotice(account: BrokerAccount, brokerName: string): SignInNotice | null {
   if (account.sign_in === "rejected") {
     return {
-      status: "Sign-in rejected",
-      line: `${brokerName} rejected the token. Connect again.`,
+      status: terminalCopy("sign_in_rejected_status"),
+      line: terminalCopy("sign_in_rejected_line", { broker: brokerName }),
       disconnectBlocked: null,
     };
   }
   if (account.sign_in === "unconfirmed") {
     return {
-      status: "Sign-in unconfirmed",
-      line: `No reply from ${brokerName}. Reconnect to retry.`,
-      disconnectBlocked: "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+      status: terminalCopy("sign_in_unconfirmed_status"),
+      line: terminalCopy("sign_in_unconfirmed_line", { broker: brokerName }),
+      disconnectBlocked: terminalCopy("sign_in_disconnect_blocked"),
     };
   }
   return null;

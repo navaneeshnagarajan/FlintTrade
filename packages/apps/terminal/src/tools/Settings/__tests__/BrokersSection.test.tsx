@@ -576,7 +576,7 @@ describe("BrokersSection", () => {
     expect(screen.getByText(/Kotak Neo · Connected \(read\)/)).not.toHaveTextContent(/API smoke/i);
     expect(screen.getByText("Kotak Neo · Connected (read) · Read only. Live orders can't be sent to the broker.")).toBeInTheDocument();
     expect(screen.getByText("Dhan · Connected (read)")).toBeInTheDocument();
-    expect(screen.queryByText(/ · connected$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ · Connected$/)).not.toBeInTheDocument();
   });
 
   it("shows the section heading and empty connected-accounts state", async () => {
@@ -1752,7 +1752,7 @@ describe("BrokersSection — rejected and unconfirmed sign-in", () => {
 
     expect(await screen.findByRole("button", { name: /reconnect dhan D1/i })).toBeInTheDocument();
     expect(screen.getByText(/Sign-in unconfirmed/)).toBeInTheDocument();
-    expect(screen.queryByText(/ · connected/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ · Connected/)).not.toBeInTheDocument();
   });
 
   it("shows Connect again on a connected row whose latest sign-in was rejected", async () => {

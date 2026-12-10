@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { terminalCopy } from "@/lib/terminalCopy";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 /** Whole seconds left until `until` (epoch ms), ticking once a second; 0 when it has passed. */
@@ -16,7 +17,7 @@ export function useSecondsUntil(until: number | undefined): number {
 }
 
 export function retryInLine(seconds: number): string {
-  return `Not sent. Retry in ${seconds}s.`;
+  return terminalCopy("reconnect_retry_in", { n: seconds });
 }
 
 interface ReconnectButtonProps {
