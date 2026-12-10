@@ -901,6 +901,15 @@ An option position with no last price is not sent. Square off then reads
 `{symbol}: no last price. Exit now opens a limit ticket.`, and the Exit now
 ticket opens instead.
 
+In Practice, for a position that is not an option, Square off, Exit all and
+the row **Close** send a **MARKET** exit. With no live price, the server
+refuses that exit with HTTP 400 `No live price for {symbol}. Use a limit exit.` Square off
+shows the refusal with a **Limit exit** button, and Exit all lists it on the
+refused position's row with the same button. The row **Close** shows it on a
+full-width line under the position, with no notification. The Practice
+review dialog also shows the refusal. **Limit exit** opens the exit ticket as
+**LIMIT** for the full open quantity, with the price empty.
+
 In Practice, an exit that only reduces a position fills at once at the last
 price when that price is within its limit. It does not need tick capture.
 When tick capture is off and the last price is outside the limit, the exit is
@@ -949,7 +958,10 @@ Entering both SL and Target is refused with `Not placed. Use SL or Target, not b
    with an id starting `SAMPLE-`. That fill stays on the pad and does not
    call the order API.
 7. Close the position from the Positions widget. Practice square-off
-   posts an opposite order to `POST /api/v1/orders/place`. Confirm your
+   posts an opposite order to `POST /api/v1/orders/place`. If a Practice
+   **MARKET** exit has no live price, it is refused with
+   `No live price for {symbol}. Use a limit exit.`, and **Limit exit** opens
+   the exit ticket as **LIMIT** for the full open quantity. Confirm your
    simulated P&L is recorded in the **P&L Monitor** widget. Settings →
    Practice changes virtual capital and square-off times. It does not
    place an order.
@@ -1009,7 +1021,7 @@ With example data, Terminal → Scalper, **Buy CE**, **Sell**, and **1-CLICK**
 stay off, as Settings → Telegram
 **Test Send** stays off on example data. They never open Confirm Order and never place.
 Helper: `Orders are blocked for Example. Switch to Practice or Live with a broker connected to trade.` **1-CLICK**
-stays OFF and disabled; its title is `One-click is unavailable in Example.`. Sample quote preview is allowed; there is no Confirm
+stays OFF and disabled, with the title `One-click is unavailable in Example.` Sample quote preview is allowed; there is no Confirm
 BUY / Confirm SELL chrome. Practice and Live open Confirm only
 when the Mode allows it and a gateway is configured. The
 backend refuses an example-data order if the UI slips.
