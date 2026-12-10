@@ -122,7 +122,7 @@ describe("chart order entry", () => {
 
   it("blocks One-click with the mode, stale, and replay sentences", () => {
     expect(oneClickBlockReason({ mode: "explore", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: false }))
-      .toBe("One-click is unavailable for Example");
+      .toBe("One-click is unavailable in Example.");
     expect(oneClickBlockReason({ mode: "unavailable", accounts: [], activeAccountId: null, staleSeconds: null, replay: false, combined: false }))
       .toBe("One-click is unavailable because the session mode couldn't be confirmed. Sign in again or reload.");
     expect(oneClickBlockReason({

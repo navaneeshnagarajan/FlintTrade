@@ -1,6 +1,7 @@
 import { BRAND_PRACTICE_FILL_LINE } from "@flinttrade/design-system/brand";
 import { UNAVAILABLE_ONE_CLICK_TITLE } from "@/widgets/trading/Scalper/exploreGate";
 import { FEED_STALE_AFTER_MS } from "@/lib/feedFreshness";
+import { terminalCopy } from "@/lib/terminalCopy";
 import { resolveNativeDataAccount } from "@/lib/marketDataScope";
 import {
   formatIndianQuantity,
@@ -80,7 +81,7 @@ export function tradableContract(input: {
     return { enabled: false, reason: indexChartReason(input.symbol) };
   }
   const derivative = (exchange === "NFO" || exchange === "BFO") && instrumentKind(input.symbol, exchange) !== "equity";
-  if (!derivative) return { enabled: false, reason: null };
+  if (!derivative) return { enabled: false, reason: terminalCopy("chart_stock_orders_off") };
   if (!input.lotVerified || input.lotSize == null || input.lotSize <= 0) {
     return { enabled: false, reason: lotSizeNotConfirmedReason(input.symbol) };
   }
@@ -258,7 +259,7 @@ export function oneClickBlockReason(input: {
   replay: boolean;
   combined: boolean;
 }): string | null {
-  if (input.mode === "explore") return "One-click is unavailable for Example";
+  if (input.mode === "explore") return terminalCopy("chart_one_click_unavailable_example");
   if (input.mode === "unavailable") return UNAVAILABLE_ONE_CLICK_TITLE;
   if (input.mode === "live") return chartLiveRefusal(input.accounts, input.activeAccountId);
   if (input.replay) return REPLAY_ORDERS_OFF;
