@@ -11,6 +11,7 @@ import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { addPendingCancels } from "@/lib/pendingOrderCancels";
 import type { AccountAuthorityIdentity } from "@/hooks/useDataScope";
 import type { ModifyOrderParams, PlaceOrderParams } from "@/types/api";
+import type { BrokerAccount } from "@/types/broker";
 import {
   chartLiveRefusal,
   formatOrderPrice,
@@ -141,12 +142,27 @@ export async function dispatchChartOrder(input: ChartDispatchInput): Promise<Cha
   }
 }
 
-export async function dispatchChartModify(input: {
+type ChartLiveAccounts = {
+  accounts: readonly BrokerAccount[];
+  activeAccountId: string | null;
+};
+
+function liveRefusal(
+  authority: AccountAuthorityIdentity,
+  live: ChartLiveAccounts,
+): ChartDispatchResult | null {
+  if (authority.mode !== "live") return null;
+  return { outcome: "refused", reason: chartLiveRefusal(live.accounts, live.activeAccountId) };
+}
+
+export async function dispatchChartModify(input: ChartLiveAccounts & {
   tickCaptureOff: boolean;
   orderType: ModifyOrderParams["orderType"];
   authority: AccountAuthorityIdentity;
   params: ModifyOrderParams;
 }): Promise<ChartDispatchResult> {
+  const refused = liveRefusal(input.authority, input);
+  if (refused) return refused;
   if (input.tickCaptureOff && orderNeedsTickCapture(input.orderType)) {
     return { outcome: "refused", reason: TICK_CAPTURE_NOT_PLACED };
   }
@@ -162,13 +178,15 @@ export async function dispatchChartModify(input: {
   }
 }
 
-export async function dispatchChartCancel(input: {
+export async function dispatchChartCancel(input: ChartLiveAccounts & {
   scope: string;
   orderId: string;
   strategy: string;
   authority: AccountAuthorityIdentity;
   listUpdatedAt: number;
 }): Promise<ChartDispatchResult> {
+  const refused = liveRefusal(input.authority, input);
+  if (refused) return refused;
   try {
     const result = await cancelOrder(input.orderId, input.strategy, input.authority);
     const presented = presentCancelResult(result);

@@ -206,6 +206,8 @@ describe("dispatchChartOrder", () => {
       tickCaptureOff: false,
       orderType: "LIMIT",
       authority,
+      accounts: [],
+      activeAccountId: null,
       params,
     });
     expect(modifyOrder).toHaveBeenCalledWith(params, authority);
@@ -215,6 +217,8 @@ describe("dispatchChartOrder", () => {
       tickCaptureOff: true,
       orderType: "LIMIT",
       authority,
+      accounts: [],
+      activeAccountId: null,
       params,
     });
     expect(held).toEqual({
@@ -230,11 +234,108 @@ describe("dispatchChartOrder", () => {
       orderId: "CH-4",
       strategy: "Chart",
       authority,
+      accounts: [],
+      activeAccountId: null,
       listUpdatedAt: 0,
     });
     expect(cancelOrder).toHaveBeenCalledWith("CH-4", "Chart", authority);
     expect(cancelled).toEqual({ outcome: "accepted", toast: "Cancellation requested" });
     expect(pendingCancelStore.read(scope).some((record) => record.orderId === "CH-4")).toBe(true);
+  });
+
+  describe("Live", () => {
+    const live = {
+      mode: "live" as const,
+      scopeKey: "live:dhan:dhan-1",
+      brokerType: "dhan",
+      accountId: "dhan-1",
+    };
+    const dhan = {
+      account_id: "dhan-1",
+      broker: "dhan",
+      label: "dhan",
+      status: "connected" as const,
+      connected_at: null,
+      error_message: null,
+      is_primary: true,
+      source: "native" as const,
+    };
+
+    beforeEach(() => {
+      vi.mocked(modifyOrder).mockReset();
+      vi.mocked(cancelOrder).mockReset();
+    });
+
+    it("refuses a modify before any request leaves", async () => {
+      const result = await dispatchChartModify({
+        tickCaptureOff: false,
+        orderType: "LIMIT",
+        authority: live,
+        accounts: [dhan],
+        activeAccountId: "native:dhan:dhan-1",
+        params: {
+          orderId: "CH-9",
+          symbol: staged.symbol,
+          exchange: staged.exchange,
+          action: "BUY",
+          quantity: 65,
+          orderType: "LIMIT",
+          product: "MIS",
+          price: 140,
+          strategy: "Chart",
+        },
+      });
+
+      expect(modifyOrder).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        outcome: "refused",
+        reason: "Not placed. Live orders can't be sent to Dhan. Use Practice.",
+      });
+    });
+
+    it("refuses a Live modify ahead of the tick-capture check", async () => {
+      const result = await dispatchChartModify({
+        tickCaptureOff: true,
+        orderType: "LIMIT",
+        authority: live,
+        accounts: [],
+        activeAccountId: null,
+        params: {
+          orderId: "CH-9",
+          symbol: staged.symbol,
+          exchange: staged.exchange,
+          action: "BUY",
+          quantity: 65,
+          orderType: "LIMIT",
+          product: "MIS",
+          price: 140,
+          strategy: "Chart",
+        },
+      });
+
+      expect(modifyOrder).not.toHaveBeenCalled();
+      expect(result).toEqual({ outcome: "refused", reason: "Not placed. No execution account set." });
+    });
+
+    it("refuses a cancel before any request leaves", async () => {
+      const scope = "live:dhan:dhan-1";
+      const result = await dispatchChartCancel({
+        scope,
+        orderId: "CH-4",
+        strategy: "Chart",
+        authority: live,
+        accounts: [dhan],
+        activeAccountId: "native:dhan:dhan-1",
+        listUpdatedAt: 0,
+      });
+
+      expect(cancelOrder).not.toHaveBeenCalled();
+      expect(result).toEqual({
+        outcome: "refused",
+        reason: "Not placed. Live orders can't be sent to Dhan. Use Practice.",
+      });
+      expect(pendingCancelStore.read(scope)).toEqual([]);
+    });
   });
 
   it("adds a price alert to the Alerts list", () => {
