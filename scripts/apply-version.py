@@ -3,7 +3,7 @@
 
 The repository's release contract spans ~25 files (see
 ``scripts/check-version-consistency.py``). release-please bumps the canonical
-root ``package.json`` and ``changelog.md``; this script propagates that version
+root ``package.json`` and ``CHANGELOG.md``; this script propagates that version
 everywhere else so the release PR lands consistent. Each edit is
 already-applied tolerant and ``VERSION`` is written last, so an interrupted run
 can simply be re-run. It self-verifies by running the consistency checker.
@@ -59,8 +59,8 @@ def _replace_all_tags(path: Path, old_tag: str, new_tag: str) -> None:
 
 
 def _changelog_section(bare: str) -> str:
-    """Extract the released section for *bare* from changelog.md, if present."""
-    text = (ROOT / "changelog.md").read_text(encoding="utf-8")
+    """Extract the released section for *bare* from CHANGELOG.md, if present."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     match = re.search(
         rf"^## \[{re.escape(bare)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.MULTILINE | re.DOTALL
     )

@@ -74,14 +74,18 @@ const rootDocs = [
   ['docs/README.md', 'index', 'Docs', 'Project documentation index'],
   ['docs/INVENTORY.md', 'inventory', 'Docs', 'Build-status inventory: built & working, built but untested, referenced but not built'],
   ['ROADMAP.md', 'roadmap', 'Docs', 'What works today, what is in progress, and what comes next'],
-  ['disclaimer.md', 'disclaimer', 'Safety', 'Pre-release, no-advice, trading-risk, and user-responsibility notice'],
+  ['DISCLAIMER.md', 'disclaimer', 'Safety', 'Pre-release, no-advice, trading-risk, and user-responsibility notice'],
   ['docs/DESKTOP.md', 'desktop', 'Setup', 'End-user desktop app install, uninstall, configuration, and local build guide'],
   ['docs/USER_GUIDE.md', 'user-guide', 'Docs', 'User guide for local setup and FlintTrade workspaces'],
+  ['docs/FAQ.md', 'faq', 'Docs', 'Install, Practice, brokers, static IP, and licence answers'],
   ['docs/product-modes.mdx', 'product-modes', 'Docs', 'Practice and Live are Modes. Connected (read) is a broker status. Example is sample data.'],
+  ['docs/GLOSSARY.md', 'glossary', 'Docs', 'Shared product vocabulary'],
   ['docs/DEVELOPER_GUIDE.md', 'developer-guide', 'Contributing', 'Contributor setup and extension guide'],
   ['docs/ARCHITECTURE.md', 'architecture', 'Architecture', 'System architecture and package flow'],
   ['docs/TECH_STACK.md', 'tech-stack', 'Architecture', 'Dependency purposes, version sources, and app build information'],
   ['docs/API.md', 'api', 'API', 'HTTP, WebSocket, and integration reference'],
+  ['docs/WEBHOOKS.md', 'webhooks', 'API', 'Signed webhook endpoints: URL, signature, body, and responses'],
+  ['docs/SYMBOLS.md', 'symbols', 'API', 'Index, equity, futures, and option symbol format'],
   ['docs/COMPATIBILITY.md', 'compatibility', 'Docs', 'Supported brokers, exchanges, and environments'],
   ['docs/ORDER_SAFETY.md', 'order-safety', 'Operations', 'Audit, retention, and order-safety notes'],
   ['docs/BROKER_AND_EXCHANGE_RULES.md', 'broker-and-exchange-rules', 'Operations', 'Dated exchange, broker, and product order rules checked before an order is sent'],
@@ -91,6 +95,8 @@ const rootDocs = [
 
 const setupDocs = [
   ['docs/setup/QUICKSTART.md', 'setup/quickstart', 'Setup', 'Fast setup path for a new contributor machine'],
+  ['docs/setup/install-options.md', 'setup/install-options', 'Setup', 'Web, desktop, source and Docker installs, uninstall and purge'],
+  ['docs/setup/upgrade.md', 'setup/upgrade', 'Setup', 'Upgrade a one-line install and what happens to the workspace'],
   ['docs/setup/macos.md', 'setup/macos', 'Setup', 'macOS setup guide'],
   ['docs/setup/linux.md', 'setup/linux', 'Setup', 'Linux setup guide'],
   ['docs/setup/windows.md', 'setup/windows', 'Setup', 'Windows setup guide'],
@@ -141,18 +147,18 @@ function githubFallbackUrl(kind, repoPath) {
 }
 
 const repositoryFileUrls = new Map([
-  ['changelog.md', githubFallbackUrl('blob', 'changelog.md')],
-  ['contributing.md', githubFallbackUrl('blob', 'contributing.md')],
+  ['CHANGELOG.md', githubFallbackUrl('blob', 'CHANGELOG.md')],
+  ['CONTRIBUTING.md', githubFallbackUrl('blob', 'CONTRIBUTING.md')],
   ['docs/releases/', githubFallbackUrl('tree', 'docs/releases')],
   ['docs/screenshots/', githubFallbackUrl('tree', 'docs/screenshots')],
   ['docs/setup/', githubFallbackUrl('tree', 'docs/setup')],
   ['docs/DESKTOP.md', githubFallbackUrl('blob', 'docs/DESKTOP.md')],
   ['ROADMAP.md', githubFallbackUrl('blob', 'ROADMAP.md')],
-  ['disclaimer.md', githubFallbackUrl('blob', 'disclaimer.md')],
+  ['DISCLAIMER.md', githubFallbackUrl('blob', 'DISCLAIMER.md')],
   ['flint.toml', githubFallbackUrl('blob', 'flint.toml')],
   ['LICENSE', githubFallbackUrl('blob', 'LICENSE')],
-  ['readme.md', githubFallbackUrl('blob', 'readme.md')],
-  ['security.md', githubFallbackUrl('blob', 'security.md')],
+  ['README.md', githubFallbackUrl('blob', 'README.md')],
+  ['SECURITY.md', githubFallbackUrl('blob', 'SECURITY.md')],
 ]);
 
 /**
@@ -271,6 +277,28 @@ async function withGenerationLock(task) {
   }
 }
 
+// Plain Markdown sources become .mdx pages, where a bare `{name}` is read as a
+// JavaScript expression. Escape braces outside fenced blocks and inline code.
+function escapeMdxBraces(markdown) {
+  let fence = null;
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const marker = line.match(/^\s*(`{3,}|~{3,})/);
+      if (marker) {
+        if (fence === null) fence = marker[1][0];
+        else if (marker[1][0] === fence) fence = null;
+        return line;
+      }
+      if (fence !== null) return line;
+      return line
+        .split(/(`+[^`]*`+)/)
+        .map((part) => (part.startsWith('`') ? part : part.replace(/(?<!\\)([{}])/g, '\\$1')))
+        .join('');
+    })
+    .join('\n');
+}
+
 function normaliseMarkdown(markdown, sourcePath) {
   let value = markdown.replace(/\r\n/g, '\n');
 
@@ -280,6 +308,7 @@ function normaliseMarkdown(markdown, sourcePath) {
   value = value.replace(/\]\(docs\/screenshots\/([^)]+)\)/g, '](/flinttrade/screenshots/$1)');
   value = value.replace(/\]\(assets\/logo\.svg\)/g, '](/flinttrade/logo.svg)');
   value = value.replace(/\]\(docs\/assets\/logo\.svg\)/g, '](/flinttrade/logo.svg)');
+  if (!String(sourcePath ?? '').endsWith('.mdx')) value = escapeMdxBraces(value);
   value = rewriteMarkdownRepositoryLinks(value, sourcePath, linkRewriteOptions());
 
   return value;
@@ -610,11 +639,15 @@ async function main() {
         'index',
         'disclaimer',
         'user-guide',
+        'faq',
         'product-modes',
+        'glossary',
         'developer-guide',
         'architecture',
         'tech-stack',
         'api',
+        'webhooks',
+        'symbols',
         'compatibility',
         'order-safety',
         'broker-and-exchange-rules',
@@ -635,6 +668,7 @@ async function main() {
       title: 'Setup',
       pages: [
         'quickstart',
+        'upgrade',
         'macos',
         'linux',
         'windows',

@@ -63,12 +63,12 @@ const REPO_ROOT_FILES = new Set([
   'Makefile',
   'PLAN.md',
   'VERSION',
-  'changelog.md',
-  'contributing.md',
-  'disclaimer.md',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'DISCLAIMER.md',
   'flint.toml',
-  'readme.md',
-  'security.md',
+  'README.md',
+  'SECURITY.md',
 ]);
 
 function isSafeRepoRelativePath(relativePath) {

@@ -70,6 +70,7 @@ Main/dev pushes, weekly Test runs and manual Test dispatches run the exhaustive 
 | `visual-a11y.yml` | Advisory terminal screenshots and axe checks for relevant non-draft changes; manual baseline regeneration |
 | `nightly-cross-platform.yml` | Weekly/manual macOS, Windows and Linux tests, toolchain-target canaries and native desktop package smoke |
 | `desktop-release.yml` | manual dispatch only; Release Please supplies the immutable release tag and expected commit SHA. Builds the four Electron installers, verifies their packaged contract and publishes them with `SHA256SUMS.txt` only to an empty release target. |
+| `pr-title.yml` | Checks that each pull request title follows Conventional Commits (`type(scope): summary`); the title becomes the squash-merge subject on main |
 | `release-please.yml` | Conventional-Commit release/version automation on main |
 | `refresh-vuln-snapshot.yml` | Weekly/manual offline vulnerability-snapshot refresh |
 | `status-report.yml` | Weekly/manual repository-health report |

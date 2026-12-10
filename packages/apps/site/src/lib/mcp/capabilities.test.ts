@@ -15,7 +15,7 @@ import { APP_VERSION, APP_VERSION_TAG } from '../version';
 describe('docs index generation', () => {
   it('contains root docs, package READMEs, setup docs, and release docs', () => {
     expect(docsIndex.docs.some((doc) => doc.sourcePath === 'docs/README.md')).toBe(true);
-    expect(docsIndex.docs.some((doc) => doc.sourcePath === 'disclaimer.md')).toBe(true);
+    expect(docsIndex.docs.some((doc) => doc.sourcePath === 'DISCLAIMER.md')).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath === 'docs/DESKTOP.md')).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath.startsWith('docs/setup/'))).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath.startsWith('docs/releases/'))).toBe(true);

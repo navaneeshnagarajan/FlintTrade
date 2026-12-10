@@ -4,7 +4,7 @@ This is an offline **test/setup carrier**, not a second application runtime or a
 
 Qualified package-map SHA-256:
 
-```
+```text
 43d63a9f647032663d6f190fcfa61afaa594792a16079a3008ec82b9fef18b5e
 ```
 

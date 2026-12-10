@@ -4,6 +4,14 @@ FlintTrade's existing Autonomous Agent now has an isolated **Practice** runtime.
 It reuses `AutonomousTrader`, configured and authorised market-data reads, decision-model
 admission and the real `SandboxEngine`. It does not place real-money orders.
 
+## Contents
+
+- [Before starting](#before-starting)
+- [Behaviour](#behaviour)
+- [Run history and recovery](#run-history-and-recovery)
+- [API](#api)
+- [Live boundaries and evidence limits](#live-boundaries-and-evidence-limits)
+
 ## Before starting
 
 - Use a full, authenticated Practice session. An example-data session (JWT claim `explore`, chip **Example**), a setup token, an expired
