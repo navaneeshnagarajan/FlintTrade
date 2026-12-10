@@ -39,7 +39,7 @@ export interface ChartOrderChromeProps {
   oneClickBlock?: string | null;
 }
 
-const RAIL_SECTIONS = ["Staged", "Working", "Position", "Shortcuts"] as const;
+const RAIL_SECTIONS = ["Staged", "Working", "Position", terminalCopy("chart_shortcuts")] as const;
 
 export function ChartOrderChrome(props: ChartOrderChromeProps) {
   return (
