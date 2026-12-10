@@ -44,10 +44,8 @@ export interface GitHubReleaseAsset {
  * a manifest that smuggled an arbitrary host here would be remote code execution
  * on the operator's machine. Pinning the prefix (not just the host) also rejects
  * any other GitHub repo. `browser_download_url` from the GitHub API is always on
- * this prefix; the install scripts enforce the same check independently.
+ * this path; the install scripts enforce the same check independently.
  */
-export const TRUSTED_ASSET_URL_PREFIX = `${REPO_URL}/releases/download/`;
-
 /** True only for an official-repo release-download URL. */
 export function isTrustedAssetUrl(url: unknown): url is string {
   return typeof url === 'string' && acceptedReleaseDownload(url) !== null;
@@ -307,10 +305,6 @@ function checksumAssetUrl(release: GitHubRelease, tag: string): string | null {
       isReleaseAssetFor(asset.browser_download_url, tag, DESKTOP_RELEASE_CHECKSUM_ASSET),
   );
   return checksum?.browser_download_url ?? null;
-}
-
-function releaseAssetUrl(tag: string, name: string): string {
-  return `${TRUSTED_ASSET_URL_PREFIX}${tag}/${name}`;
 }
 
 function isReleaseAssetFor(url: string, tag: string, name: string): boolean {

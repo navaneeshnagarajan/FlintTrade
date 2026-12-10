@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 import { FIXTURE_DESKTOP_RELEASE, FIXTURE_GITHUB_RELEASE } from './desktop-release.fixtures';
 import {
-  TRUSTED_ASSET_URL_PREFIX,
   assetForPlatform,
   formatBytes,
   isDesktopReleaseManifest,
@@ -15,7 +16,7 @@ import {
   sha256FromDigest,
 } from './desktop-release';
 
-const REPO_RELEASE = `${TRUSTED_ASSET_URL_PREFIX}v9.9.9-beta.test`;
+const REPO_RELEASE = `${REPO_URL}/releases/download/v9.9.9-beta.test`;
 
 function releaseAt(version: string, prerelease: boolean, publishedAt: string) {
   const sourceVersion = FIXTURE_DESKTOP_RELEASE.version;
@@ -214,7 +215,7 @@ describe('desktop release selection', () => {
     assets[0] = {
       ...(FIXTURE_GITHUB_RELEASE.assets ?? [])[0],
       browser_download_url:
-        `${TRUSTED_ASSET_URL_PREFIX}v9.9.8-beta.test/FlintTrade-9.9.9-beta.test-mac-universal.dmg`,
+        `${REPO_URL}/releases/download/v9.9.8-beta.test/FlintTrade-9.9.9-beta.test-mac-universal.dmg`,
     };
     expect(manifestFromGitHubRelease({ ...FIXTURE_GITHUB_RELEASE, assets })).toBeNull();
   });
