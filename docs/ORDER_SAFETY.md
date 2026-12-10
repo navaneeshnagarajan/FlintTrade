@@ -5,6 +5,19 @@ investment adviser, a managed strategy product, a compliance product, or a
 service that accepts funds or account access from other people. Nothing in this
 repository is financial, investment, tax, legal, or regulatory advice.
 
+## Contents
+
+- [Order-Gating Model](#order-gating-model)
+- [Decision model admission](#decision-model-admission)
+- [Unknown Broker Outcomes](#unknown-broker-outcomes)
+- [Safety Layers](#safety-layers)
+- [Kill Switch](#kill-switch)
+- [Audit Logging](#audit-logging)
+- [Rate Limits](#rate-limits)
+- [Sessions And Credentials](#sessions-and-credentials)
+- [Market Metadata](#market-metadata)
+- [Operator Checklist](#operator-checklist)
+
 This page describes the technical safety controls FlintTrade applies when an
 operator enables an order-capable integration. Broker, exchange, tax, and
 regulatory responsibilities remain with the operator and their broker.

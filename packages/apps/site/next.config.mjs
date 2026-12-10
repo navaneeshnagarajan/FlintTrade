@@ -42,6 +42,13 @@ const nextConfig = {
       ],
     };
   },
+  async redirects() {
+    return [
+      // /faq is the short address of the FAQ page. /docs/getting-started opens the Quickstart.
+      { source: '/faq', destination: '/docs/faq', permanent: true },
+      { source: '/docs/getting-started', destination: '/docs/setup/quickstart', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -4,14 +4,14 @@ Builds a simple inverted index with TF-IDF ranking on startup. Rebuilt
 automatically when the server restarts. The index is cached in memory for
 the lifetime of the process.
 
-Also serves changelog.md content for the in-app changelog viewer.
+Also serves CHANGELOG.md content for the in-app changelog viewer.
 
 Blueprint prefix: /v1/docs
 
 Endpoints:
     GET /v1/docs/search?q=<query>&limit=10   — full-text search
     GET /v1/docs/document?path=<path>         — read one indexed markdown doc
-    GET /v1/docs/changelog                    — raw changelog.md content
+    GET /v1/docs/changelog                    — raw CHANGELOG.md content
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ docs_search_bp = Blueprint("docs_search", __name__, url_prefix="/v1/docs")
 
 _REPO_ROOT = discover_source_root()
 _DOCS_DIR = _REPO_ROOT / "docs"
-_CHANGELOG_PATH = _REPO_ROOT / "changelog.md"
+_CHANGELOG_PATH = _REPO_ROOT / "CHANGELOG.md"
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -515,12 +515,12 @@ def get_document() -> Any:
 
 @docs_search_bp.route("/changelog", methods=["GET"])
 def get_changelog() -> Any:
-    """Serve the repo changelog.md as plain text.
+    """Serve the repo CHANGELOG.md as plain text.
 
     Used by the in-app ChangelogViewer component to render version history.
 
     Returns:
-        Plain text response with changelog.md content, or 404 if not found.
+        Plain text response with CHANGELOG.md content, or 404 if not found.
     """
     if not _CHANGELOG_PATH.exists():
         return Response("", status=404, mimetype="text/plain")
@@ -528,5 +528,5 @@ def get_changelog() -> Any:
         content = _CHANGELOG_PATH.read_text(encoding="utf-8")
         return Response(content, status=200, mimetype="text/plain")
     except OSError as exc:
-        logger.error("Cannot read changelog.md: %s", exc)
+        logger.error("Cannot read CHANGELOG.md: %s", exc)
         return Response("", status=500, mimetype="text/plain")
