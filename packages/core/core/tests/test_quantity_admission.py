@@ -76,16 +76,109 @@ def test_admit_place_uses_the_broker_freeze_quantity(app_context: None) -> None:
     )
 
 
+BSE_CONTRACTS = [
+    ("SENSEX26DEC85000CE", "SENSEX", 1_000, 20, "1,000"),
+    ("SENSEX26DECFUT", "SENSEX", 500, 20, "500"),
+    ("BANKEX26DEC60000CE", "BANKEX", 900, 30, "900"),
+    ("BANKEX26DECFUT", "BANKEX", 600, 30, "600"),
+    ("SENSEX5026DEC30000CE", "SENSEX50", 1_800, 75, "1,800"),
+    ("SENSEX5026DECFUT", "SENSEX50", 1_800, 75, "1,800"),
+]
+
+
+def _admit(symbol: str, quantity: int, lot: int, *, mode: str, live: bool):
+    return order_routes._admit_place(
+        {
+            "symbol": symbol,
+            "exchange": "BFO",
+            "action": "BUY",
+            "quantity": quantity,
+            "lot_size": lot,
+            "product": "MIS",
+        },
+        mode=mode,
+        live=live,
+        positions=[],
+        our_orders=[],
+        broker_orders=[],
+    )
+
+
 @pytest.mark.unit
-def test_bse_sensex_limit_warns_and_lets_the_order_continue(
-    app_context: None, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(("symbol", "_name", "limit", "lot", "_shown"), BSE_CONTRACTS)
+def test_bse_quantity_at_the_limit_passes_the_guard(
+    app_context: None, symbol: str, _name: str, limit: int, lot: int, _shown: str
 ) -> None:
-    with caplog.at_level("WARNING"):
-        blocked = order_routes._quantity_admission_response(
-            {"symbol": "SENSEX26DEC85000CE", "exchange": "BFO", "quantity": 1_020, "lot_size": 20}
-        )
+    assert order_routes._quantity_admission_response(
+        {"symbol": symbol, "exchange": "BFO", "quantity": limit, "lot_size": lot}
+    ) is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("symbol", "name", "limit", "lot", "shown"), BSE_CONTRACTS)
+def test_bse_quantity_one_lot_above_the_limit_is_refused(
+    app_context: None, symbol: str, name: str, limit: int, lot: int, shown: str
+) -> None:
+    blocked = order_routes._quantity_admission_response(
+        {"symbol": symbol, "exchange": "BFO", "quantity": limit + lot, "lot_size": lot}
+    )
+    assert blocked is not None
+    response, status = blocked
+    assert status == 400
+    body = response.get_json()
+    assert body["code"] == "quantity_admission"
+    assert body["message"] == f"Max {shown} per order for {name}. Place smaller orders."
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("mode", "live"), [("live", True), ("practice", False)])
+@pytest.mark.parametrize(("symbol", "name", "limit", "lot", "shown"), BSE_CONTRACTS)
+def test_bse_over_limit_order_is_refused_before_laya_in_live_and_practice(
+    monkeypatch: pytest.MonkeyPatch,
+    app_context: None,
+    symbol: str,
+    name: str,
+    limit: int,
+    lot: int,
+    shown: str,
+    mode: str,
+    live: bool,
+) -> None:
+    def _laya_must_not_run(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("Laya ran after a freeze refusal")
+
+    monkeypatch.setattr(order_routes, "_laya_place_response", _laya_must_not_run)
+    blocked, qualified = _admit(symbol, limit + lot, lot, mode=mode, live=live)
+    assert qualified is False
+    assert blocked is not None
+    response, status = blocked
+    assert status == 400
+    assert response.get_json()["message"] == f"Max {shown} per order for {name}. Place smaller orders."
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("mode", "live"), [("live", True), ("practice", False)])
+@pytest.mark.parametrize(("symbol", "_name", "limit", "lot", "_shown"), BSE_CONTRACTS)
+def test_bse_order_at_the_limit_reaches_laya_in_live_and_practice(
+    monkeypatch: pytest.MonkeyPatch,
+    app_context: None,
+    symbol: str,
+    _name: str,
+    limit: int,
+    lot: int,
+    _shown: str,
+    mode: str,
+    live: bool,
+) -> None:
+    reached: list[int] = []
+
+    def _laya(body: dict, **_kwargs: object) -> None:
+        reached.append(body["quantity"])
+
+    monkeypatch.setattr(order_routes, "_laya_place_response", _laya)
+    blocked, _qualified = _admit(symbol, limit, lot, mode=mode, live=live)
     assert blocked is None
-    assert "Max per order for SENSEX may be 1,000 qty. Split if the broker rejects." in caplog.text
+    assert reached == [limit]
 
 
 @pytest.mark.unit

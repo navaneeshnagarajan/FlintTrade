@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import math
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -28,10 +29,12 @@ from flinttrade_gateway.rate_limiter import BrokerRateLimiter
 from .account_lifecycle_contracts import (
     ACCOUNT_JSON_MAX_BYTES,
     AccountActorContext,
+    AccountAuthenticationRejected,
     AccountContractError,
     AccountMutationKind,
     AccountMutationOutcome,
     AccountMutationRequest,
+    AccountOperationStage,
     canonical_account_json,
 )
 from .backend_instance import require_backend_lease_proof
@@ -62,12 +65,15 @@ class AccountSetupDriver:
             completion. The factory lifecycle, not this descriptor, owns retry.
         validate_request: Optional pure validation of the exact account and
             credential shape before any external authentication.
+        rejects_authentication: Optional pure test for a failure that proves the
+            broker rejected the credentials. Any other failure stays unknown.
     """
 
     adapter_id: str
     adapter: object
     local_cleanup: Callable[[object], None]
     validate_request: Callable[[BrokerSelector, Mapping[str, object]], None] | None = None
+    rejects_authentication: Callable[[BaseException], bool] | None = None
 
     def __post_init__(self) -> None:
         BrokerSelector(self.adapter_id, "validation")
@@ -79,6 +85,8 @@ class AccountSetupDriver:
             or inspect.iscoroutinefunction(self.local_cleanup)
             or self.validate_request is not None
             and not callable(self.validate_request)
+            or self.rejects_authentication is not None
+            and not callable(self.rejects_authentication)
         ):
             raise BrokerAccountCutoverUnavailable
 
@@ -190,20 +198,51 @@ class _OwnedDriver:
         def accept(candidate: NativeSessionCandidate) -> None:
             self.lifecycle.retain_candidate(lease, candidate.session, self.cleanup)
 
-        return asyncio.run(
-            prepare_native_session(
-                self.driver.adapter,
-                dict(credentials),
-                verify=True,
-                strict_probe=True,
-                accept_candidate=accept,
-                mutation_admission=self.admission,
+        try:
+            return asyncio.run(
+                prepare_native_session(
+                    self.driver.adapter,
+                    dict(credentials),
+                    verify=True,
+                    strict_probe=True,
+                    accept_candidate=accept,
+                    mutation_admission=self.admission,
+                )
             )
-        )
+        except Exception as exc:
+            rejects = self.driver.rejects_authentication
+            if rejects is not None and rejects(exc):
+                raise AccountAuthenticationRejected from None
+            raise
 
     def cleanup(self, payload: object) -> None:
         """Delegate only the explicit local contract; never infer SDK disposal."""
         return self.driver.local_cleanup(payload)
+
+
+RECONNECT_COOLDOWN_SECONDS = 10
+
+
+class AccountReconnectCooldown(Exception):
+    """A reconnect for this account was admitted moments ago; retry after retry_after seconds."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("account_reconnect_cooldown")
+        self.retry_after = retry_after
+
+
+class _LocalRemoval:
+    """Stand-in adapter for a broker with no sign-in driver: it can only be removed locally."""
+
+    def __init__(self, broker_id: str) -> None:
+        self.broker_id = broker_id
+
+    async def login(self, *args: object, **kwargs: object) -> object:
+        raise BrokerAccountCutoverUnavailable
+
+
+def _no_session(payload: object) -> None:
+    return None
 
 
 class AccountSetup:
@@ -282,6 +321,8 @@ class AccountSetup:
         app.extensions[_LIFECYCLE] = self.lifecycle
         self._lane = threading.Lock()
         self._coordinators = {}
+        self._reconnects: dict[BrokerSelector, float] = {}
+        self.reconnect_cooldown = float(RECONNECT_COOLDOWN_SECONDS)
         self._recovery_coordinator = None
         if self.production:
             # Only an empty process-local registry may adopt durable storage.
@@ -467,25 +508,54 @@ class AccountSetup:
         self.workspace.assert_coherent()
 
     def _admit_legacy_reconnect(self, request: AccountMutationRequest) -> None:
-        """Adopt only an exact migrated row through fresh explicit authentication.
+        """Adopt only an exact migrated row, by fresh authentication or by removal.
 
         Legacy candidate/interim provenance is not a migration proof. Existing
         encrypted credentials and ACLs stay untouched until the normal witness
-        commits; this callback grants neither reads nor execution.
+        commits; this callback grants neither reads nor execution. Removal needs
+        no credentials and never authenticates.
         """
         self.require_current()
         state = self.credentials.selector_state(request.selector)
+        removing = request.kind is AccountMutationKind.REMOVE
         if (
             not self.production
-            or request.kind is not AccountMutationKind.RECONNECT
-            or request.credentials is None
+            or request.kind not in (AccountMutationKind.RECONNECT, AccountMutationKind.REMOVE)
+            or (request.credentials is None) is not removing
             or state.origin != "legacy_pre_workspace_authority"
             or state.version != request.expected_credential
             or f"{request.selector.adapter_id}:{request.selector.account_id}"
             not in self.workspace.assert_coherent().as_dict()["brokers"]["registered"]
         ):
             raise BrokerAccountCutoverUnavailable
-        self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
+        if not removing:
+            self.drivers[request.selector.adapter_id].validate_request(request.selector, request.credentials)
+
+
+    def _check_reconnect_cooldown(self, selector: BrokerSelector) -> None:
+        """Refuse a second reconnect of one account inside the cooldown; other accounts are unaffected."""
+        last = self._reconnects.get(selector)
+        elapsed = time.monotonic() - last if last is not None else None
+        if elapsed is not None and elapsed < self.reconnect_cooldown:
+            raise AccountReconnectCooldown(max(1, math.ceil(self.reconnect_cooldown - elapsed)))
+
+    def _release_unconfirmed(self, selector: BrokerSelector, kind: AccountMutationKind) -> None:
+        """Free the claim an unconfirmed sign-in holds so another operation can be admitted.
+
+        An unconfirmed account keeps its own hold: only a reconnect of that account
+        is released here, and the store refuses any other operation on it. Other
+        accounts are not affected by it.
+        """
+        held = self.store.active_operation(self.store.owner_capability(self.proof))
+        if held is None or held.state is not AccountOperationStage.AUTHENTICATION_UNKNOWN:
+            return
+        if held.selector == selector and kind is not AccountMutationKind.RECONNECT:
+            raise AccountOperationConflict
+        coordinator = self._coordinators.get(held.operation_id) or self._recovery_coordinator
+        if coordinator is None:
+            raise AccountOperationConflict
+        coordinator.release_unconfirmed(held.operation_id)
+        self._coordinators.pop(held.operation_id, None)
 
     def connect(
         self,
@@ -531,7 +601,9 @@ class AccountSetup:
         selector = BrokerSelector(body["adapter_id"], body["account_id"])
         driver = self.drivers.get(selector.adapter_id)
         if driver is None:
-            raise BrokerAccountCutoverUnavailable
+            if kind is not AccountMutationKind.REMOVE:
+                raise BrokerAccountCutoverUnavailable
+            driver = AccountSetupDriver(selector.adapter_id, _LocalRemoval(selector.adapter_id), _no_session)
         if kind is not AccountMutationKind.CONNECT and not self.production:
             raise BrokerAccountCutoverUnavailable
         if driver.validate_request is not None and body.get("credentials") is not None:
@@ -584,6 +656,11 @@ class AccountSetup:
                 body.get("credentials"),
             )
             self.store.existing_request(action)  # Conflict before creating a new volatile owner.
+            fresh_reconnect = original is None and kind is AccountMutationKind.RECONNECT
+            if fresh_reconnect:
+                self._check_reconnect_cooldown(selector)
+            if original is None:
+                self._release_unconfirmed(selector, kind)
             def admission() -> None:
                 """Recheck actual owners and coherent storage; recovery is fenced by phase."""
                 self._require_mutation_owners(empty_custody=kind is not AccountMutationKind.RECONNECT)
@@ -609,7 +686,14 @@ class AccountSetup:
                 self._coordinators[operation_id] = coordinator
             try:
                 return asyncio.run(coordinator.mutate(action, timeout=30.0))
+            except BaseException:
+                # A refused request that never reached the ledger owns nothing.
+                if self.store.existing_request(action) is None:
+                    self._coordinators.pop(operation_id, None)
+                raise
             finally:
+                if fresh_reconnect and self.store.existing_request(action) is not None:
+                    self._reconnects[selector] = time.monotonic()  # Only an admitted attempt starts the cooldown.
                 # Only an unsettled attempt needs volatile callback custody.
                 # Terminal replay uses the durable original revisions/MAC;
                 # do not retain every completed request's session token.
@@ -833,6 +917,10 @@ def connect_http(
         return response({"error": "account_setup_scope_required"}, 403)
     except AccountOperationConflict:
         return response({"error": "account_setup_conflict"}, 409)
+    except AccountReconnectCooldown as cooldown:
+        refused = response({"error": "account_reconnect_cooldown", "retry_after": cooldown.retry_after}, 429)
+        refused.headers["Retry-After"] = str(cooldown.retry_after)
+        return refused
     except Exception:
         return response({"error": "broker_account_cutover_unavailable"}, 503)
     receipt = outcome.receipt

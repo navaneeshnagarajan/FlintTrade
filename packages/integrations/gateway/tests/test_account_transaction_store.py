@@ -461,6 +461,78 @@ def test_authentication_unknown_and_abandonment_never_reopen(owned):
         store.settle(req.operation_id, state=c.AccountOperationStage.REJECTED, reason="changed")
 
 
+def _unconfirmed(owned, c, store, head, selector):
+    req = request(owned, c, head, selector=selector)
+    store.admit(req)
+    store.mark_authentication_started(req.operation_id)
+    store.settle(req.operation_id, state=c.AccountOperationStage.AUTHENTICATION_UNKNOWN, reason="outcome_unknown")
+    return req
+
+
+def test_an_unconfirmed_sign_in_is_released_only_with_a_permit(owned):
+    c, _, store, head = enrolled(owned)
+    req = request(owned, c, head)
+    store.admit(req)
+    with pytest.raises(vault.CredentialError):
+        store.permit_unknown_release(req.operation_id)
+    store.mark_authentication_started(req.operation_id)
+    store.settle(req.operation_id, state=c.AccountOperationStage.AUTHENTICATION_UNKNOWN, reason="outcome_unknown")
+    with pytest.raises(vault.CredentialError):
+        store.release_claim(req.operation_id)
+    assert store.active_operation(store.owner_capability(owned[1].proof)).operation_id == req.operation_id
+    store.permit_unknown_release(req.operation_id)
+    store.release_claim(req.operation_id)
+    assert store.active_operation(store.owner_capability(owned[1].proof)) is None
+
+
+def test_an_unconfirmed_account_blocks_only_itself_once_its_claim_is_released(owned):
+    c, _, store, head = enrolled(owned)
+    selector = BrokerSelector("upstox", "U1")
+    req = _unconfirmed(owned, c, store, head, selector)
+    assert store.sign_in_outcome(selector) == "unconfirmed"
+    assert store.sign_in_outcome(BrokerSelector("dhan", "Synthetic")) is None
+    other = request(owned, c, head, kind=c.AccountMutationKind.REMOVE, credentials=None)
+    with pytest.raises(vault.CredentialError):
+        store.admit(other)
+    store.permit_unknown_release(req.operation_id)
+    store.release_claim(req.operation_id)
+    assert store.sign_in_outcome(selector) == "unconfirmed"
+    for kind, credentials in (
+        (c.AccountMutationKind.REMOVE, None),
+        (c.AccountMutationKind.CONNECT, {"token": "PRIVATE"}),
+    ):
+        with pytest.raises(vault.CredentialError):
+            store.admit(request(owned, c, head, selector=selector, kind=kind, credentials=credentials))
+    assert store.admit(other).operation_id == other.operation_id
+
+
+def test_the_same_account_can_reconnect_after_its_unconfirmed_claim_is_released(owned):
+    c, _, store, head = enrolled(owned)
+    selector = BrokerSelector("dhan", "Synthetic")
+    req = _unconfirmed(owned, c, store, head, selector)
+    store.permit_unknown_release(req.operation_id)
+    store.release_claim(req.operation_id)
+    retry = request(owned, c, head, selector=selector, kind=c.AccountMutationKind.RECONNECT)
+    assert store.admit(retry).operation_id == retry.operation_id
+
+
+@pytest.mark.timeout(300)
+def test_sign_in_outcome_reads_past_two_hundred_newer_operations(owned):
+    c, _, store, head = enrolled(owned)
+    selector = BrokerSelector("upstox", "U1")
+    req = _unconfirmed(owned, c, store, head, selector)
+    store.permit_unknown_release(req.operation_id)
+    store.release_claim(req.operation_id)
+    for index in range(205):
+        other = BrokerSelector("dhan", f"A{index}")
+        noise = request(owned, c, head, selector=other)
+        store.admit(noise)
+        store.mark_authentication_started(noise.operation_id)
+        store.settle(noise.operation_id, state=c.AccountOperationStage.REJECTED, reason="authentication_rejected")
+        store.release_claim(noise.operation_id)
+    assert store.sign_in_outcome(selector) == "unconfirmed"
+
+
 def test_wrong_workspace_and_revoked_backend_refuse(owned):
     _, m = modules()
     with pytest.raises((ValueError, RuntimeError, vault.CredentialError)):

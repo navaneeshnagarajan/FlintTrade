@@ -79,11 +79,9 @@ table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.`
 `{cap}` is the limit rounded down to a whole number of lots when the lot
 size is known, and the limit itself when it is not. `{symbol}` is the
 underlying, or `this contract` when the symbol is empty. The order is
-not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the broker sends no
-`freeze_qty`. Above one of them, the Order Pad shows one line under
-Quantity, `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`,
-and the order continues. `{symbol}` is that index. `{freeze}` is that
-value. The routed place route is Live only and uses the same
+not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the
+same way when the broker sends no `freeze_qty`, in Live and Practice.
+The values are compared with the quantity in units. The routed place route is Live only and uses the same
 Live admission. Modify and cancel are not this admission. `POST /api/v1/orders/cancel-all` only
 cancels. A body with `"variety": "gtt"` is HTTP 422 `gtt_unsupported`
 before the decision model, SafetySystem, and any broker call, on place, routed place,

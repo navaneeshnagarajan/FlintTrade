@@ -54,4 +54,6 @@ export interface BrokerAccount {
   read_smoke_ok?: boolean;
   needs_relogin?: boolean;
   login_retryable?: boolean;
+  /** Latest durable sign-in result when it needs the operator: rejected or unconfirmed. */
+  sign_in?: "rejected" | "unconfirmed";
 }

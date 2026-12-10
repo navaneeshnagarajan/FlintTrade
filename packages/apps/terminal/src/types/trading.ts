@@ -51,8 +51,8 @@ interface ValuedQuantity extends InstrumentIdentity {
 export interface Holding extends ValuedQuantity {}
 export interface Position extends ValuedQuantity {
   product: string; restored?: boolean;
-  ltpBasis?: "ltp" | "last_close" | "fill_price";
-  priceSource?: "ltp" | "last_close"; priceAgeS?: number; priceLabel?: string;
+  ltpBasis?: "ltp" | "fill_price";
+  priceSource?: "ltp"; priceLabel?: string;
   markSource?: "avg" | "fallback"; settlementPrice?: number;
   bid?: number; ask?: number;
 }

@@ -443,6 +443,7 @@ class AccountTransactionStore:
             raise AccountTransactionError
         self._credentials = credentials
         self._capability = credentials._issue_account_capability(self._proof)
+        self._unknown_release: UUID | None = None
         try:
             with credentials._transaction(_account_capability=self._capability) as conn:
                 row = conn.execute("SELECT * FROM account_store_key").fetchone()
@@ -684,6 +685,13 @@ class AccountTransactionStore:
                 or request.expected_workspace.instance_id != witness.workspace_instance
                 or request.expected_workspace.generation < witness.commit_workspace.generation
                 or request.expected_broker_workspace != witness.commit_broker_workspace
+            ):
+                raise AccountOperationConflict
+            latest = self._latest_operation(conn, request.selector)
+            if (
+                request.kind is not AccountMutationKind.RECONNECT
+                and latest is not None
+                and latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN
             ):
                 raise AccountOperationConflict
             self._credentials._expected(conn, request.selector, request.expected_credential)
@@ -1090,16 +1098,70 @@ class AccountTransactionStore:
             self._save(conn, row, body)
             return receipt
 
+    def _latest_operation(self, conn: sqlite3.Connection, selector: BrokerSelector) -> AccountOperationSnapshot | None:
+        """The newest operation on one account, whatever its stage."""
+        for row in conn.execute("SELECT body FROM account_operations ORDER BY rowid DESC"):
+            snapshot = _operation_snapshot(parse_account_json(row["body"]))
+            if snapshot.selector == selector:
+                return snapshot
+        return None
+
+    def sign_in_outcome(self, selector: BrokerSelector) -> str | None:
+        """Report the latest durable sign-in result for one account, for display only.
+
+        Returns "unconfirmed" while an unknown outcome is the latest operation,
+        "rejected" after a definite broker rejection, and None otherwise.
+        """
+        self._require_owner()
+        with self._transaction() as conn:
+            latest = self._latest_operation(conn, selector)
+        if latest is None:
+            return None
+        if latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN:
+            return "unconfirmed"
+        if latest.state is AccountOperationStage.REJECTED and latest.receipt.reason == "authentication_rejected":
+            return "rejected"
+        return None
+
+    def permit_unknown_release(self, operation_id: UUID) -> None:
+        """Allow the next release of one unconfirmed sign-in claim.
+
+        Only the claim holder, in the unknown stage and with a sign-in kind, can be
+        released. The permit covers one release and is revoked by the caller. The
+        account keeps its unconfirmed hold: only a reconnect can be admitted for it.
+        """
+        with self._transaction() as conn:
+            body = parse_account_json(self._row(conn, operation_id)["body"])
+            head = self._read_head(conn)
+            if (
+                head is None
+                or head["claim"] != str(operation_id)
+                or body["stage"] != AccountOperationStage.AUTHENTICATION_UNKNOWN.value
+                or body["identity"]["kind"] == AccountMutationKind.REMOVE.value
+            ):
+                raise AccountOperationConflict
+        self._unknown_release = operation_id
+
+    def revoke_unknown_release(self) -> None:
+        self._unknown_release = None
+
     def release_claim(self, operation_id: UUID) -> None:
         """Coordinator calls only after its real worker and cleanup have settled.
 
-        Unknown/blocked outcomes retain custody even when the worker has exited;
-        their resolution policy deliberately remains outside this foundation.
+        Other unknown and blocked outcomes retain custody even when the worker
+        has exited. An unconfirmed reconnect releases only under its own permit.
         """
         with self._transaction(write=True) as conn:
             row = self._row(conn, operation_id)
             body = parse_account_json(row["body"])
-            if body["stage"] not in (AccountOperationStage.COMMITTED.value, AccountOperationStage.REJECTED.value):
+            permitted = (
+                self._unknown_release == operation_id
+                and body["stage"] == AccountOperationStage.AUTHENTICATION_UNKNOWN.value
+            )
+            if not permitted and body["stage"] not in (
+                AccountOperationStage.COMMITTED.value,
+                AccountOperationStage.REJECTED.value,
+            ):
                 raise AccountOperationConflict
             head = self._read_head(conn)
             if head["claim"] is None:

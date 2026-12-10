@@ -129,6 +129,8 @@ export interface NativeAccount {
    * stale. */
   login_retryable?: boolean;
   login_error?: string | null;
+  /** Latest durable sign-in result when it needs the operator. */
+  sign_in?: "rejected" | "unconfirmed";
 }
 
 // NOTE: `get`/`post` (ftApi.helpers) already unwrap the backend `{status,
