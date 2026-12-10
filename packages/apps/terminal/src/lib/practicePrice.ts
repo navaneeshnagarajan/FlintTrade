@@ -3,7 +3,10 @@
 import table from "@flinttrade/order-rules";
 
 /** Refusal when a Practice market order marks a live price and no broker is connected. */
-export const PRACTICE_NO_LIVE_PRICE: string = table.messages.practice_no_live_price;
+export function practiceNoLivePrice(symbol: string): string {
+  const name = symbol.trim().toUpperCase() || "this symbol";
+  return table.messages.practice_no_live_price.replace("{symbol}", name);
+}
 
 /** Legacy engine refusal. It must never be shown; the price rule replaces it. */
 export const RAW_MISSING_LTP_MESSAGE =

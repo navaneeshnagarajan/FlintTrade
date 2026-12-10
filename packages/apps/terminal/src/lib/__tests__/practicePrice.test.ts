@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   RAW_MISSING_LTP_MESSAGE,
-  PRACTICE_NO_LIVE_PRICE,
+  practiceNoLivePrice,
   practicePriceUnavailable,
   visiblePracticeFill,
   visiblePracticeRefusal,
@@ -39,8 +39,11 @@ describe("Practice no-live-price copy", () => {
     const core = JSON.parse(
       readFileSync(resolve(process.cwd(), "../../core/core/src/flinttrade_core/data/order_rules.json"), "utf8"),
     ) as { messages: { practice_no_live_price: string; practice_price_unavailable: string } };
-    expect(PRACTICE_NO_LIVE_PRICE).toBe(core.messages.practice_no_live_price);
-    expect(PRACTICE_NO_LIVE_PRICE).toBe("No live price. Connect a broker to trade in Practice.");
+    expect(core.messages.practice_no_live_price).toBe("No live price for {symbol}. Connect a broker.");
+    expect(practiceNoLivePrice("nifty")).toBe("No live price for NIFTY. Connect a broker.");
+    expect(practiceNoLivePrice("nifty")).toBe(
+      core.messages.practice_no_live_price.replace("{symbol}", "NIFTY"),
+    );
     expect(practicePriceUnavailable("NIFTY")).toBe(
       core.messages.practice_price_unavailable.replace("{symbol}", "NIFTY"),
     );
