@@ -516,6 +516,7 @@ def test_the_same_account_can_reconnect_after_its_unconfirmed_claim_is_released(
     assert store.admit(retry).operation_id == retry.operation_id
 
 
+@pytest.mark.timeout(300)
 def test_sign_in_outcome_reads_past_two_hundred_newer_operations(owned):
     c, _, store, head = enrolled(owned)
     selector = BrokerSelector("upstox", "U1")
