@@ -16,6 +16,8 @@ interface PracticeOrderReviewStageProps {
   review: PracticeOrderReviewSnapshot;
   confirming: boolean;
   admission?: LayaNotice | null;
+  /** A server or broker refusal of the last confirmation. */
+  refusal?: string | null;
   source?: string;
   onBack: () => void;
   onConfirm: () => void;
@@ -47,6 +49,7 @@ export function PracticeOrderReviewStage({
   review,
   confirming,
   admission = null,
+  refusal = null,
   source,
   onBack,
   onConfirm,
@@ -134,6 +137,12 @@ export function PracticeOrderReviewStage({
             onCancelClamp={onCancelClamp}
           />
         </div>
+
+        {refusal ? (
+          <p role="alert" data-testid="practice-review-refusal" className="mt-3 text-xs leading-4 text-loss">
+            {refusal}
+          </p>
+        ) : null}
 
         <div className="mt-4 flex gap-2">
           <button

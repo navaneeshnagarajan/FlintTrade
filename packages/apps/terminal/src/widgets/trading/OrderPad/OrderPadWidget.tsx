@@ -2263,6 +2263,7 @@ function OrderPadWidget(props: WidgetProps) {
           review={practiceReview}
           confirming={loading}
           admission={admission}
+          refusal={submitRefusal?.text ?? null}
           onBack={handlePracticeBack}
           onConfirm={() => void handlePracticeConfirm()}
           onPlaceClamped={(quantity) => void handlePlaceClamped(quantity)}

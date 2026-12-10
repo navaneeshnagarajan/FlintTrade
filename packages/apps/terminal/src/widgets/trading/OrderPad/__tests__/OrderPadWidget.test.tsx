@@ -960,7 +960,7 @@ describe("OrderPadWidget", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
-  it("shows the Practice no-live-price refusal in the ticket error line", async () => {
+  it("shows the Practice no-live-price refusal inside the review dialog", async () => {
     selectedMode.current = "practice";
     const refusal = practiceRefusal("practice_no_live_price", "NIFTY");
     mockPlaceOrder.mockRejectedValueOnce(new OrderApiError(
@@ -975,7 +975,8 @@ describe("OrderPadWidget", () => {
       name: /confirm (simulated practice|example) order/i,
     }));
 
-    const line = await screen.findByRole("alert");
+    const dialog = screen.getByRole("dialog");
+    const line = await within(dialog).findByRole("alert");
     expect(line).toHaveTextContent("No live price for NIFTY. Connect a broker.");
     expect(line).not.toHaveTextContent("{symbol}");
     expect(screen.queryByTestId("order-pad-status-unknown")).not.toBeInTheDocument();
@@ -1070,7 +1071,7 @@ describe("OrderPadWidget", () => {
     render(<OrderPadWidget {...defaultProps} />);
     await screen.findByText("Lot 1 · Max 1,800 per order");
     await reviewAndConfirmPractice();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Practice order rejected");
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("Practice order rejected");
     expect(screen.queryByTestId("order-pad-status-unknown")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /practice buy/i })).not.toBeDisabled();
   });
@@ -1091,7 +1092,7 @@ describe("OrderPadWidget", () => {
     render(<OrderPadWidget {...defaultProps} />);
     await screen.findByText("Lot 1 · Max 1,800 per order");
     await reviewAndConfirmPractice(/practice buy/i);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
       "Not placed. GTT orders aren't supported right now.",
     );
   });
@@ -1104,7 +1105,7 @@ describe("OrderPadWidget", () => {
     render(<OrderPadWidget {...defaultProps} />);
     await screen.findByText("Lot 1 · Max 1,800 per order");
     await reviewAndConfirmPractice(/practice buy/i);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent(
       "Not placed. Broker orders for NIFTY are unavailable. Reconcile them before another exit.",
     );
   });
