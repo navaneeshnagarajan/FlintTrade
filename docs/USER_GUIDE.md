@@ -243,8 +243,6 @@ registered static IP, not only orders.
 If the broker refuses a request because it did not come from the registered
 IP, check that you are running FlintTrade on that machine and network.
 
-### Why two layers?
-
 ---
 
 ## 3. First Practice order
@@ -856,7 +854,7 @@ block result is red and keeps the order button disabled. A warning is amber
 and keeps it enabled. **+N** opens the rest of the list, each row prefixed by
 its source. The server refuses a blocked order with HTTP 400
 `order_rule_blocked`, or HTTP 429 when an order-rate window is full. See
-[API error responses](API.md#8-error-responses).
+[API error responses](API.md#7-error-responses).
 
 **Options.** An option order is a limit or stop-limit order. On the Order Pad,
 choosing an option contract moves **MARKET** to **LIMIT** and **SL-M** to
@@ -2434,6 +2432,28 @@ as a toast.
    layer.
 
 ### Front-end shows stale prices
+
+The ticker chip reads **Stale ·** and the age of the last quote, for example
+`Stale · 12s`, and is muted when the last quote is too old. Check in this order:
+
+1. **Mode.** Example data always reads **Example**. It is sample data and is
+   never stale.
+2. **Backend.** Run `python scripts/ft.py status`, or `flinttrade-web status`
+   after a one-line install. A running backend prints
+   `API: responding on http://127.0.0.1:5100`. When it prints
+   `API: not responding on port 5100`, start it with
+   `python scripts/ft.py start`.
+3. **Chip.** **Live** is the WebSocket feed. **Delayed** is the REST fallback.
+   **Stale** is no fresh quote from either. **Unknown** is an unavailable
+   session. `No live feed (Practice)` is Practice with no feed.
+4. **Last close.** `Last close prices · Connect a broker for live prices →`
+   shows when neither the WebSocket nor a fresh REST fallback is producing
+   quotes. The link opens `/settings#brokers` and does not start a broker
+   session.
+5. **Market.** The TopBar Market chip reads `Market closed · opens 09:15` when
+   the cash session is closed.
+
+A **Stale** price is not a current price. Treat it as the last quote received.
 
 ### "Cannot find module '@/...'"
 
