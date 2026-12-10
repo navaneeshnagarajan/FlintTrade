@@ -18,10 +18,8 @@ import pytest
 
 # These are set per-test rather than at import time. A module-level
 # os.environ.setdefault leaks into every other test sharing the xdist worker
-# process, and FLINTTRADE_TOTP_KEY in particular suppresses the install-key
-# file entirely — which silently broke a totp_auth test that happened to land
-# on the same worker. pytest-randomly means the ordering is not reproducible,
-# so the failure looks like a platform bug rather than an env leak.
+# process, and pytest-randomly makes the ordering unreproducible, so the
+# failure would look like a platform bug rather than an env leak.
 @pytest.fixture(autouse=True)
 def _ai_route_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Provide the ambient credentials these routes expect, scoped to one test.
@@ -31,7 +29,6 @@ def _ai_route_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setenv("MASTER_PASSWORD", "test-master")
     monkeypatch.setenv("BROKER_API_KEY", "test")
-    monkeypatch.setenv("FLINTTRADE_TOTP_KEY", "test-key")
 
 
 @pytest.fixture
