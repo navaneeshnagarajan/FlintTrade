@@ -37,7 +37,6 @@ $RepoSlug = "$RepoOwner/$RepoName"
 $RepoUrl = "https://github.com/$RepoSlug.git"
 $ArchiveBaseUrl = "https://codeload.github.com/$RepoSlug/zip"
 $DefaultBranch = "main"
-$PinnedPnpmVersion = "10.34.5"
 $BackendUrl = "http://127.0.0.1:5100"
 $CanonicalSiteOrigin = "https://flinttrade.vercel.app"
 
@@ -1611,6 +1610,11 @@ function Invoke-FlintTradeWebInstall {
     $pinnedUv = [string]$manifest.uv.version
     $pinnedNode = [string]$manifest.node.version
     $pinnedPnpm = [string]$manifest.pnpm.version
+    $packageManager = [string](Get-Content -LiteralPath (Join-Path $script:SrcDir "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json).packageManager
+    $PinnedPnpmVersion = ($packageManager -split '\+')[0] -replace '^pnpm@', ''
+    if (-not $packageManager.StartsWith("pnpm@") -or -not $PinnedPnpmVersion) {
+        Fail "root package.json must pin pnpm in its packageManager field."
+    }
     if ($pinnedPnpm -ne $PinnedPnpmVersion) {
         Fail "The checkout pins pnpm $pinnedPnpm; this installer only supports the $PinnedPnpmVersion bootstrap entrypoint."
     }

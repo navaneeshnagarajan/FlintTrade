@@ -26,7 +26,6 @@ REPO_SLUG="${REPO_OWNER}/${REPO_NAME}"
 REPO_URL="https://github.com/${REPO_SLUG}.git"
 ARCHIVE_BASE_URL="https://codeload.github.com/$REPO_SLUG/zip"
 DEFAULT_BRANCH="main"
-PINNED_PNPM_VERSION="10.34.5"
 BACKEND_URL="http://127.0.0.1:5100"
 CANONICAL_SITE_ORIGIN="https://flinttrade.vercel.app"
 
@@ -1362,6 +1361,9 @@ main() {
   pinned_uv="$(manifest_value "uv.version")"
   pinned_node="$(manifest_value "node.version")"
   pinned_pnpm="$(manifest_value "pnpm.version")"
+  # shellcheck source=../../infra/scripts/production-contract.sh
+  source "$SRC_DIR/infra/scripts/production-contract.sh"
+  PINNED_PNPM_VERSION="$(flinttrade_pinned_pnpm_version "$SRC_DIR")"
   if [ "$pinned_pnpm" != "$PINNED_PNPM_VERSION" ]; then
     die "The checkout pins pnpm $pinned_pnpm; this installer only supports the $PINNED_PNPM_VERSION bootstrap entrypoint."
   fi

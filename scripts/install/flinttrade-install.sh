@@ -22,7 +22,6 @@ REPO_URL="https://github.com/${REPO_SLUG}.git"
 GITHUB_API_BASE="https://api.github.com/repos/$REPO_SLUG"
 RELEASE_DOWNLOAD_BASE="https://github.com/$REPO_SLUG/releases/download"
 RELEASE_API_OVERRIDE="${FLINTTRADE_GITHUB_RELEASES_API:-}"
-PINNED_PNPM_VERSION="10.34.5"
 RELEASE_TAG_PATTERN='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
 SRC_DIR="${FLINTTRADE_SRC_DIR:-$HOME/.flinttrade/source-build/FlintTrade}"
 REF="${FLINTTRADE_REF:-}"
@@ -1340,9 +1339,8 @@ check_source_prerequisites() {
     *) compiler= ;;
   esac
   [ -n "$compiler" ] && [ -x "$compiler" ] || missing+=("the platform C compiler required for atomic source promotion")
-  if ! need corepack && ! need npx \
-      && { ! need pnpm || [ "$(pnpm --version 2>/dev/null)" != "$PINNED_PNPM_VERSION" ]; }; then
-    missing+=("pnpm $PINNED_PNPM_VERSION through Corepack, npx, or a matching binary")
+  if ! need corepack && ! need npx && ! need pnpm; then
+    missing+=("pnpm through Corepack, npx, or a pnpm binary")
   fi
   if [ "${#missing[@]}" -gt 0 ]; then
     warn "Missing source-build prerequisites:"
@@ -1361,7 +1359,7 @@ build_from_source() {
   check_source_prerequisites
   if [ "$DRY_RUN" = "1" ]; then
     say "DRY-RUN: would clone or update the pinned repository at ${REF:-the newest release tag}"
-    say "DRY-RUN: would install the frozen JavaScript workspace and package only @flinttrade/desktop with pnpm $PINNED_PNPM_VERSION"
+    say "DRY-RUN: would install the frozen JavaScript workspace and package only @flinttrade/desktop with the pnpm version pinned in package.json"
     return 0
   fi
 
@@ -1382,6 +1380,9 @@ build_from_source() {
   fi
 
   cd "$SRC_DIR"
+  # shellcheck source=../../infra/scripts/production-contract.sh
+  source "$SRC_DIR/infra/scripts/production-contract.sh"
+  PINNED_PNPM_VERSION="$(flinttrade_pinned_pnpm_version "$SRC_DIR")"
   say "Installing the frozen JavaScript workspace with pnpm $PINNED_PNPM_VERSION..."
   pnpm_run install --frozen-lockfile
   version="${REF#v}"
