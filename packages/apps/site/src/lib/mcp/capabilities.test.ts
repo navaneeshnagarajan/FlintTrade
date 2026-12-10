@@ -69,8 +69,8 @@ describe('docs index generation', () => {
     expect(pageSource).toContain('<strong>71</strong>');
     expect(pageSource).not.toContain('<strong>84</strong>');
     expect(pageSource).toContain('Broker connections use the native gateway.');
-    expect(pageSource).toContain('A broker session cannot be started from the terminal today.');
-    expect(pageSource).toContain('Practice mode works without a broker.');
+    expect(pageSource).not.toContain('A broker session cannot be started from the terminal today');
+    expect(pageSource).toContain('{BRAND_VALUE_LINE}');
     expect(pageSource).not.toContain('Task 9D');
     expect(pageSource).toContain('Adapters stay evidence-gated behind credential, ACL, and SDK checks.');
     expect(pageSource).not.toContain('<strong>84</strong>');
