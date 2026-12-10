@@ -69,17 +69,16 @@ def test_lookalike_and_mixed_pairs_are_refused(owner: str, owner_id: int) -> Non
 
 
 _ROOT = Path(__file__).resolve().parents[1]
+_HOST_PREFIXES = ("github.com/", "api.github.com/repos/", "codeload.github.com/", "raw.githubusercontent.com/")
+_ACCEPTED_OWNERS = "|".join(re.escape(owner) for owner, _owner_id in ACCEPTED_REPOSITORY_IDENTITIES)
 _REPO_PATH = re.compile(
-    r"(?:github\.com/|api\.github\.com/repos/|codeload\.github\.com/|raw\.githubusercontent\.com/)"
-    r"(?:navaneeshnagarajan|ChurtLabs)(?=/)"
-    r"|(?:navaneeshnagarajan|ChurtLabs)/FlintTrade"
+    "(?:" + "|".join(re.escape(prefix) for prefix in _HOST_PREFIXES) + ")"
+    rf"(?:{_ACCEPTED_OWNERS})(?=/)"
+    rf"|(?:{_ACCEPTED_OWNERS})/{re.escape(REPO_NAME)}"
 )
 _CANONICAL_OWNER_PATHS = {
-    "github.com/ChurtLabs",
-    "api.github.com/repos/ChurtLabs",
-    "codeload.github.com/ChurtLabs",
-    "raw.githubusercontent.com/ChurtLabs",
-    "ChurtLabs/FlintTrade",
+    *(prefix + CANONICAL_OWNER for prefix in _HOST_PREFIXES),
+    REPO_SLUG,
 }
 
 # Docs still names the previous repository path. Remove a path when that copy is gone.
@@ -187,8 +186,10 @@ def test_literal_repository_paths_use_the_canonical_owner() -> None:
         matches = list(_REPO_PATH.finditer(text))
         assert matches, rel
         assert {match.group(0) for match in matches} <= _CANONICAL_OWNER_PATHS
-        assert "navaneeshnagarajan/FlintTrade" not in text
-        assert "github.com/navaneeshnagarajan" not in text
+        previous_owners = [owner for owner, _owner_id in ACCEPTED_REPOSITORY_IDENTITIES if owner != CANONICAL_OWNER]
+        for owner in previous_owners:
+            assert f"{owner}/{REPO_NAME}" not in text
+            assert f"github.com/{owner}" not in text
 
 
 def test_installer_owner_fields_match_the_canonical_owner() -> None:
