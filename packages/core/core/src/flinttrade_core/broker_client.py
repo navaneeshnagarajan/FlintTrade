@@ -31,20 +31,28 @@ class BrokerClient:
         """Bind the application whose current generation owns native sessions."""
         self._app = app
 
+    def _ensure_owner_loop(self) -> asyncio.AbstractEventLoop:
+        """Return the persistent owner loop, starting its thread once."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Broker read client is closed")
+            return self._owner_loop_locked()
+
+    def _owner_loop_locked(self) -> asyncio.AbstractEventLoop:
+        if self._loop is None:
+            loop = asyncio.new_event_loop()
+            self._loop = loop
+            self._thread = threading.Thread(target=self._run_loop, args=(loop,), name="broker-read-loop", daemon=True)
+            self._thread.start()
+        return self._loop
+
     def run_sync(self, coro: Any, timeout: float = 45.0) -> Any:
         """Run on the same persistent loop used by all native adapter calls."""
         with self._lock:
             if self._closed:
                 coro.close()
                 raise RuntimeError("Broker read client is closed")
-            if self._loop is None:
-                loop = asyncio.new_event_loop()
-                self._loop = loop
-                self._thread = threading.Thread(
-                    target=self._run_loop, args=(loop,), name="broker-read-loop", daemon=True
-                )
-                self._thread.start()
-            loop = self._loop
+            loop = self._owner_loop_locked()
             # Submission and retirement share admission ownership: close must
             # never stop the loop between accepting a coroutine and queuing it.
             future = asyncio.run_coroutine_threadsafe(coro, loop)

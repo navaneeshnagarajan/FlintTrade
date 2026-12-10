@@ -269,7 +269,7 @@ describe("unselected tab contrast", () => {
         unselectedTabColour(theme.dark.colors.text, theme.dark.colors.textSecondary),
       );
       expect(root.getPropertyValue("--color-surface-elevated").trim()).toBe(
-        elevatedSurfaceColour(theme.dark.colors.card),
+        theme.dark.colors.elevated ?? elevatedSurfaceColour(theme.dark.colors.card),
       );
     }
   });

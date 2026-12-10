@@ -207,6 +207,7 @@ def _guard_account_writes() -> Any | None:
             if service is not None and (
                 request.endpoint == "native_accounts.connect_native_account"
                 or service.production and (request.view_args or {}).get("adapter_id") in service.drivers
+                or service.production and request.endpoint == "native_accounts.remove_native_account"
             ):
                 # This exact rewritten action alone bypasses the legacy guard.
                 # The real facade rechecks principal, custody and coherence.
@@ -2439,6 +2440,19 @@ def relogin_native_account(adapter_id: str, account_id: str) -> Any:
             quarantine_native_candidate(candidate_session)
 
 
+def _sign_in_outcome(adapter_id: str, account_id: str) -> str | None:
+    """Show a held or rejected sign-in; any failure to read it shows nothing."""
+    from .account_setup import setup_for  # noqa: PLC0415
+
+    try:
+        setup = setup_for(current_app._get_current_object())
+        if setup is None or not setup.production:
+            return None
+        return setup.store.sign_in_outcome(BrokerSelector(adapter_id, account_id))
+    except Exception:  # noqa: BLE001
+        return None
+
+
 @native_accounts_bp.route("/accounts", methods=["GET"])
 def list_native_accounts() -> Any:
     """List native accounts in the vault with their live session status."""
@@ -2466,6 +2480,9 @@ def list_native_accounts() -> Any:
         }
         if registry is not None:
             entry.update(_session_status(registry, adapter_id, account_id))
+        sign_in = _sign_in_outcome(adapter_id, account_id)
+        if sign_in is not None:
+            entry["sign_in"] = sign_in
         # G7 — a sessionless selector whose last replay attempt failed needs a
         # FRESH login (stale/single-use credentials), not just "no session".
         # Keep retryable broker/login outages distinct so the UI does not tell

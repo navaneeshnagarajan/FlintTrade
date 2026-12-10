@@ -124,4 +124,20 @@ describe("PracticeOrderReviewStage", () => {
     expect(screen.queryByRole("dialog", { name: /practice/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Live/i)).not.toBeInTheDocument();
   });
+
+  it("adds a Source row when the order came from the chart", () => {
+    render(
+      <PracticeOrderReviewStage
+        mode="practice"
+        review={review}
+        confirming={false}
+        source="Chart"
+        onBack={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Source")).toBeInTheDocument();
+    expect(screen.getByText("Chart")).toBeInTheDocument();
+  });
 });

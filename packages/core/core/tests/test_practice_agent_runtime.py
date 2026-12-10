@@ -133,6 +133,7 @@ def desk(tmp_path, monkeypatch, backend_lease_proof):
         PRACTICE_AGENT_RUN_STORE=store,
         BACKEND_LEASE_PROOF=backend_lease_proof,
         RUNTIME_ACCEPTING_REQUESTS=True,
+        REGISTRY=SimpleNamespace(list_exact_states=lambda: (SimpleNamespace(status="connected"),)),
         RATE_LIMITER=RateLimiter(),
         TIME_SCHEDULER=SimpleNamespace(
             now_ist=lambda: state.now,

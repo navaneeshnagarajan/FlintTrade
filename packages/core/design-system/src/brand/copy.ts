@@ -25,6 +25,8 @@ export const BRAND_VALUE_LINE = "Open-source self-hosted trading software for ma
 
 export const BRAND_MODES_LINE = "Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.";
 
+export const BRAND_PRACTICE_FILL_LINE = "Practice fills market orders on stocks and futures only.";
+
 export const BRAND_SLOGAN_COLOURS = [
   "blue",
   "emerald",

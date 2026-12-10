@@ -196,7 +196,8 @@ def test_displayed_lot_sizes_do_not_revive_retired_index_lots() -> None:
     )
     offenders: list[str] = []
     for path in paths:
-        text = path.read_text(encoding="utf-8")
+        # SENSEX50 is its own contract with a lot of 75.
+        text = path.read_text(encoding="utf-8").replace('"SENSEX50": 75', "")
         for token in forbidden:
             if token in text:
                 offenders.append(f"{path.relative_to(_ROOT)} contains {token}")

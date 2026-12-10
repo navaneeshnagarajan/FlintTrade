@@ -613,7 +613,6 @@ class SandboxEngine:
         strategy: str = "",
         instrument_token: str = "",
         price_source: str | None = None,
-        price_age_s: int | None = None,
         exit_only: bool = False,
         fill_price: float | None = None,
     ) -> dict[str, Any]:
@@ -779,10 +778,7 @@ class SandboxEngine:
             complete_price = immediate_fill if immediate_fill is not None else (price if status == "COMPLETE" else None)
             fill_price = complete_price
             fill_time = now if status == "COMPLETE" else None
-            stored_source, stored_age = _fill_provenance(
-                price_source if status == "COMPLETE" else None,
-                price_age_s if status == "COMPLETE" else None,
-            )
+            stored_source = _fill_provenance(price_source if status == "COMPLETE" else None)
 
             self._conn.execute("BEGIN IMMEDIATE")
             try:
@@ -791,8 +787,8 @@ class SandboxEngine:
                        (order_id, symbol, exchange, action, quantity, price,
                         trigger_price, pricetype, product, strategy, status,
                         filled_qty, avg_fill_px, fill_time, price_source,
-                        price_age_s, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         order_id,
                         symbol,
@@ -809,7 +805,6 @@ class SandboxEngine:
                         fill_price,
                         fill_time,
                         stored_source,
-                        stored_age,
                         now,
                         now,
                     ),
@@ -826,7 +821,6 @@ class SandboxEngine:
                         strategy=strategy,
                         traded_at=now,
                         price_source=stored_source,
-                        price_age_s=stored_age,
                     )
                 self._update_used_margin(now)
                 self._conn.execute("COMMIT")
@@ -849,18 +843,12 @@ class SandboxEngine:
             if status == "COMPLETE"
             else f"Practice {order_type} order is pending a matching live tick"
         )
-        if status == "COMPLETE" and stored_source == "last_close" and stored_age is not None:
-            from flinttrade_data.practice_price import last_close_fill_label
-
-            message = last_close_fill_label(reported, stored_age)
         result: dict[str, Any] = {"order_id": order_id, "status": status, "message": message}
         if exit_results:
             result["rule_results"] = exit_results
         if stored_source:
             result["price_source"] = stored_source
             result["price"] = reported
-        if stored_age is not None:
-            result["price_age_s"] = stored_age
         return result
 
     def check_pending_fills(self, latest_ticks: dict[str, float]) -> list[str]:
@@ -1934,7 +1922,6 @@ class SandboxEngine:
         strategy: str,
         traded_at: float,
         price_source: str | None = None,
-        price_age_s: int | None = None,
     ) -> None:
         charges, charges_json = _charges_for_fill(
             symbol=symbol,
@@ -1945,13 +1932,13 @@ class SandboxEngine:
             price=price,
             traded_at=traded_at,
         )
-        source, age = _fill_provenance(price_source, price_age_s)
+        source = _fill_provenance(price_source)
         self._conn.execute(
             """INSERT INTO trades
                (trade_id, order_id, symbol, exchange, action, quantity, price,
-                product, strategy, price_source, price_age_s, traded_at,
+                product, strategy, price_source, traded_at,
                 charges, charges_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 str(uuid.uuid4()),
                 order_id,
@@ -1963,7 +1950,6 @@ class SandboxEngine:
                 product,
                 strategy,
                 source,
-                age,
                 traded_at,
                 charges,
                 charges_json,
@@ -1978,7 +1964,6 @@ class SandboxEngine:
             price=price,
             now=traded_at,
             price_source=source,
-            price_age_s=age,
         )
         self._record_daily_pnl(traded_at)
 
@@ -2115,7 +2100,6 @@ class SandboxEngine:
         price: float,
         now: float,
         price_source: str | None = None,
-        price_age_s: int | None = None,
     ) -> None:
         """Upsert a position row after a fill."""
         notional = quantity * price
@@ -2130,14 +2114,14 @@ class SandboxEngine:
             sell_qty = quantity if action == "SELL" else 0
             sell_value = notional if action == "SELL" else 0.0
 
-            source, age = _fill_provenance(price_source, price_age_s)
+            source = _fill_provenance(price_source)
             self._conn.execute(
                 """INSERT INTO positions
                    (position_id, symbol, exchange, product,
                     net_qty, avg_price, buy_qty, buy_value,
                     sell_qty, sell_value, realised_pnl, unrealised_pnl,
-                    price_source, price_age_s, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, 0.0, ?, ?, ?)""",
+                    price_source, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, 0.0, ?, ?)""",
                 (
                     pos_id,
                     symbol,
@@ -2150,7 +2134,6 @@ class SandboxEngine:
                     sell_qty,
                     sell_value,
                     source,
-                    age,
                     now,
                 ),
             )
@@ -2201,7 +2184,7 @@ class SandboxEngine:
                        buy_qty = ?, buy_value = ?,
                        sell_qty = ?, sell_value = ?,
                        realised_pnl = ?, unrealised_pnl = ?,
-                       price_source = ?, price_age_s = ?, updated_at = ?
+                       price_source = NULL, price_age_s = NULL, updated_at = ?
                    WHERE position_id = ?""",
                 (
                     new_net_qty,
@@ -2212,12 +2195,6 @@ class SandboxEngine:
                     new_sell_value,
                     new_realised,
                     new_unrealised,
-                    *_kept_position_provenance(
-                        price_source,
-                        price_age_s,
-                        new_net_qty,
-                        existing,
-                    ),
                     now,
                     pos_id,
                 ),
@@ -2326,40 +2303,6 @@ class SandboxEngine:
             pass
 
 
-def _fill_provenance(
-    price_source: str | None,
-    price_age_s: int | None,
-) -> tuple[str | None, int | None]:
-    """Normalise a fill's price tag. Unknown sources are dropped."""
-    source = str(price_source or "").strip().lower()
-    if source == "ltp":
-        return "ltp", None
-    if source != "last_close" or price_age_s is None:
-        return None, None
-    try:
-        age = int(price_age_s)
-    except (TypeError, ValueError):
-        return None, None
-    if age < 0:
-        return None, None
-    return "last_close", age
-
-
-def _kept_position_provenance(
-    source: str | None,
-    age: int | None,
-    net_qty: int,
-    existing: dict[str, Any] | None,
-) -> tuple[str | None, int | None]:
-    """Keep the last-close marker only while the open position has no live price."""
-    if net_qty == 0 or source == "ltp":
-        return None, None
-    if source == "last_close" and age is not None:
-        return source, age
-    if existing is None:
-        return None, None
-    previous = existing.get("price_source")
-    previous_age = existing.get("price_age_s")
-    if previous == "last_close" and previous_age is not None:
-        return "last_close", int(previous_age)
-    return None, None
+def _fill_provenance(price_source: str | None) -> str | None:
+    """Keep the live-price tag on a fill. Any other source is dropped."""
+    return "ltp" if str(price_source or "").strip().lower() == "ltp" else None

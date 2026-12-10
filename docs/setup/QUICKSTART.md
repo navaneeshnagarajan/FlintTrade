@@ -106,7 +106,7 @@ python scripts/ft.py dev
 
 ## 3. Configure Broker Access
 
-A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Start with
+Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Start with
 Practice. Credentials belong in the encrypted gateway vault.
 
 ## 4. Start and Verify

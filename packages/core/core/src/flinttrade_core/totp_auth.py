@@ -363,9 +363,8 @@ def _discard_staged_totp_pair(staged_db: Path, staged_key: Path) -> None:
 def _verify_migrated_totp_pair(target_db: Path, target_key: Path) -> None:
     """Prove the copied install key still decrypts the copied secret store.
 
-    Verification is skipped when ``FLINTTRADE_TOTP_KEY`` is in force (the
-    install key then plays no part in decryption, so there is no pairing to
-    verify) and when the store holds no enrolled secret to decrypt.
+    Verification is skipped only when the store holds no enrolled secret to
+    decrypt.
 
     Args:
         target_db: Migrated DuckDB secret store.
@@ -376,10 +375,6 @@ def _verify_migrated_totp_pair(target_db: Path, target_key: Path) -> None:
         duckdb.Error: The migrated store could not be read.
         OSError: The migrated key could not be read.
     """
-    if os.environ.get("FLINTTRADE_TOTP_KEY"):
-        logger.info("FLINTTRADE_TOTP_KEY supersedes the install key; TOTP pair verification skipped")
-        return
-
     app_key = target_key.read_text(encoding="utf-8").strip()
     conn = duckdb.connect(str(target_db))
     try:
@@ -427,7 +422,7 @@ def _load_or_init_install_secret(key_path: Path) -> str:
 
     Generated once on first call (64 bytes urlsafe). File permissions set to
     owner-read only on POSIX. Ensures every FlintTrade install uses a unique
-    key for TOTP encryption, even if ``FLINTTRADE_TOTP_KEY`` is unset.
+    key for TOTP encryption.
 
     The path is supplied by the caller rather than resolved here so that a
     :class:`TOTPAuth` built on an explicit ``db_path`` reads the key beside
@@ -458,9 +453,8 @@ def _load_or_init_install_secret(key_path: Path) -> str:
 def _app_passphrase(user_id: str, key_path: Path) -> str:
     """Build the encryption passphrase for *user_id*.
 
-    Prefers ``FLINTTRADE_TOTP_KEY`` env var; otherwise uses the per-install
-    random secret persisted at *key_path*. The legacy hardcoded default has
-    been removed — each install now has a unique key.
+    The passphrase is built from the per-install random secret persisted at
+    *key_path*. No environment variable overrides it.
 
     Args:
         user_id: Unique user identifier.
@@ -469,7 +463,7 @@ def _app_passphrase(user_id: str, key_path: Path) -> str:
     Returns:
         String used as PBKDF2 input material.
     """
-    app_key = os.environ.get("FLINTTRADE_TOTP_KEY") or _load_or_init_install_secret(key_path)
+    app_key = _load_or_init_install_secret(key_path)
     return f"{app_key}:{user_id}"
 
 

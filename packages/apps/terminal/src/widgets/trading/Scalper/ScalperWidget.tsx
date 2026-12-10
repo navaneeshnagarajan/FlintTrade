@@ -848,7 +848,7 @@ function ScalperWidget(props: WidgetProps) {
               <Button
                 size="sm"
                 variant="destructive"
-                className="h-6 px-2 text-[11px]"
+                className="h-6 px-2 text-xs"
                 disabled={cancellingBracket}
                 onClick={() => void cancelUnprotectedBracket()}
               >
@@ -858,7 +858,7 @@ function ScalperWidget(props: WidgetProps) {
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 px-2 text-[11px]"
+              className="h-6 px-2 text-xs"
               onClick={() => setUnprotectedBracket(null)}
             >
               Dismiss

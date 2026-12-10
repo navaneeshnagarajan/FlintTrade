@@ -115,6 +115,7 @@ def runtime(tmp_path, monkeypatch, backend_lease_proof):
         BROKER_CLIENT=sentinels[1],
         BROKER_ROUTER=sentinels[2],
         TICK_RECORDER=None,
+        REGISTRY=SimpleNamespace(list_exact_states=lambda: (SimpleNamespace(status="connected"),)),
         SAFETY=SafetySystem(),
     )
     app.register_blueprint(order_routes.orders_bp)
@@ -183,14 +184,7 @@ async def test_real_sandbox_fill_uses_observed_price_and_returns_trader_decision
     assert runtime.captured_token not in repr(runtime.events)
 
 
-async def test_receipted_ltp_ignores_caller_price_basis_and_stored_close(runtime, monkeypatch):
-    from flinttrade_data import practice_price
-
-    monkeypatch.setattr(
-        practice_price,
-        "lookup_stored_last_close",
-        lambda *_: pytest.fail("Validated agent LTP fell back to stored close"),
-    )
+async def test_receipted_ltp_ignores_caller_price_basis(runtime):
     result = await runtime.create().place_order(
         symbol="RELIANCE", exchange="NSE", product="MIS", action="BUY", quantity=1, price=9999, price_basis="last_close"
     )

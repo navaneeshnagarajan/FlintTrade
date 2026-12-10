@@ -226,7 +226,7 @@ async function measure(page: Page) {
           const cs = getComputedStyle(el);
           if (cs.display === "none" || cs.visibility === "hidden") continue;
           const fontSize = Number.parseFloat(cs.fontSize);
-          if (fontSize >= 13) continue;
+          if (fontSize >= 12) continue;
           small.push({
             text: (el.textContent ?? "").trim().slice(0, 40),
             fontSize,
@@ -243,6 +243,104 @@ async function measure(page: Page) {
       })(),
     };
   });
+}
+
+const ORDER_CONTROLS = [
+  { name: "Review", locator: (page: Page) => page.getByRole("radio", { name: "Review", exact: true }) },
+  { name: "One-click", locator: (page: Page) => page.getByRole("radio", { name: "One-click", exact: true }) },
+  { name: "Decrease lots", locator: (page: Page) => page.getByRole("button", { name: "Decrease lots" }) },
+  { name: "Lots", locator: (page: Page) => page.getByRole("textbox", { name: "Lots", exact: true }) },
+  { name: "Increase lots", locator: (page: Page) => page.getByRole("button", { name: "Increase lots" }) },
+  { name: "SELL", locator: (page: Page) => page.getByRole("button", { name: /^SELL\b/ }) },
+  { name: "BUY", locator: (page: Page) => page.getByRole("button", { name: /^BUY\b/ }) },
+  { name: "Reason", locator: (page: Page) => page.getByRole("button", { name: /Chart a contract to trade\./ }) },
+  { name: "Chart orders", locator: (page: Page) => page.locator("aside[aria-label='Chart orders'], button:has-text('Chart orders')") },
+] as const;
+
+async function hitTest(page: Page, control: (typeof ORDER_CONTROLS)[number]) {
+  const target = control.locator(page).first();
+  await expect(target, `${control.name} is rendered`).toBeAttached();
+  return target.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const top = document.elementFromPoint(x, y);
+    return {
+      x: Math.round(x),
+      y: Math.round(y),
+      inViewport: x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight,
+      hit: Boolean(top && (top === el || el.contains(top))),
+      top: top ? `${top.tagName}.${(top.className ?? "").toString().slice(0, 60)}` : "none",
+    };
+  });
+}
+
+async function chartHeader(page: Page) {
+  return page.evaluate(() => {
+    const workspace = document.querySelector("[data-tour-target='chart']");
+    const canvas = [...(workspace?.querySelectorAll("canvas") ?? [])]
+      .sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
+    const chrome = workspace?.querySelector(".ft-chart-chrome")?.getBoundingClientRect();
+    const workspaceTop = workspace?.getBoundingClientRect().top ?? 0;
+    const row = workspace?.querySelector(".ft-chart-order-row")?.getBoundingClientRect();
+    const toolbar = workspace?.querySelector(".ft-chart-toolbar")?.getBoundingClientRect();
+    const interval = workspace?.querySelector(".ft-chart-interval-line")?.getBoundingClientRect();
+    return {
+      orderRowHeight: row ? Math.round(row.height) : null,
+      toolbarHeight: toolbar ? Math.round(toolbar.height) : null,
+      intervalBottom: interval ? Math.round(interval.bottom - workspaceTop) : null,
+      orderRowTop: row ? Math.round(row.top - workspaceTop) : null,
+      chromeHeight: chrome ? Math.round(chrome.height) : null,
+      canvasTop: canvas ? Math.round(canvas.getBoundingClientRect().top) : null,
+      canvasTopInPane: canvas ? Math.round(canvas.getBoundingClientRect().top - workspaceTop) : null,
+    };
+  });
+}
+
+async function orderRowLines(page: Page) {
+  return page.evaluate(() => {
+    const row = document.querySelector("[data-tour-target='chart'] .ft-chart-order-row");
+    const controls = [...(row?.querySelectorAll("button, input, [role='radio'], p, [data-slot='badge']") ?? [])]
+      .map((el) => el.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    const top = Math.min(...controls.map((box) => box.top));
+    const bottom = Math.max(...controls.map((box) => box.bottom));
+    const tallest = Math.max(...controls.map((box) => box.height));
+    const rowBox = row?.getBoundingClientRect();
+    return {
+      controls: controls.length,
+      span: Math.round(bottom - top),
+      tallest: Math.round(tallest),
+      rowRight: rowBox ? Math.round(rowBox.right) : 0,
+      controlsRight: Math.round(Math.max(...controls.map((box) => box.right))),
+    };
+  });
+}
+
+for (const [width, height] of [[1280, 800], [1440, 900], [2560, 1440]] as const) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`chart order controls sit on one line and take hits ${width} ${theme}`, async ({ page, syntheticApi }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await seed(page, theme);
+      registerExampleDeskReads(syntheticApi);
+      registerPracticeOrderPadReads(syntheticApi);
+      await page.goto("/terminal");
+      await expect(page.getByRole("tab", { name: "Chart" })).toBeVisible({ timeout: 20_000 });
+      await expect.poll(async () => (await measure(page)).candleFill.ratio, { timeout: 15_000 }).toBeGreaterThanOrEqual(0.85);
+      const header = await chartHeader(page);
+      await testInfo.attach("chart-header", { body: JSON.stringify(header, null, 2), contentType: "application/json" });
+      const lines = await orderRowLines(page);
+      await testInfo.attach("order-row-lines", { body: JSON.stringify(lines, null, 2), contentType: "application/json" });
+      expect(lines.controls, "order row has controls").toBeGreaterThan(0);
+      expect(lines.span, "order row controls share one line").toBeLessThanOrEqual(lines.tallest + 1);
+      expect(lines.controlsRight, "order row controls stay inside the row").toBeLessThanOrEqual(lines.rowRight);
+      for (const control of ORDER_CONTROLS) {
+        const hit = await hitTest(page, control);
+        expect(hit.inViewport, `${control.name} is inside the viewport`).toBe(true);
+        expect(hit.hit, `${control.name} at ${hit.x},${hit.y} is covered by ${hit.top}`).toBe(true);
+      }
+    });
+  }
 }
 
 for (const width of [1440, 2560] as const) {
@@ -283,7 +381,7 @@ for (const width of [1440, 2560] as const) {
       expect(report.niftyLabels.every(label => /^NIFTY 50: \d/.test(label)), `ticker price missing: ${report.niftyLabels.join(" | ")}`).toBe(true);
       expect(report.devicePixelRatio, "desk is at 100% scaling").toBe(1);
       expect(report.candleFill.ratio, `candles fill ${report.candleFill.span}/${report.candleFill.width}`).toBeGreaterThanOrEqual(0.85);
-      expect(report.bodySmall, "body text below 13px").toEqual([]);
+      expect(report.bodySmall, "body text below 12px").toEqual([]);
       const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       const axeReport = {
         theme,

@@ -320,19 +320,18 @@ html[data-mode="dark"] .ft-tray-tab:not([aria-selected="true"]) {
   overflow: auto;
   --ft-chrome: var(--color-surface-base);
   --ft-panel: var(--color-surface-card);
+  --glass-blur: 0px;
+  --glass-tint: var(--color-surface-card);
+  --glass-border-alpha: 0;
+  --glass-radius-card: 0;
+  --glass-radius-inner: 2px;
+  --glass-radius-control: 2px;
+  --shadow-raised: none;
 }
 
-html[data-mode="dark"] .ft-workspace {
-  --color-surface-base: #151819;
-  --color-surface-card: #1b1f20;
-  --color-surface-elevated: #232728;
-  --color-surface-hover: #2b3031;
-  --color-border-subtle: #2c3132;
-  --color-border-default: #363c3d;
-  --color-border-strong: #596162;
-  --color-text-primary: #e5e9e7;
-  --color-text-secondary: #b0bab6;
-  --color-text-muted: #9ca7a2;
+.ft-workspace,
+.ft-workspace * {
+  backdrop-filter: none;
 }
 
 .ft-workspace-body {
@@ -351,7 +350,7 @@ html[data-mode="dark"] .ft-workspace {
   border-radius: 0;
   background: transparent;
 }
-.ft-system-status { max-height: 6rem; overflow-y: auto; font-size: 0.6875rem; }
+.ft-system-status { max-height: 6rem; overflow-y: auto; font-size: 0.75rem; }
 
 .ft-app-nav {
   display: flex;
@@ -367,7 +366,7 @@ html[data-mode="dark"] .ft-workspace {
 .ft-app-nav-heading {
   padding: 0 0.625rem 0.75rem;
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -385,7 +384,7 @@ html[data-mode="dark"] .ft-workspace {
   margin: 0 0 0.375rem;
   padding-inline: 0.625rem;
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 

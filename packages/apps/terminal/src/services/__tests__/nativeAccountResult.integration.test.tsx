@@ -6,7 +6,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { connectNativeAccount, reloginNativeAccount } from "../ftApi.native";
 import { reconnectBrokerAccount } from "../brokerAccountsApi";
 import { BrokerConnect } from "@/components/account/BrokerConnect";
-import { ConnectedAccounts } from "@/routes/setup/ConnectedAccounts";
 import { useBrokerStore } from "@/stores/brokerStore";
 import wire from "@/test-utils/nativeAccountResultWire.v2.json";
 import cleanupWire from "@/test-utils/nativeAccountCleanupWire.json";
@@ -85,64 +84,62 @@ describe("current managed account HTTP correspondence", () => {
   });
 });
 
-for (const surface of ["setup", "settings"] as const) {
-  describe(`${surface} mounted account result`, () => {
-    function mount() {
-      vi.spyOn(crypto, "randomUUID").mockReturnValue(reconnectKey as `${string}-${string}-${string}-${string}-${string}`);
-      const child = surface === "setup" ? <ConnectedAccounts /> : <BrokerConnect />;
-      const view = render(<QueryClientProvider client={client}><Activity mode="visible">{child}</Activity></QueryClientProvider>);
-      return { ...view, child };
-    }
-    async function submit() {
-      fireEvent.click(await screen.findByRole("button", { name: surface === "setup" ? "Reconnect dhan" : "Re-authenticate dhan Synthetic" }));
-      await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
-    }
-    it("renders current normal-factory reconnect success without demanding credentials or granting writes", async () => {
-      replies.push(reconnected); mount(); await submit();
-      expect(await screen.findByText(/Signed in\. Check trading status before you place orders\./)).toBeInTheDocument();
-      expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method !== "GET")).toEqual([{ method: "POST", path: reconnected.path, body: "{}" }]);
-      expect(useBrokerStore.getState().accounts[0].read_smoke_ok).toBe(false);
-    });
-    it("does not let an independent live account census erase an unavailable durable replay", async () => {
-      replies.push(expired); mount(); await submit(); accountBody = presentAccounts.body;
-      expect(await screen.findByText(/^Account updated\. Session unavailable\./)).toBeInTheDocument();
-      expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
-    });
-    it("renders a genuine committed cleanup-pending receipt without success or fresh-credential inference", async () => {
-      reconnectKey = cleanupWire.key;
-      replies.push(cleanupWire); mount(); await submit();
-      expect(await screen.findByText(/^Account updated\. Sign-in still finishing\./)).toBeInTheDocument();
-      expect(screen.queryByText(/Signed in|Enter your credentials again below/i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
-    });
-    it("refuses an unknown future status without credential prefill or resend", async () => {
-      const body = JSON.parse(reconnected.body); body.runtimeStatus = "future_unrecognised";
-      replies.push({ body: JSON.stringify(body), status: 200 }); mount(); await submit();
-      expect(await screen.findByText(/^Sign-in result unknown\./)).toBeInTheDocument();
-      expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
-    });
-    it.each(["account-return", "hidden-return"])("retires a held result across %s", async retirement => {
-      let resolve!: (r: Response) => void;
-      nextBody = () => new Promise(r => { resolve = r; });
-      const view = mount(); await submit();
-      if (retirement === "account-return") act(() => {
-        useBrokerStore.setState({ activeAccountId: "native:dhan:Other" });
-        useBrokerStore.setState({ activeAccountId: null });
-      });
-      else {
-        view.rerender(<QueryClientProvider client={client}><Activity mode="hidden">{view.child}</Activity></QueryClientProvider>);
-        view.rerender(<QueryClientProvider client={client}><Activity mode="visible">{view.child}</Activity></QueryClientProvider>);
-      }
-      const reads = requests.filter(r => r.method === "GET").length;
-      await act(async () => { resolve(response(reconnected)); });
-      expect(screen.queryByText(/Signed in|Enter your credentials again below/i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method === "GET")).toHaveLength(reads);
-    });
+describe("settings mounted account result", () => {
+  function mount() {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(reconnectKey as `${string}-${string}-${string}-${string}-${string}`);
+    const child = <BrokerConnect />;
+    const view = render(<QueryClientProvider client={client}><Activity mode="visible">{child}</Activity></QueryClientProvider>);
+    return { ...view, child };
+  }
+  async function submit() {
+    fireEvent.click(await screen.findByRole("button", { name: "Re-authenticate dhan Synthetic" }));
+    await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
+  }
+  it("renders current normal-factory reconnect success without demanding credentials or granting writes", async () => {
+    replies.push(reconnected); mount(); await submit();
+    expect(await screen.findByText(/Signed in\. Check trading status before you place orders\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method !== "GET")).toEqual([{ method: "POST", path: reconnected.path, body: "{}" }]);
+    expect(useBrokerStore.getState().accounts[0].read_smoke_ok).toBe(false);
   });
-}
+  it("does not let an independent live account census erase an unavailable durable replay", async () => {
+    replies.push(expired); mount(); await submit(); accountBody = presentAccounts.body;
+    expect(await screen.findByText(/^Account updated\. Session unavailable\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
+  });
+  it("renders a genuine committed cleanup-pending receipt without success or fresh-credential inference", async () => {
+    reconnectKey = cleanupWire.key;
+    replies.push(cleanupWire); mount(); await submit();
+    expect(await screen.findByText(/^Account updated\. Sign-in still finishing\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Signed in|Enter your credentials again below/i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
+  });
+  it("refuses an unknown future status without credential prefill or resend", async () => {
+    const body = JSON.parse(reconnected.body); body.runtimeStatus = "future_unrecognised";
+    replies.push({ body: JSON.stringify(body), status: 200 }); mount(); await submit();
+    expect(await screen.findByText(/^Sign-in result unknown\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Enter your credentials again below/i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method === "POST")).toHaveLength(1);
+  });
+  it.each(["account-return", "hidden-return"])("retires a held result across %s", async retirement => {
+    let resolve!: (r: Response) => void;
+    nextBody = () => new Promise(r => { resolve = r; });
+    const view = mount(); await submit();
+    if (retirement === "account-return") act(() => {
+      useBrokerStore.setState({ activeAccountId: "native:dhan:Other" });
+      useBrokerStore.setState({ activeAccountId: null });
+    });
+    else {
+      view.rerender(<QueryClientProvider client={client}><Activity mode="hidden">{view.child}</Activity></QueryClientProvider>);
+      view.rerender(<QueryClientProvider client={client}><Activity mode="visible">{view.child}</Activity></QueryClientProvider>);
+    }
+    const reads = requests.filter(r => r.method === "GET").length;
+    await act(async () => { resolve(response(reconnected)); });
+    expect(screen.queryByText(/Signed in|Enter your credentials again below/i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method === "GET")).toHaveLength(reads);
+  });
+});
 
 
 describe("mounted direct CONNECT with genuine factory bodies", () => {
