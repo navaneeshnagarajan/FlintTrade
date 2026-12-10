@@ -14,12 +14,6 @@ contributors:
     signed_artefact: {}
     notes: >-
       repository owner; recorded explicitly as repo-owner auto-attestation
-  - github_username: ChurtLabs
-    signed_on: 2026-05-23
-    gpg_fingerprint: ""
-    signed_artefact: {}
-    notes: >-
-      current repository owner; recorded explicitly as repo-owner auto-attestation
 
 cla_text_url: "https://github.com/ChurtLabs/FlintTrade/blob/main/CLA.md"
 require_signature_on_first_pr: true

@@ -139,7 +139,6 @@ _OWNER_PINS = (
     "scripts/install/flinttrade-install.ps1",
     "scripts/install/flinttrade-web-install.sh",
     "scripts/install/flinttrade-web-install.ps1",
-    "scripts/check-cla-gpg-binding.py",
 )
 
 # Docs still names the previous repository path. Remove a path when that copy is gone.
@@ -245,12 +244,18 @@ def test_literal_repository_paths_use_the_canonical_owner() -> None:
 
 def test_installer_owner_fields_match_the_canonical_owner() -> None:
     core = json.loads((_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8"))
-    owner_pattern = re.compile(r'(?:REPO_OWNER|\$RepoOwner)\s*=\s*"([^"]+)"|repo_owner",\s*"([^"]+)"')
+    owner_pattern = re.compile(r'(?:REPO_OWNER|\$RepoOwner)\s*=\s*"([^"]+)"')
     name_pattern = re.compile(r'(?:REPO_NAME|\$RepoName)\s*=\s*"([^"]+)"')
     for rel in _OWNER_PINS:
         text = (_ROOT / rel).read_text(encoding="utf-8")
-        owners = [a or b for a, b in owner_pattern.findall(text)]
+        owners = owner_pattern.findall(text)
         assert owners == [core["canonical_owner"]], rel
         names = name_pattern.findall(text)
         assert names in ([], [core["name"]]), rel
         assert not _REPO_URL_PATH.search(text), rel
+
+
+def test_cla_config_repo_owner_matches_the_canonical_owner() -> None:
+    core = json.loads((_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8"))
+    text = (_ROOT / ".github/cla-config.yml").read_text(encoding="utf-8")
+    assert re.findall(r"^repo_owner:\s*(\S+)\s*$", text, re.MULTILINE) == [core["canonical_owner"]]

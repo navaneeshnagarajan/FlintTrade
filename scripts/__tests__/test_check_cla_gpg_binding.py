@@ -10,10 +10,18 @@ import importlib.util
 import pathlib
 
 import pytest
-
-from flinttrade_core.repository import CANONICAL_OWNER
+import yaml
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+def _auto_attested_contributors() -> list[str]:
+    cfg = yaml.safe_load((REPO / ".github" / "cla-config.yml").read_text(encoding="utf-8"))
+    return [
+        str(c["github_username"])
+        for c in cfg.get("contributors", [])
+        if "auto-attestation" in str(c.get("notes", ""))
+    ]
 
 
 def _load_checker():
@@ -69,7 +77,9 @@ def test_external_pr_author_without_cla_record_fails(monkeypatch, capsys) -> Non
 def test_owner_record_auto_attests_on_pull_request(monkeypatch, capsys) -> None:
     checker = _load_checker()
     _clear_author_env(monkeypatch)
-    monkeypatch.setenv("PR_AUTHOR", CANONICAL_OWNER)
+    attested = _auto_attested_contributors()
+    assert len(attested) == 1
+    monkeypatch.setenv("PR_AUTHOR", attested[0])
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
 
     assert checker.main() == 0
@@ -80,7 +90,9 @@ def test_owner_record_auto_attests_on_pull_request(monkeypatch, capsys) -> None:
 def test_local_github_actor_fallback_still_resolves_owner(monkeypatch, capsys) -> None:
     checker = _load_checker()
     _clear_author_env(monkeypatch)
-    monkeypatch.setenv("GITHUB_ACTOR", CANONICAL_OWNER)
+    attested = _auto_attested_contributors()
+    assert len(attested) == 1
+    monkeypatch.setenv("GITHUB_ACTOR", attested[0])
 
     assert checker.main() == 0
     assert "auto-attested" in capsys.readouterr().out
@@ -95,3 +107,43 @@ def test_supply_chain_cla_job_requires_external_fork_pull_request() -> None:
         "if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && "
         "github.event.pull_request.head.repo.full_name != github.repository }}"
     ) in workflow
+
+
+def _write_config(tmp_path, contributors: str, repo_owner: str = "example-org"):
+    config = tmp_path / "cla-config.yml"
+    config.write_text(f"repo_owner: {repo_owner}\ncontributors:\n{contributors}", encoding="utf-8")
+    return config
+
+
+_ATTESTED_PERSON = """  - github_username: listed-maintainer
+    gpg_fingerprint: ""
+    notes: recorded explicitly as repo-owner auto-attestation
+"""
+_PLAIN_PERSON = """  - github_username: listed-contributor
+    gpg_fingerprint: ""
+    notes: signed by commenting
+"""
+
+
+@pytest.mark.unit
+def test_listed_auto_attested_contributor_passes_when_repo_owner_differs(monkeypatch, tmp_path, capsys) -> None:
+    checker = _load_checker()
+    _clear_author_env(monkeypatch)
+    monkeypatch.setattr(checker, "CLA_CONFIG", _write_config(tmp_path, _ATTESTED_PERSON))
+    monkeypatch.setenv("PR_AUTHOR", "listed-maintainer")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+
+    assert checker.main() == 0
+    assert "auto-attested" in capsys.readouterr().out
+
+
+@pytest.mark.unit
+def test_repo_owner_without_auto_attested_entry_does_not_skip(monkeypatch, tmp_path, capsys) -> None:
+    checker = _load_checker()
+    _clear_author_env(monkeypatch)
+    monkeypatch.setattr(checker, "CLA_CONFIG", _write_config(tmp_path, _PLAIN_PERSON, repo_owner="listed-contributor"))
+    monkeypatch.setenv("PR_AUTHOR", "listed-contributor")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+
+    assert checker.main() == 1
+    assert "missing_gpg_fingerprint" in capsys.readouterr().err
