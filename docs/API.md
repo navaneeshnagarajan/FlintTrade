@@ -810,6 +810,7 @@ Responses. The response values below are illustrative.
 | Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
 | Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
 | No price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
+| `price_basis` `ltp`, no broker connected | 400 | `status` `error`, `message` `No live price for {symbol}. Connect a broker.` |
 | Option outside market hours | 400 | `message` `Option prices go stale outside market hours. Try again when the market opens.` |
 | LIMIT or stop order, tick capture off | 503 | `message` `Practice LIMIT and stop orders require tick capture to be running`. |
 | No JWT with a `mode` claim | 401 | `message` `Authentication required — provide a valid JWT with a mode claim`. |
