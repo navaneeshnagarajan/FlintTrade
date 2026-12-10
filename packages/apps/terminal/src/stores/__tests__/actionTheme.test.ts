@@ -74,7 +74,7 @@ describe("opaque action palettes", () => {
       expect(token("accent")).toBe(value);
       expect(token("profit")).toBe(value);
       expect(token("profit-action")).toBe("#167a47");
-      expect(token("confirmation")).toBe("#1a62bd");
+      expect(token("confirmation")).toBe("#1859ac");
       expect(token("loss-action")).toBe("#c93838");
       expectPalette("profit");
       expectPalette("confirmation");

@@ -70,12 +70,12 @@ describe("desk palette source", () => {
       textSecondary: "#3d4550",
       textMuted: "#5b6470",
       textDisabled: "#5b6470",
-      accent: "#1a62bd",
+      accent: "#1859ac",
     });
     expect(graphite?.light.colors.elevated).toBe("#f7f8fa");
     expect(graphite?.light.trading).toMatchObject({
-      profit: "#0f7a43",
-      profitText: "#0f7a43",
+      profit: "#0e6e3d",
+      profitText: "#0e6e3d",
       loss: "#c62828",
       lossText: "#c62828",
       warning: "#8a5a00",
@@ -211,8 +211,8 @@ describe("desk palette runtime", () => {
     expect(cssVar("--color-text-secondary")).toBe("#3d4550");
     expect(cssVar("--color-text-muted")).toBe("#5b6470");
     expect(cssVar("--color-text-disabled")).toBe("#5b6470");
-    expect(cssVar("--color-accent")).toBe("#1a62bd");
-    expect(cssVar("--color-profit")).toBe("#0f7a43");
+    expect(cssVar("--color-accent")).toBe("#1859ac");
+    expect(cssVar("--color-profit")).toBe("#0e6e3d");
     expect(cssVar("--color-loss")).toBe("#c62828");
     expect(cssVar("--color-warning")).toBe("#8a5a00");
     expect(cssVar("--color-buy")).toBe("#167a47");

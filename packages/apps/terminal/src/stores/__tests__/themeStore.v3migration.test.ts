@@ -226,7 +226,7 @@ describe("v4 theme variant completeness", () => {
 
     it(`${theme.id} light variant has trading semantics`, () => {
       expect(theme.light.trading).toBeDefined();
-      expect(theme.light.trading.profit).toBe("#0f7a43");
+      expect(theme.light.trading.profit).toBe("#0e6e3d");
       expect(theme.light.trading.loss).toBe("#c62828");
       expect(theme.light.trading.warning).toBe("#8a5a00");
     });

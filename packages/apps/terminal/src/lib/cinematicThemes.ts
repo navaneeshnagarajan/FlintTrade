@@ -198,10 +198,10 @@ const TRADING_DARK: ThemeVariant["trading"] = {
 };
 
 const TRADING_LIGHT: ThemeVariant["trading"] = {
-  profit:      "#0f7a43",
+  profit:      "#0e6e3d",
   loss:        "#c62828",
   warning:     "#8a5a00",
-  profitText:  "#0f7a43",
+  profitText:  "#0e6e3d",
   profitForeground: "#ffffff",
   lossText:    "#c62828",
   lossAction:  "#c93838",
@@ -269,7 +269,7 @@ const graphite: CinematicTheme = {
       textMuted:     "#5b6470",
       textSecondary: "#3d4550",
       textDisabled:  "#5b6470",
-      accent:        "#1a62bd",
+      accent:        "#1859ac",
       accentText:    "#ffffff",
     },
     trading:      TRADING_LIGHT,
