@@ -480,6 +480,37 @@ function openPositionExitTicket(position: PositionRow): void {
   if (ticket) openExitTicket(ticket);
 }
 
+const PRACTICE_EXIT_NO_LIVE_PRICE = "practice_exit_no_live_price";
+
+function orderErrorCode(err: unknown): string | undefined {
+  if (!err || typeof err !== "object" || !("body" in err)) return undefined;
+  const body = err.body;
+  if (!body || typeof body !== "object" || !("code" in body)) return undefined;
+  return typeof body.code === "string" ? body.code : undefined;
+}
+
+function needsLimitExit(err: unknown): boolean {
+  return orderErrorCode(err) === PRACTICE_EXIT_NO_LIVE_PRICE;
+}
+
+function LimitExitButton({ position, onOpen }: { position: PositionRow; onOpen?: () => void }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => {
+        const ticket = exitNowTicket(position, null);
+        if (ticket) openExitTicket(ticket);
+        onOpen?.();
+      }}
+      aria-label={`Limit exit ${position.symbol}`}
+      className="h-5 shrink-0 px-1.5 text-xxs"
+    >
+      Limit exit
+    </Button>
+  );
+}
+
 function SquareOffDialog({
   position,
   openingIdentity,
@@ -493,6 +524,7 @@ function SquareOffDialog({
 }: SquareOffDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [limitExit, setLimitExit] = useState(false);
   const [note, setNote] = useState("");
   const [layaNotice, setLayaNotice] = useState<LayaNotice | null>(null);
 
@@ -524,6 +556,7 @@ function SquareOffDialog({
     if (!mutationIdentity) return;
     setIsSubmitting(true);
     setErrorMsg(null);
+    setLimitExit(false);
     setLayaNotice(null);
     try {
       // Same place route as the Order Pad: Laya, then SafetySystem on Live
@@ -566,6 +599,7 @@ function SquareOffDialog({
         // message tells the operator exactly what blocked the square-off.
         setLayaNotice(null);
         setErrorMsg(exitRequestErrorMessage(err));
+        setLimitExit(needsLimitExit(err));
       }
     } finally {
       setIsSubmitting(false);
@@ -636,7 +670,10 @@ function SquareOffDialog({
           {submitGuard.isUnknown(exitIntent(position).key) ? (
             <OrderStatusUnknownLine clip />
           ) : errorMsg ? (
-            <OutcomeCopy message={errorMsg} clip />
+            <span className="flex min-w-0 items-center gap-2">
+              <OutcomeCopy message={errorMsg} clip />
+              {limitExit && <LimitExitButton position={position} onOpen={onClose} />}
+            </span>
           ) : null}
         </div>
         {!canSubmit && (
@@ -672,6 +709,7 @@ interface ExitAllRowFailure {
   symbol: string;
   notice: LayaNotice | null;
   message: string;
+  limitExit?: PositionRow;
 }
 
 interface ExitAllDialogProps {
@@ -813,6 +851,7 @@ function ExitAllDialog({
               message: notice
                 ? ""
                 : exitRequestErrorMessage(err),
+              ...(needsLimitExit(err) ? { limitExit: position } : {}),
             });
           }
         }
@@ -924,12 +963,15 @@ function ExitAllDialog({
           </p>
         )}
         {rowFailures.map((failure) => (
-          <div key={failure.key} className="space-y-0.5">
+          <div key={failure.key} className="space-y-0.5" data-testid={`exit-all-row-${failure.symbol}`}>
             <p className="text-xs font-medium text-text-primary">{failure.symbol}</p>
             {failure.notice ? (
               <LayaAdmissionNotice notice={failure.notice} />
             ) : (
-              <OutcomeCopy message={failure.message} />
+              <span className="flex min-w-0 items-center gap-2">
+                <OutcomeCopy message={failure.message} />
+                {failure.limitExit && <LimitExitButton position={failure.limitExit} />}
+              </span>
             )}
           </div>
         ))}
@@ -1306,16 +1348,11 @@ function PositionsWidget(props: WidgetProps) {
       refreshPositions(identity, getCurrentReadIdentity);
     } catch (err) {
       if (!accountAuthorityMatches(identity, getCurrentReadIdentity())) return;
-      const code = err && typeof err === "object" && "body" in err
-        && err.body && typeof err.body === "object" && "code" in err.body
-        && typeof err.body.code === "string"
-        ? err.body.code
-        : undefined;
       emitNotification({
         category: "alert",
         title: "Exit request update",
         body: orderRefusalMessage(
-          code,
+          orderErrorCode(err),
           position.symbol,
           exitRequestErrorMessage(err),
         ),
