@@ -96,7 +96,6 @@ import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
@@ -118,9 +117,14 @@ import {
   ChartOrdersRail,
   ChartScalePlus,
   ChartStudiesMenu,
+  UnbuiltStudyItems,
   type ChartOrderChromeProps,
 } from "./ChartOrderChrome";
-import { studiesPlacement } from "./chartOrderEntry";
+import { oneClickBlockReason, studiesPlacement } from "./chartOrderEntry";
+import { useChangeFits } from "./useChangeFits";
+import { useModeStore } from "@/stores/modeStore";
+import { useBrokerStore } from "@/stores/brokerStore";
+import { terminalCopy } from "@/lib/terminalCopy";
 import type {
   SymbolSearchResult,
   IntervalOption,
@@ -1477,6 +1481,11 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
     updateIndicatorPaneStretchFactor(scaleId, pane.stretchFactor, deltaPixels);
   }, [activePaneControls, updateIndicatorPaneStretchFactor]);
 
+  const sessionMode = useModeStore((state) => state.mode);
+  const brokerAccounts = useBrokerStore((state) => state.accounts);
+  const activeAccountId = useBrokerStore((state) => state.activeAccountId);
+  const dayChange = useChangeFits([ltp, change, changePct, displayedSymbol, displayedExchange]);
+
   const chartOrderChrome: ChartOrderChromeProps = {
     symbol: displayedSymbol,
     exchange: displayedExchange,
@@ -1488,6 +1497,14 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
     viewportWidth: workspaceWidth,
     ordersState: "empty",
     onReloadOrders: () => undefined,
+    oneClickBlock: oneClickBlockReason({
+      mode: sessionMode,
+      accounts: brokerAccounts,
+      activeAccountId,
+      staleSeconds: null,
+      replay: isReplaying,
+      combined: false,
+    }),
   };
 
   // ---------------------------------------------------------------------------
@@ -1508,9 +1525,9 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
       {/* Header */}
       <div className="ft-chart-chrome">
       <div className="ft-chart-header flex flex-col gap-1 px-2 py-1 bg-surface-base border-b border-border-default shrink-0">
-        <div className="ft-chart-symbol-line flex items-center gap-2 min-w-0 overflow-hidden">
+        <div ref={dayChange.lineRef} className="ft-chart-symbol-line flex items-center gap-2 min-w-0 overflow-hidden">
           <SymbolSearch dataScope={dataScope} onSelect={handleSymbolSelect} />
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <div ref={dayChange.groupRef} className="relative flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-sm font-heading font-semibold text-text-primary leading-none whitespace-nowrap">{displayedSymbol}</span>
             <span className="text-xxs text-text-muted whitespace-nowrap">{displayedExchange}</span>
             {awaitingOptionLeg && !currentOptionLegError && (
@@ -1524,8 +1541,12 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
               </span>
             )}
             {ltp != null && <span className="text-base font-mono font-bold tabular-nums text-text-primary leading-5 whitespace-nowrap">{formatPrice(ltp)}</span>}
-            {change != null && workspaceWidth >= 2000 && (
-              <span className={`flex items-center gap-0.5 text-xs font-mono whitespace-nowrap ${changeColor}`}>
+            {change != null && (
+              <span
+                ref={dayChange.changeRef}
+                aria-hidden={dayChange.fits ? undefined : true}
+                className={`flex items-center gap-0.5 text-xs font-mono whitespace-nowrap ${changeColor}${dayChange.fits ? "" : " invisible absolute"}`}
+              >
                 {isPositive ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
                 {formatChange(change)} ({formatChangePct(changePct)})
               </span>
@@ -1547,11 +1568,20 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
       <div className="ft-chart-toolbar flex min-h-10 min-w-0 flex-wrap items-center gap-1 px-2 bg-surface-base border-b border-border-default shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={studiesPlacement(workspaceWidth) === "merged" && activeIndicatorCount > 0
+                ? terminalCopy("chart_studies_active", { n: activeIndicatorCount })
+                : undefined}
+              className="h-7 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary"
+            >
               <BarChart2 size={11} />
               {studiesPlacement(workspaceWidth) === "merged" ? "Studies" : "Indicators"}
               {studiesPlacement(workspaceWidth) === "merged" ? (
-                <Badge variant="secondary" aria-hidden className="h-5 min-w-5 px-1 text-xxs tabular-nums">{activeIndicatorCount}</Badge>
+                activeIndicatorCount > 0 ? (
+                  <Badge variant="secondary" aria-hidden className="h-5 min-w-5 px-1 text-xxs tabular-nums">{activeIndicatorCount}</Badge>
+                ) : null
               ) : activeIndicatorCount > 0 ? (
                 <span className="bg-accent text-accent-foreground rounded-full min-w-[18px] h-[18px] flex items-center justify-center text-xxs leading-none">{activeIndicatorCount}</span>
               ) : null}
@@ -1561,8 +1591,7 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
             {studiesPlacement(workspaceWidth) === "merged" && (
               <>
                 <DropdownMenuLabel className="text-xs text-text-muted uppercase tracking-wider px-2 py-1">Studies</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={(event) => event.preventDefault()}>Combined premium…</DropdownMenuItem>
-                <DropdownMenuItem onSelect={(event) => event.preventDefault()}>Market profile (TPO)</DropdownMenuItem>
+                <UnbuiltStudyItems />
                 <DropdownMenuSeparator className="bg-border-default" />
               </>
             )}

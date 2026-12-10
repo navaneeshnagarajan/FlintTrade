@@ -414,7 +414,7 @@ describe("ChartWidget", () => {
     expect(screen.getByRole("button", { name: "NIFTY is an index. Chart a contract to trade." })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "SELL" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "BUY" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("button", { name: "+" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Add order at price" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Chart orders" })).toBeInTheDocument();
   });
 
@@ -721,12 +721,12 @@ describe("ChartWidget", () => {
   });
 
   it("switches drawing tools to a horizontal rail when the chart workspace narrows", async () => {
-    let resizeCallback: ResizeObserverCallback | null = null;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
     vi.stubGlobal(
       "ResizeObserver",
       class ResizeObserver {
         constructor(callback: ResizeObserverCallback) {
-          resizeCallback = callback;
+          resizeCallbacks.push(callback);
         }
         observe = vi.fn();
         disconnect = vi.fn();
@@ -741,9 +741,11 @@ describe("ChartWidget", () => {
       .toHaveAttribute("aria-orientation", "vertical");
 
     act(() => {
-      resizeCallback?.([
-        { contentRect: { width: 420, height: 700 } } as ResizeObserverEntry,
-      ], {} as ResizeObserver);
+      for (const callback of resizeCallbacks) {
+        callback([
+          { contentRect: { width: 420, height: 700 } } as ResizeObserverEntry,
+        ], {} as ResizeObserver);
+      }
     });
 
     await waitFor(() => {
