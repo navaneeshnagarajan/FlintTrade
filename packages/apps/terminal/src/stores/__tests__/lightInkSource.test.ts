@@ -36,15 +36,8 @@ describe("light first-paint ink follows the Graphite light theme", () => {
       expect(declared(css, "--color-accent")).toBe(graphite.light.colors.accent.toLowerCase());
     });
 
-    it("keeps any light profit copy in " + label + " equal to the theme profit ink", () => {
-      const profit = declared(css, "--color-profit");
-      if (profit !== null) {
-        expect(profit).toBe(graphite.light.trading.profitText.toLowerCase());
-      }
+    it("keeps the light profit ink in " + label + " equal to the theme profit ink", () => {
+      expect(declared(css, "--color-profit")).toBe(graphite.light.trading.profitText.toLowerCase());
     });
   }
-
-  it("declares the light profit copy in the prefers-color-scheme block", () => {
-    expect(declared(lightBlocks["prefers-color-scheme: light"], "--color-profit")).not.toBeNull();
-  });
 });
