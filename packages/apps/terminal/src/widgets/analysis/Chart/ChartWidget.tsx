@@ -93,7 +93,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1926,8 +1925,9 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           onDeleteDrawing={deleteDrawingById}
           className={selectedDrawing ? "max-w-full flex-1" : "ml-auto max-w-full flex-1"}
         />
+      </div>
 
-        <Separator orientation="vertical" className="h-5" />
+      <div className="ft-chart-order-row flex min-h-10 min-w-0 items-center px-2 bg-surface-base border-b border-border-default shrink-0">
         <ChartOrderEntryGroup {...chartOrderChrome} />
       </div>
 
