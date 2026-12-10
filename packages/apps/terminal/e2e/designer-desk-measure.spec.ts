@@ -253,7 +253,7 @@ const ORDER_CONTROLS = [
   { name: "Increase lots", locator: (page: Page) => page.getByRole("button", { name: "Increase lots" }) },
   { name: "SELL", locator: (page: Page) => page.getByRole("button", { name: /^SELL\b/ }) },
   { name: "BUY", locator: (page: Page) => page.getByRole("button", { name: /^BUY\b/ }) },
-  { name: "Reason line", locator: (page: Page) => page.getByText(/Chart a contract to trade\./) },
+  { name: "Reason", locator: (page: Page) => page.getByRole("button", { name: /Chart a contract to trade\./ }) },
   { name: "Chart orders", locator: (page: Page) => page.locator("aside[aria-label='Chart orders'], button:has-text('Chart orders')") },
 ] as const;
 
@@ -297,9 +297,29 @@ async function chartHeader(page: Page) {
   });
 }
 
+async function orderRowLines(page: Page) {
+  return page.evaluate(() => {
+    const row = document.querySelector("[data-tour-target='chart'] .ft-chart-order-row");
+    const controls = [...(row?.querySelectorAll("button, input, [role='radio'], p, [data-slot='badge']") ?? [])]
+      .map((el) => el.getBoundingClientRect())
+      .filter((box) => box.width > 0 && box.height > 0);
+    const top = Math.min(...controls.map((box) => box.top));
+    const bottom = Math.max(...controls.map((box) => box.bottom));
+    const tallest = Math.max(...controls.map((box) => box.height));
+    const rowBox = row?.getBoundingClientRect();
+    return {
+      controls: controls.length,
+      span: Math.round(bottom - top),
+      tallest: Math.round(tallest),
+      rowRight: rowBox ? Math.round(rowBox.right) : 0,
+      controlsRight: Math.round(Math.max(...controls.map((box) => box.right))),
+    };
+  });
+}
+
 for (const [width, height] of [[1280, 800], [1440, 900], [2560, 1440]] as const) {
   for (const theme of ["dark", "light"] as const) {
-    test(`chart order controls take hits ${width} ${theme}`, async ({ page, syntheticApi }, testInfo) => {
+    test(`chart order controls sit on one line and take hits ${width} ${theme}`, async ({ page, syntheticApi }, testInfo) => {
       await page.setViewportSize({ width, height });
       await seed(page, theme);
       registerExampleDeskReads(syntheticApi);
@@ -309,6 +329,11 @@ for (const [width, height] of [[1280, 800], [1440, 900], [2560, 1440]] as const)
       await expect.poll(async () => (await measure(page)).candleFill.ratio, { timeout: 15_000 }).toBeGreaterThanOrEqual(0.85);
       const header = await chartHeader(page);
       await testInfo.attach("chart-header", { body: JSON.stringify(header, null, 2), contentType: "application/json" });
+      const lines = await orderRowLines(page);
+      await testInfo.attach("order-row-lines", { body: JSON.stringify(lines, null, 2), contentType: "application/json" });
+      expect(lines.controls, "order row has controls").toBeGreaterThan(0);
+      expect(lines.span, "order row controls share one line").toBeLessThanOrEqual(lines.tallest + 1);
+      expect(lines.controlsRight, "order row controls stay inside the row").toBeLessThanOrEqual(lines.rowRight);
       for (const control of ORDER_CONTROLS) {
         const hit = await hitTest(page, control);
         expect(hit.inViewport, `${control.name} is inside the viewport`).toBe(true);

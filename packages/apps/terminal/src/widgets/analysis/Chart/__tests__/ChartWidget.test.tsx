@@ -411,7 +411,7 @@ describe("ChartWidget", () => {
 
   it("keeps chart order chips visible and disabled on an index", () => {
     render(<ChartWidget />);
-    expect(screen.getByText("NIFTY is an index. Chart a contract to trade.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "NIFTY is an index. Chart a contract to trade." })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "SELL" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "BUY" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "+" })).toHaveAttribute("aria-disabled", "true");

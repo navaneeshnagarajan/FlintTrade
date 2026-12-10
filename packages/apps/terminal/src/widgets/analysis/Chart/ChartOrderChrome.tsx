@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Info, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,9 +123,7 @@ export function ChartOrderEntryGroup(props: ChartOrderChromeProps) {
         <LotHelper lots={lots} lotSize={props.lotSize} mode={model.mode} />
         <OrderChip side="SELL" label={model.sellLabel} disabled={model.chipsDisabled} tooltip={model.sellTooltip} />
         <OrderChip side="BUY" label={model.buyLabel} disabled={model.chipsDisabled} tooltip={model.buyTooltip} />
-        {model.reason ? (
-          <p className="text-xs text-text-muted">{model.reason}</p>
-        ) : null}
+        {model.reason ? <ReasonButton reason={model.reason} /> : null}
         <FreshnessBadge label={props.freshnessLabel ?? "—"} mode={model.mode} />
         {model.mode === "sheet" ? <ChartOrdersSheet {...props} /> : null}
       </div>
@@ -275,6 +273,24 @@ function OrderChip({
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ReasonButton({ reason }: { reason: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={reason}
+          className="size-7 p-0 text-text-muted"
+        >
+          <Info className="size-3" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
     </Tooltip>
   );
 }

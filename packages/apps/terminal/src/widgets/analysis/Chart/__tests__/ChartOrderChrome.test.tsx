@@ -21,14 +21,56 @@ describe("ChartOrderChrome", () => {
       />,
     );
 
-    expect(screen.getByText("NIFTY is an index. Chart a contract to trade.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "NIFTY is an index. Chart a contract to trade." })).toBeInTheDocument();
+    expect(screen.queryByText("NIFTY is an index. Chart a contract to trade.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "SELL" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "BUY" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "+" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("radio", { name: "Review" })).toHaveAttribute("data-state", "on");
   });
 
-  it("gives a disabled chip the same sentence as the inline reason", async () => {
+  it("shows the reason as an icon button whose tooltip repeats its label", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChartOrderChrome
+        symbol="NIFTY"
+        exchange="NSE_INDEX"
+        ltp={null}
+        bid={null}
+        ask={null}
+        lotSize={null}
+        lotVerified={false}
+        viewportWidth={1280}
+        ordersState="empty"
+        onReloadOrders={() => undefined}
+      />,
+    );
+
+    const reason = "NIFTY is an index. Chart a contract to trade.";
+    await user.hover(screen.getByRole("button", { name: reason }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
+  });
+
+  it("omits the reason button on a tradable contract", () => {
+    render(
+      <ChartOrderChrome
+        symbol="NIFTY 25900 CE"
+        exchange="NFO"
+        ltp={142.5}
+        bid={120.5}
+        ask={121}
+        lotSize={65}
+        lotVerified
+        viewportWidth={1280}
+        ordersState="empty"
+        onReloadOrders={() => undefined}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: /Chart a contract to trade|lot size/i })).not.toBeInTheDocument();
+  });
+
+  it("gives a disabled chip the same sentence as the reason button", async () => {
     const user = userEvent.setup();
     render(
       <ChartOrderChrome
