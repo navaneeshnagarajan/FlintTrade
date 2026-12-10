@@ -148,7 +148,7 @@ export function explainRepoPath(repoPath: string): string {
     return `${cleanPath} is operational repo infrastructure. Prefer existing python scripts/ft.py targets and repository scripts over one-off commands.`;
   }
 
-  return `${cleanPath} is not in a known FlintTrade package boundary. Start with docs/DEVELOPER_GUIDE.md and readme.md for orientation.`;
+  return `${cleanPath} is not in a known FlintTrade package boundary. Start with docs/DEVELOPER_GUIDE.md and README.md for orientation.`;
 }
 
 export function recommendTests(changedPaths: string[]): TestRecommendation {

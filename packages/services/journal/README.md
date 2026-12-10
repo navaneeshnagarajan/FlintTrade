@@ -42,7 +42,7 @@ This package's role in the wider FlintTrade architecture is documented in
 
 ## Contributing
 
-Contributions are welcome. Read [`contributing.md`](../../../contributing.md) at the repo root before opening a pull request.
+Contributions are welcome. Read [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) at the repo root before opening a pull request.
 
 ## License
 

@@ -8,8 +8,7 @@ description: NSE/BSE/MCX/CDS trading hours, pre-market, post-market, holidays, a
 ## Equity (NSE / BSE)
 
 SEBI Closing Auction Session (CAS) has been live from 3 Aug 2026 for
-F&O underlyings. Hours below are as of Aug 2026 and apply through
-6 Dec 2026. Cash is never green "open" (continuous) after 15:15 on CAS
+F&O underlyings. Hours below are as of Aug 2026. Cash is never green "open" (continuous) after 15:15 on CAS
 names; CAS is not closed. Non-CAS cash still trades continuous to 15:30.
 The September 2026 consultation is not product UI. Closing price is the
 CAS auction, not a VWAP of the last 30 minutes.
@@ -36,13 +35,14 @@ closing-price copy.
 | Session | Time (IST) |
 |---|---|
 | Continuous | 09:15–15:40 |
-| Expiry auto-square-off | 15:20–15:25 on expiry Thursday |
+| Expiry auto-square-off | 15:20–15:25 on expiry day |
 
 Equity F&O remains open until 15:40 while cash CAS runs. UI may show a
 secondary `F&O open · till 15:40` chip after cash continuous ends.
 
-**Weekly expiry:** Thursday (Nifty 50, BankNifty, FinNifty)
-**Monthly expiry:** Last Thursday of the month
+**Weekly expiry:** Tuesday for Nifty 50 (NSE), Thursday for Sensex (BSE)
+**Monthly expiry:** Last Tuesday of the month for NSE, last Thursday for BSE
+**Holiday:** If the expiry day is a trading holiday, expiry moves to the previous trading day
 
 ## From 7 December 2026 (NSE)
 
