@@ -6,6 +6,14 @@ empty `/run/test/home`, private loopback-only networking, zero capabilities,
 must have neither `.local` nor `graphify-out`. These scripts are not an isolation
 launcher and must not be run against a personal workspace or service.
 
+## Contents
+
+- [Maintained commands](#maintained-commands)
+- [Command lifetime and timeout receipts](#command-lifetime-and-timeout-receipts)
+- [Native-v2 / risk foundation registration](#native-v2--risk-foundation-registration)
+- [Python-only CI prerequisites](#python-only-ci-prerequisites)
+- [Diagnostics and integration](#diagnostics-and-integration)
+
 Install the repository's pinned dependencies before entering the offline runtime.
 Reuse the public `tools/reticle` carrier; do not copy a cached application snapshot.
 For the separate shared-core Reticle gate, reconstruct its qualified package from

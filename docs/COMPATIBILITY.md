@@ -46,6 +46,7 @@ and append its own hop. When the env is unset (default) FlintTrade
 reads `request.remote_addr` directly and the rate limiter,
 brute-force tracker, and 404 abuse guard all see the real source IP.
 
+> [!WARNING]
 > **Do not** enable this flag without a real reverse proxy in front.
 > If you do, any client can send `X-Forwarded-For: 1.2.3.4` and
 > trivially evade per-IP login lockout, rate limits, and the 404

@@ -18,8 +18,8 @@ in the repository notice and source headers.
 
 | File | Audience | One-line description |
 |---|---|---|
-| [readme.md](../readme.md) | Everyone | Repository landing page. |
-| [disclaimer.md](../disclaimer.md) | Everyone | Beta-stage, no-advice, trading-risk, and user-responsibility notice. |
+| [README.md](../README.md) | Everyone | Repository landing page. |
+| [DISCLAIMER.md](../DISCLAIMER.md) | Everyone | Beta-stage, no-advice, trading-risk, and user-responsibility notice. |
 | [INVENTORY.md](INVENTORY.md) | Everyone / Contributor | Build-status inventory — what is (a) built & working, (b) built but untested, (c) referenced but not built. |
 | [DESKTOP.md](DESKTOP.md) | User / Operator | End-user desktop app install, uninstall, configuration, and local build guide. |
 | [USER_GUIDE.md](USER_GUIDE.md) | User / Operator | Install, configure local integrations, and walk through every workspace. |
@@ -49,7 +49,7 @@ in the repository notice and source headers.
 - **[FAQ](FAQ.md)**: install, Practice, brokers, static IP, and licence answers.
 - **[Upgrade](setup/upgrade.md)**: update a one-line install, and what happens to your workspace.
 - **[Desktop App](DESKTOP.md)** — native app download, install, uninstall, workspace configuration, and local build instructions.
-- **[Disclaimer](../disclaimer.md)** — required reading before connecting a broker, switching to Live mode, or enabling order-capable automation.
+- **[Disclaimer](../DISCLAIMER.md)** — required reading before connecting a broker, switching to Live mode, or enabling order-capable automation.
 - **[API reference](API.md)** — only relevant if you want to script against FlintTrade from outside.
 - **[Compatibility matrix](COMPATIBILITY.md)** — broker adapters, exchange segments, operating systems, and Python / Node versions.
 - **[Order safety notes](ORDER_SAFETY.md)** — audit retention, rate limits, kill-switch behaviour.

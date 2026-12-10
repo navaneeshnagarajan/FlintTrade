@@ -115,9 +115,9 @@ def test_the_node_target_is_not_below_the_floor() -> None:
 def test_the_readme_documents_the_declared_floors() -> None:
     """The floors must be discoverable without reading flint.toml."""
     declared = _requirements()
-    readme = (_REPO_ROOT / "readme.md").read_text(encoding="utf-8")
+    readme = (_REPO_ROOT / "README.md").read_text(encoding="utf-8")
     for value in (declared["python_requires"], declared["node_requires"]):
-        assert value in readme, f"readme.md does not document the declared floor {value!r}"
+        assert value in readme, f"README.md does not document the declared floor {value!r}"
 
 
 @pytest.mark.unit
@@ -129,7 +129,7 @@ def test_the_readme_supported_versions_table_lists_every_shipped_platform() -> N
     and the desktop release installers.
     """
     declared = _requirements()
-    readme = (_REPO_ROOT / "readme.md").read_text(encoding="utf-8")
+    readme = (_REPO_ROOT / "README.md").read_text(encoding="utf-8")
     start = readme.index("## Supported versions")
     section = readme[start:readme.index("\n## ", start + 1)]
     for key in ("os_requires", "os_macos", "os_windows"):

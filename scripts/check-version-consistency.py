@@ -24,8 +24,8 @@ CARGO_MANIFESTS = [
 ]
 
 CURRENT_TAG_FILES = [
-    "readme.md",
-    "disclaimer.md",
+    "README.md",
+    "DISCLAIMER.md",
     "PLAN.md",
     "docs/ARCHITECTURE.md",
     "docs/DESKTOP.md",
@@ -38,7 +38,7 @@ CURRENT_TAG_FILES = [
 ]
 
 INSTALLER_POLICY_FILES = [
-    "readme.md",
+    "README.md",
     "docs/DESKTOP.md",
     "docs/setup/macos.md",
     "docs/setup/windows.md",
@@ -51,8 +51,8 @@ INSTALLER_POLICY_FILES = [
 # name them (LM Studio → managed Ollama; OpenClaw → agent_backends).
 RETIRED_NAMES = ["OpenClaw", "LM Studio"]
 RETIRED_NAME_FILES = [
-    "security.md",
-    "readme.md",
+    "SECURITY.md",
+    "README.md",
     "docs/DESKTOP.md",
     "docs/USER_GUIDE.md",
     "docs/ARCHITECTURE.md",
