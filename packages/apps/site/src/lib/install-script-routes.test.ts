@@ -6,6 +6,9 @@ import {
   siteSourceSha,
 } from './install-script-routes';
 
+import { REPO_SLUG } from '@flinttrade/design-system/repository';
+
+const RAW_REPO_URL = `https://raw.githubusercontent.com/${REPO_SLUG}`;
 const SOURCE_SHA = '0123456789abcdef0123456789abcdef01234567';
 
 describe('install script routes', () => {
@@ -13,7 +16,7 @@ describe('install script routes', () => {
     const res = installScriptRedirect('sh', SOURCE_SHA);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(
-      `https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/${SOURCE_SHA}/scripts/install/flinttrade-install.sh`,
+      `${RAW_REPO_URL}/${SOURCE_SHA}/scripts/install/flinttrade-install.sh`,
     );
     expect(res.headers.get('location')).not.toContain('/main/');
   });
@@ -29,7 +32,7 @@ describe('install script routes', () => {
     const res = installScriptRedirect('web-sh', SOURCE_SHA);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(
-      `https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/${SOURCE_SHA}/scripts/install/flinttrade-web-install.sh`,
+      `${RAW_REPO_URL}/${SOURCE_SHA}/scripts/install/flinttrade-web-install.sh`,
     );
     // The web installer must never collapse into the desktop one: the desktop
     // script is release-gated, the web script is not.

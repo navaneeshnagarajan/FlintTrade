@@ -4,12 +4,14 @@ import { FIXTURE_DESKTOP_RELEASE, FIXTURE_GITHUB_RELEASE } from '../../../lib/de
 import { GITHUB_RELEASES_URL } from '../../../lib/desktop-release';
 import { GET, OPTIONS } from './route';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 const stableWithoutDesktopAssets = {
   tag_name: 'v0.5.1',
   prerelease: false,
   draft: false,
   published_at: '2026-05-20T00:14:37Z',
-  html_url: 'https://github.com/navaneeshnagarajan/FlintTrade/releases/tag/v0.5.1',
+  html_url: `${REPO_URL}/releases/tag/v0.5.1`,
   assets: [],
 };
 
@@ -43,7 +45,7 @@ describe('/api/desktop-release', () => {
 
   it('does not fetch or trust the retired uploaded desktop manifest', async () => {
     const legacyManifestUrl =
-      'https://github.com/navaneeshnagarajan/FlintTrade/releases/download/v9.9.9-beta.test/flinttrade-desktop-manifest.json';
+      `${REPO_URL}/releases/download/v9.9.9-beta.test/flinttrade-desktop-manifest.json`;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) !== GITHUB_RELEASES_URL) {
         throw new Error(`unexpected second fetch: ${String(input)}`);

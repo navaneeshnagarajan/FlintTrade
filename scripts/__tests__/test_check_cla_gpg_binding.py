@@ -11,6 +11,8 @@ import pathlib
 
 import pytest
 
+from flinttrade_core.repository import CANONICAL_OWNER
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
 
@@ -67,7 +69,7 @@ def test_external_pr_author_without_cla_record_fails(monkeypatch, capsys) -> Non
 def test_owner_record_auto_attests_on_pull_request(monkeypatch, capsys) -> None:
     checker = _load_checker()
     _clear_author_env(monkeypatch)
-    monkeypatch.setenv("PR_AUTHOR", "navaneeshnagarajan")
+    monkeypatch.setenv("PR_AUTHOR", CANONICAL_OWNER)
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
 
     assert checker.main() == 0
@@ -78,7 +80,7 @@ def test_owner_record_auto_attests_on_pull_request(monkeypatch, capsys) -> None:
 def test_local_github_actor_fallback_still_resolves_owner(monkeypatch, capsys) -> None:
     checker = _load_checker()
     _clear_author_env(monkeypatch)
-    monkeypatch.setenv("GITHUB_ACTOR", "navaneeshnagarajan")
+    monkeypatch.setenv("GITHUB_ACTOR", CANONICAL_OWNER)
 
     assert checker.main() == 0
     assert "auto-attested" in capsys.readouterr().out
