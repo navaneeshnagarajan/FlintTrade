@@ -385,14 +385,14 @@ interface ToastMsg {
   kind?: typeof QUANTITY_CHECK_ERROR;
 }
 
-function Toast({ msg }: { msg: ToastMsg | null }) {
+function Toast({ msg, announce = true }: { msg: ToastMsg | null; announce?: boolean }) {
   if (!msg) return null;
   const ok = msg.type === "success";
   const unknown = msg.type === "unknown";
   return (
     <div
-      role={unknown ? "status" : "alert"}
-      aria-live={unknown ? "polite" : "assertive"}
+      role={announce ? (unknown ? "status" : "alert") : undefined}
+      aria-live={announce ? (unknown ? "polite" : "assertive") : undefined}
       data-testid="order-pad-outcome"
       className={`flex items-start gap-2 text-xs leading-tight ${
         unknown
@@ -2243,7 +2243,10 @@ function OrderPadWidget(props: WidgetProps) {
             </div>
           ) : (
             <div className="line-clamp-2">
-              <Toast msg={toast?.scopeKey === dataScope && toast.type !== "unknown" ? toast : null} />
+              <Toast
+                msg={toast?.scopeKey === dataScope && toast.type !== "unknown" ? toast : null}
+                announce={!practiceReview}
+              />
             </div>
           )}
         </div>
