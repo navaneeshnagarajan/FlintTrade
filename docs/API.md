@@ -594,13 +594,12 @@ The public allowlist, method and rule, is exactly:
 | GET | `/v1/docs/search` |
 | GET | `/v1/docs/document` |
 | GET | `/v1/docs/changelog` |
-| POST | `/v1/test-connection` |
 | POST | `/v1/webhook/<source>` |
 | POST | `/v1/webhook/<source>/<path:webhook_id>` |
 | POST | `/csp-report` |
-| GET | `/v1/auth/oauth/callback` |
 | GET | `/api/v1/native/oauth/callback` |
 | POST | `/api/v1/native/postbacks/<adapter_id>` |
+| GET | `/api/v1/instrument-lots` |
 
 `POST /v1/auth/setup/resume` is on that list. A reload mid-setup proves
 the password (and the authenticator code once one is enrolled) and
