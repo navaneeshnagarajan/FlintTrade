@@ -1489,7 +1489,6 @@ function PositionsWidget(props: WidgetProps) {
     canSquareOff,
     canUseNativePositionVerbs,
     closeReduced,
-    closeRefusal,
     isExplore,
     pendingExitKeys,
     readIdentity,
