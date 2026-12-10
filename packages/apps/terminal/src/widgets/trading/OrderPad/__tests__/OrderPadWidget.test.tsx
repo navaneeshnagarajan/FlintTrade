@@ -106,7 +106,7 @@ vi.mock("jotai", async () => {
 // ---------------------------------------------------------------------------
 
 import OrderPadWidget, { stepQuantityOnLotGrid } from "../OrderPadWidget";
-import { practiceNoLivePrice } from "@/lib/practicePrice";
+import { practiceRefusal } from "@/lib/orderRules";
 import { OrderApiError, placeOrder, getPositionbook, getSymbol, searchSymbol } from "@/services/api";
 import { OrderPreflightRefusal } from "@/services/orderPreflightRefusal";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
@@ -962,7 +962,7 @@ describe("OrderPadWidget", () => {
 
   it("shows the Practice no-live-price refusal in the ticket error line", async () => {
     selectedMode.current = "practice";
-    const refusal = practiceNoLivePrice("NIFTY");
+    const refusal = practiceRefusal("practice_no_live_price", "NIFTY");
     mockPlaceOrder.mockRejectedValueOnce(new OrderApiError(
       refusal,
       400,

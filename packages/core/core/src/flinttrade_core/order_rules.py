@@ -229,6 +229,13 @@ def table_messages() -> Mapping[str, str]:
     return json.loads(_TABLE_PATH.read_text(encoding="utf-8"))["messages"]
 
 
+def practice_refusal(key: str, symbol: object) -> str:
+    """Fill a Practice refusal from the table with the contract's display name."""
+    messages = table_messages()
+    name = str(symbol or "").strip().upper() or messages["practice_symbol_fallback"]
+    return messages[key].format(symbol=name)
+
+
 def table_path() -> Path:
     """Absolute path of the shared JSON table."""
     return _TABLE_PATH

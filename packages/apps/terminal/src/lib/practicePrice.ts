@@ -1,12 +1,6 @@
 /** Practice order copy shared by the Order Pad and Settings → Practice Mode. */
 
-import table from "@flinttrade/order-rules";
-
-/** Refusal when a Practice market order marks a live price and no broker is connected. */
-export function practiceNoLivePrice(symbol: string): string {
-  const name = symbol.trim().toUpperCase() || "this symbol";
-  return table.messages.practice_no_live_price.replace("{symbol}", name);
-}
+import { practiceRefusal } from "@/lib/orderRules";
 
 /** Legacy engine refusal. It must never be shown; the price rule replaces it. */
 export const RAW_MISSING_LTP_MESSAGE =
@@ -14,8 +8,7 @@ export const RAW_MISSING_LTP_MESSAGE =
 
 /** Plain refusal when a Practice market order has no live price to fill at. */
 export function practicePriceUnavailable(symbol: string): string {
-  const name = symbol.trim().toUpperCase() || "this symbol";
-  return table.messages.practice_price_unavailable.replace("{symbol}", name);
+  return practiceRefusal("practice_price_unavailable", symbol);
 }
 
 /**
