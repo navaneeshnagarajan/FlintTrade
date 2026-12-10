@@ -761,6 +761,11 @@ describe("PositionsWidget", () => {
 
         const inline = await screen.findByTestId("close-refusal-NIFTY25NOVFUT");
         expect(inline).toHaveTextContent(refusal);
+        const refusalRow = inline.closest("tr");
+        const positionRow = screen.getByRole("button", { name: "Close NIFTY25NOVFUT" }).closest("tr");
+        expect(refusalRow).not.toBe(positionRow);
+        expect(positionRow?.nextElementSibling).toBe(refusalRow);
+        expect(refusalRow?.querySelector("td")).toHaveAttribute("colspan");
         expect(mockEmitNotification).not.toHaveBeenCalled();
         fireEvent.click(within(inline).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
         expect(tickets.opened).toEqual([{ ...ticket, props: { ...ticket.props, action: "BUY" } }]);
@@ -768,6 +773,24 @@ describe("PositionsWidget", () => {
       } finally {
         tickets.stop();
       }
+    });
+
+    it("shows the whole refusal in the square-off dialog without truncating it", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY25NOVFUT" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" }));
+
+      const slot = await screen.findByTestId("square-off-outcome-slot");
+      await waitFor(() => expect(slot).toHaveTextContent(refusal));
+      expect(within(slot).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" })).toBeInTheDocument();
+      const clipped = [slot, ...slot.querySelectorAll("*")].filter((element) =>
+        /(^|\s)(truncate|line-clamp-\d+|overflow-hidden|h-6)(\s|$)/.test(element.className.toString()),
+      );
+      expect(clipped).toEqual([]);
+      expect(slot.className).toContain("flex-wrap");
     });
 
     async function openExitAllWithRefusal() {

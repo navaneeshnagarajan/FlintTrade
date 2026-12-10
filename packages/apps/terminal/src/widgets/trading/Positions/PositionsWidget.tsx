@@ -51,7 +51,7 @@
  * the figures are frozen and when.
  */
 
-import { useMemo, useState, useCallback, useEffect, useId, useRef, memo } from "react";
+import { Fragment, useMemo, useState, useCallback, useEffect, useId, useRef, memo } from "react";
 import {
   Clock,
   Layers,
@@ -494,9 +494,26 @@ function needsLimitExit(err: unknown): boolean {
   return orderErrorCode(err) === PRACTICE_EXIT_NO_LIVE_PRICE;
 }
 
-function LimitExitButton({ position, onOpen, returnsFocus = false, onTicketOpened }: {
+function CloseRefusalLine({ refusal, onOpen }: {
+  refusal: { position: PositionRow; message: string };
+  onOpen: () => void;
+}) {
+  return (
+    <span
+      className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      data-testid={"close-refusal-" + refusal.position.symbol}
+    >
+      <OutcomeCopy message={refusal.message} />
+      <LimitExitButton position={refusal.position} onOpen={onOpen} />
+    </span>
+  );
+}
+
+function LimitExitButton({ position, onOpen, returnsFocus = false, onTicketOpened, dialog = false }: {
   position: PositionRow;
   onOpen?: () => void;
+  /** The Square off and Exit all dialogs use the 28px control height. */
+  dialog?: boolean;
   onTicketOpened?: (openerId: string) => void;
   /** Name this button in the open request so a ticket-closed signal can return focus to it. */
   returnsFocus?: boolean;
@@ -516,7 +533,7 @@ function LimitExitButton({ position, onOpen, returnsFocus = false, onTicketOpene
         onOpen?.();
       }}
       aria-label={`Limit exit ${position.symbol}`}
-      className="h-5 shrink-0 px-1.5 text-xxs"
+      className={cn(dialog ? "h-7" : "h-5", "shrink-0 px-1.5 text-xxs")}
     >
       Limit exit
     </Button>
@@ -678,13 +695,18 @@ function SquareOffDialog({
         )}
         <LayaAdmissionNotice notice={layaNotice} />
         {/* Reserved for the unknown line, so the dialog does not grow or jump. */}
-        <div className="h-6 min-w-0 overflow-hidden flex items-center" data-testid="square-off-outcome-slot">
+        <div
+          className={limitExit
+            ? "min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1"
+            : "h-6 min-w-0 overflow-hidden flex items-center"}
+          data-testid="square-off-outcome-slot"
+        >
           {submitGuard.isUnknown(exitIntent(position).key) ? (
             <OrderStatusUnknownLine clip />
           ) : errorMsg ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <OutcomeCopy message={errorMsg} clip />
-              {limitExit && <LimitExitButton position={position} onOpen={onClose} />}
+            <span className={limitExit ? "contents" : "flex min-w-0 items-center gap-2"}>
+              <OutcomeCopy message={errorMsg} clip={!limitExit} />
+              {limitExit && <LimitExitButton position={position} onOpen={onClose} dialog />}
             </span>
           ) : null}
         </div>
@@ -998,6 +1020,7 @@ function ExitAllDialog({
                 <OutcomeCopy message={failure.message} />
                 {failure.limitExit && <LimitExitButton
                   position={failure.limitExit}
+                  dialog
                   returnsFocus
                   onTicketOpened={(openerId) => {
                     ticketOpenerRef.current = openerId;
@@ -1425,12 +1448,6 @@ function PositionsWidget(props: WidgetProps) {
             Close
           </Button>
         )}
-        {closeRefusal?.key === positionContractKey(position) && (
-          <span className="flex min-w-0 items-center gap-1" data-testid={`close-refusal-${position.symbol}`}>
-            <OutcomeCopy message={closeRefusal.message} />
-            <LimitExitButton position={closeRefusal.position} onOpen={() => setCloseRefusal(null)} />
-          </span>
-        )}
         {canSquareOff && position.quantity !== 0 && (
           <Button
             size="sm"
@@ -1501,9 +1518,12 @@ function PositionsWidget(props: WidgetProps) {
             {renderRowActions(row)}
           </span>
         ) : renderRowActions(row),
+        below: closeRefusal?.key === positionContractKey(row) ? (
+          <CloseRefusalLine refusal={closeRefusal} onOpen={() => setCloseRefusal(null)} />
+        ) : undefined,
       };
     }),
-    [cancelPendingExitKeys, highlightedKeys, renderRowActions, rows, stopNotFilledKeys, submitGuard],
+    [cancelPendingExitKeys, highlightedKeys, closeRefusal, renderRowActions, rows, stopNotFilledKeys, submitGuard],
   );
 
   const columns = useMemo<ColumnDef<SortedTableFeatures, PositionRow>[]>(
@@ -1930,8 +1950,8 @@ function PositionsWidget(props: WidgetProps) {
                 const key = positionRowKey(row.original);
                 const highlighted = highlightedKeys.has(key);
                 return (
+                <Fragment key={row.id}>
                 <TableRow
-                  key={row.id}
                   data-position-key={key}
                   data-highlighted={highlighted ? "true" : undefined}
                   className={`border-t border-border-subtle hover:bg-surface-hover/50 ${
@@ -1947,6 +1967,14 @@ function PositionsWidget(props: WidgetProps) {
                     </TableCell>
                   ))}
                 </TableRow>
+                {closeRefusal?.key === positionContractKey(row.original) && (
+                  <TableRow key={row.id + "-close-refusal"} className="border-0">
+                    <TableCell colSpan={row.getVisibleCells().length} className="px-2 pb-1 pt-0">
+                      <CloseRefusalLine refusal={closeRefusal} onOpen={() => setCloseRefusal(null)} />
+                    </TableCell>
+                  </TableRow>
+                )}
+                </Fragment>
                 );
               })}
             </TableBody>
