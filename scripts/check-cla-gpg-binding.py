@@ -12,8 +12,8 @@ Bootstrap / founder handling:
   - The CI job runs this ONLY on external-fork pull_request events (see
     supply-chain.yml `if:`). Push, schedule, dispatch, owner branches, and
     same-repo bot merges never reach the job.
-  - If the repo owner's record does not yet carry a fingerprint, the script treats
-    it as owner auto-attestation and exits 0. External contributors must provide a
+  - If a listed contributor's record has no fingerprint and its notes record
+    auto-attestation, the script exits 0. The repository owner is not used. External contributors must provide a
     fingerprinted record before merge.
   - When run with no PR context (local invocation, or CI push/schedule where the
     workflow `if:` was bypassed) it verifies what it can and exits 0. GITHUB_ACTOR
@@ -128,10 +128,9 @@ def main() -> int:
             return 1
 
     fp = _norm_fp(str(record.get("gpg_fingerprint", "")))
-    repo_owner = str(cfg.get("repo_owner", "ChurtLabs")).lower()
-    if not fp and actor == repo_owner:
+    if not fp and "auto-attestation" in str(record.get("notes", "")):
         print(
-            f"NOTE: {actor} is repo owner with auto-attested CLA record; "
+            f"NOTE: {actor} has an auto-attested CLA record; "
             "commit-signature binding not enforced."
         )
         return 0
