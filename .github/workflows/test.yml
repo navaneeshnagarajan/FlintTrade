@@ -509,7 +509,7 @@ jobs:
       - name: Install the lockfile-pinned Playwright Chromium build
         run: pnpm --dir packages/apps/terminal exec playwright install --with-deps chromium
       - name: Run network-independent infrastructure self-tests (Chromium-only)
-        run: pnpm --dir packages/apps/terminal exec playwright test e2e/infra-self-tests.spec.ts --config=playwright.infra.config.ts --project=chromium --reporter=github --workers=1 --retries=0
+        run: pnpm --dir packages/apps/terminal exec playwright test e2e/infra-self-tests.spec.ts e2e/run-policy-negative-seams.spec.ts --config=playwright.infra.config.ts --project=chromium --reporter=github --workers=1 --retries=0
         env:
           CI: true
       - name: Run selected product journeys (Chromium-only)
