@@ -56,7 +56,7 @@ First-time contributor flow:
 
 Configure your local git to sign commits:
 
-```
+```bash
 git config user.signingkey <your-fingerprint>
 git config commit.gpgsign true
 ```

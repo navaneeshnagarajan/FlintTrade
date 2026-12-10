@@ -24,7 +24,7 @@ It provisions a pinned, checksum-verified toolchain (`uv`, Python 3.14, Node
 and pnpm) under `~/.flinttrade/tools`, builds FlintTrade from a managed source
 checkout at `~/.flinttrade/web-src/FlintTrade`, and installs a `flinttrade-web`
 launcher. Open http://127.0.0.1:5100 and complete Setup — no `.env` file is
-required.
+required. To update an existing install, see [Upgrade](upgrade.md).
 
 Uninstalling keeps your workspace and data. Run **one** of these:
 
@@ -114,8 +114,24 @@ Practice. Credentials belong in the encrypted gateway vault.
 Native app users can skip this section. Contributors running from source can
 use:
 
+```bash
+python scripts/ft.py start    # starts the backend on http://127.0.0.1:5100
+python scripts/ft.py status   # run in a second terminal while start is running
+python scripts/ft.py test     # runs the Python tests, then the Rust tick tests if cargo is installed
+```
+
 The same three lines run unchanged in Windows PowerShell. On POSIX,
 `make start`, `make status` and `make test` are aliases for the same targets.
+
+`status` prints the backend address, ports 5100, 5173 and 3000, the workspace
+path and size, and the version. A running backend shows
+`API: responding on http://127.0.0.1:5100`. A stopped one shows
+`API: not responding on port 5100`. `python scripts/ft.py stop` stops the
+backend, or prints why the stop was refused. `python scripts/ft.py test tests/test_public_repo_policy_surface.py`
+runs one test file.
+
+A one-line install has the same targets through its launcher:
+`flinttrade-web start`, `flinttrade-web status`, `flinttrade-web stop`.
 
 ## 5. Run Terminal
 
@@ -155,7 +171,7 @@ python scripts/ft.py start
 
 ## 6. Start Building
 
-Read [`contributing.md`](../../contributing.md) for the contribution flow, then check the [issue tracker](https://github.com/navaneeshnagarajan/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
+Read [`CONTRIBUTING.md`](../../CONTRIBUTING.md) for the contribution flow, then check the [issue tracker](https://github.com/navaneeshnagarajan/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
 
 ---
 
