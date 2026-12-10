@@ -43,19 +43,28 @@ def _git(*args: str) -> str:
     ).stdout.strip()
 
 
+class CommitRangeError(RuntimeError):
+    pass
+
+
 def _commit_range() -> list[str]:
     """Return the SHAs introduced by the PR, newest first.
 
     Uses GITHUB_BASE_REF when present (PR context); otherwise inspects only HEAD.
     """
+    pr_head = os.environ.get("PR_HEAD_SHA", "").strip() or "HEAD"
     base = os.environ.get("GITHUB_BASE_REF")
     if base:
         # ensure the base ref is fetched; CI checks out with fetch-depth: 0
-        merge_base = _git("merge-base", f"origin/{base}", "HEAD") or _git("rev-parse", f"origin/{base}")
+        merge_base = _git("merge-base", f"origin/{base}", pr_head)
+        if pr_head == "HEAD" and not merge_base:
+            merge_base = _git("rev-parse", f"origin/{base}")
         if merge_base:
-            out = _git("rev-list", f"{merge_base}..HEAD")
+            out = _git("rev-list", f"{merge_base}..{pr_head}")
             return [s for s in out.splitlines() if s]
-    head = _git("rev-parse", "HEAD")
+        if pr_head != "HEAD":
+            raise CommitRangeError(f"cannot find the merge base of origin/{base} and {pr_head}")
+    head = _git("rev-parse", pr_head)
     return [head] if head else []
 
 
@@ -90,11 +99,17 @@ def _resolve_pr_author() -> str:
     return (os.environ.get("GITHUB_ACTOR") or "").strip().lower()
 
 
+def _config_path() -> pathlib.Path:
+    override = os.environ.get("CLA_CONFIG_PATH", "").strip()
+    return pathlib.Path(override) if override else CLA_CONFIG
+
+
 def main() -> int:
-    if not CLA_CONFIG.exists():
-        print(f"FAIL: {CLA_CONFIG} missing", file=sys.stderr)
+    config_path = _config_path()
+    if not config_path.exists():
+        print(f"FAIL: {config_path} missing", file=sys.stderr)
         return 1
-    cfg = yaml.safe_load(CLA_CONFIG.read_text(encoding="utf-8")) or {}
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     contributors = {
         str(c.get("github_username", "")).lower(): c
         for c in cfg.get("contributors", [])
@@ -148,7 +163,11 @@ def main() -> int:
         return 0
 
     failures: list[str] = []
-    commits = _commit_range()
+    try:
+        commits = _commit_range()
+    except CommitRangeError as exc:
+        print(f"FAIL (commit_range): {exc}", file=sys.stderr)
+        return 1
     if not commits:
         print("NOTE: no commits resolved for verification")
         return 0

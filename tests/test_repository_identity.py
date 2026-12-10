@@ -142,44 +142,7 @@ _OWNER_PINS = (
 )
 
 # Docs still names the previous repository path. Remove a path when that copy is gone.
-_DOCS_PENDING = (
-    ".github/CODE_OF_CONDUCT.md",
-    "changelog.md",
-    "code-of-conduct.md",
-    "contributing.md",
-    "docs.json",
-    "docs/DESKTOP.md",
-    "docs/USER_GUIDE.md",
-    "docs/contributing.mdx",
-    "docs/getting-started.mdx",
-    "docs/index.mdx",
-    "docs/safety.mdx",
-    "docs/setup/QUICKSTART.md",
-    "docs/setup/linux.md",
-    "docs/setup/macos.md",
-    "docs/setup/raspberry-pi.md",
-    "docs/setup/windows.md",
-    "packages/apps/desktop/README.md",
-    "packages/apps/site/README.md",
-    "packages/apps/terminal/README.md",
-    "packages/core/core/README.md",
-    "packages/core/data/README.md",
-    "packages/core/design-system/README.md",
-    "packages/core/historical/README.md",
-    "packages/core/indicators/README.md",
-    "packages/core/ticks/README.md",
-    "packages/integrations/gateway/README.md",
-    "packages/integrations/webhooks/README.md",
-    "packages/services/ai/README.md",
-    "packages/services/automation/README.md",
-    "packages/services/backtest/README.md",
-    "packages/services/ditto/README.md",
-    "packages/services/engine/README.md",
-    "packages/services/journal/README.md",
-    "packages/services/screener/README.md",
-    "readme.md",
-    "security.md",
-)
+_DOCS_PENDING: tuple[str, ...] = ()
 
 # GitHub, snapshots and the recorded inventory cannot import the constant.
 # Every repository path in them is the canonical owner.
