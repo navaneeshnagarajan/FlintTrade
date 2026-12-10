@@ -4,7 +4,7 @@
  * Features:
  *   - Two tabs: Active Alerts | Alert Log
  *   - Create alerts with symbol autocomplete, condition dropdown, target price
- *   - Alerts persisted to localStorage (`flinttrade:alerts`)
+ *   - Alerts persisted to localStorage
  *   - LTP polling via broker REST (5s market hours, 60s off-hours)
  *   - Auto-transitions armed → triggered when price condition is met
  *   - Compact workspace-panel layout using FlintTrade design tokens
@@ -33,8 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { z } from "zod";
-import { safeParse } from "@/lib/safeParse";
+import { loadPriceAlerts, savePriceAlerts, type PriceAlert } from "@/lib/priceAlerts";
 import { searchSymbol, getTicker } from "@/services/api";
 import { isMarketHours } from "@/lib/market";
 import { useTrackBehavior } from "@/hooks/useTrackBehavior";
@@ -42,17 +41,6 @@ import { useTrackBehavior } from "@/hooks/useTrackBehavior";
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-export interface PriceAlert {
-  id: string;
-  symbol: string;
-  exchange: string;
-  condition: "above" | "below" | "crosses_above" | "crosses_below";
-  targetPrice: number;
-  createdAt: string;
-  triggeredAt?: string;
-  status: "armed" | "triggered" | "expired";
-}
 
 type AlertTab = "active" | "log";
 
@@ -71,19 +59,6 @@ interface LtpMap {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const LS_KEY = "flinttrade:alerts";
-
-const priceAlertSchema = z.object({
-  id: z.string(),
-  symbol: z.string(),
-  exchange: z.string(),
-  condition: z.enum(["above", "below", "crosses_above", "crosses_below"]),
-  targetPrice: z.number(),
-  createdAt: z.string(),
-  triggeredAt: z.string().optional(),
-  status: z.enum(["armed", "triggered", "expired"]),
-}) satisfies z.ZodType<PriceAlert>;
 
 const CONDITION_LABELS: Record<AlertCondition, string> = {
   above: "Above",
@@ -131,21 +106,6 @@ function fmtDate(iso: string): string {
   }
 }
 
-// ---------------------------------------------------------------------------
-// localStorage helpers
-// ---------------------------------------------------------------------------
-
-function loadAlerts(): PriceAlert[] {
-  return safeParse(localStorage.getItem(LS_KEY), z.array(priceAlertSchema)) ?? [];
-}
-
-function saveAlerts(alerts: PriceAlert[]): void {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(alerts));
-  } catch {
-    // localStorage unavailable
-  }
-}
 
 function generateId(): string {
   return `alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -652,7 +612,7 @@ function EmptyLog() {
 function AlertsWidget() {
   const track = useTrackBehavior();
 
-  const [alerts, setAlerts] = useState<PriceAlert[]>(() => loadAlerts());
+  const [alerts, setAlerts] = useState<PriceAlert[]>(() => loadPriceAlerts());
   const [activeTab, setActiveTab] = useState<AlertTab>("active");
   const [showForm, setShowForm] = useState(false);
   const [ltpMap, setLtpMap] = useState<LtpMap>({});
@@ -666,7 +626,7 @@ function AlertsWidget() {
 
   // Persist alerts to localStorage whenever they change
   useEffect(() => {
-    saveAlerts(alerts);
+    savePriceAlerts(alerts);
   }, [alerts]);
 
   // ---------------------------------------------------------------------------

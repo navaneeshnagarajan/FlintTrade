@@ -26,6 +26,7 @@ import { orderReviewDescription } from "@/lib/modeVocabulary";
 import { pendingCancelStore } from "@/lib/pendingOrderCancels";
 import { writePersistedAuthSession } from "@/lib/homeEntry";
 import { stopLossLimitPrice } from "@/lib/orderRules";
+import { loadPriceAlerts, PRICE_ALERTS_KEY } from "@/lib/priceAlerts";
 import { SESSION_EXPIRES_AT } from "@/test-utils/sessionExpiry";
 import { addChartPriceAlert, dispatchChartCancel, dispatchChartModify, dispatchChartOrder } from "../chartOrderDispatch";
 
@@ -339,14 +340,14 @@ describe("dispatchChartOrder", () => {
   });
 
   it("adds a price alert to the Alerts list", () => {
-    localStorage.removeItem("flinttrade:alerts");
+    localStorage.removeItem(PRICE_ALERTS_KEY);
     expect(addChartPriceAlert({
       symbol: "NIFTY 25900 CE",
       exchange: "NFO",
       price: 137.5,
       ltp: 142.5,
     })).toBe("Alert at 137.50 added.");
-    const stored = JSON.parse(localStorage.getItem("flinttrade:alerts") ?? "[]") as Array<{
+    const stored = JSON.parse(localStorage.getItem(PRICE_ALERTS_KEY) ?? "[]") as Array<{
       targetPrice: number;
       status: string;
     }>;
@@ -356,5 +357,6 @@ describe("dispatchChartOrder", () => {
       status: "armed",
       condition: "below",
     });
+    expect(loadPriceAlerts()).toHaveLength(stored.length);
   });
 });

@@ -8,7 +8,7 @@ import {
   maxPlaceableQuantity,
   quantityAdmissionRefusal,
 } from "@/lib/orderGuards";
-import { brokerDisplayName, evaluateOrderRules, stopLossLimitPrice } from "@/lib/orderRules";
+import { brokerDisplayName, evaluateOrderRules, instrumentKind, stopLossLimitPrice } from "@/lib/orderRules";
 import type { BrokerAccount } from "@/types/broker";
 
 export type ChartSide = "BUY" | "SELL";
@@ -79,8 +79,7 @@ export function tradableContract(input: {
   if (exchange.includes("INDEX")) {
     return { enabled: false, reason: indexChartReason(input.symbol) };
   }
-  const compact = input.symbol.toUpperCase().replace(/\s+/g, "");
-  const derivative = (exchange === "NFO" || exchange === "BFO") && /(CE|PE|FUT)$/.test(compact);
+  const derivative = (exchange === "NFO" || exchange === "BFO") && instrumentKind(input.symbol, exchange) !== "equity";
   if (!derivative) return { enabled: false, reason: null };
   if (!input.lotVerified || input.lotSize == null || input.lotSize <= 0) {
     return { enabled: false, reason: lotSizeNotConfirmedReason(input.symbol) };
@@ -379,17 +378,20 @@ export function freshnessBadge(input: {
   return { label: `Live · ${clock}` };
 }
 
+export const CHART_WIDE_MIN_WIDTH = 2000;
+export const CHART_MEDIUM_MIN_WIDTH = 1400;
+
 export function railMode(viewportWidth: number): RailMode {
-  if (viewportWidth >= 2000) return "wide";
-  if (viewportWidth >= 1400) return "medium";
+  if (viewportWidth >= CHART_WIDE_MIN_WIDTH) return "wide";
+  if (viewportWidth >= CHART_MEDIUM_MIN_WIDTH) return "medium";
   return "sheet";
 }
 
 export type StudiesPlacement = "separate" | "merged" | "hidden";
 
 export function studiesPlacement(viewportWidth: number): StudiesPlacement {
-  if (viewportWidth >= 2000) return "separate";
-  if (viewportWidth >= 1400) return "merged";
+  if (viewportWidth >= CHART_WIDE_MIN_WIDTH) return "separate";
+  if (viewportWidth >= CHART_MEDIUM_MIN_WIDTH) return "merged";
   return "hidden";
 }
 

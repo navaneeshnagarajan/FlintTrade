@@ -1,4 +1,6 @@
 import { cancelOrder, modifyOrder, placeOrder } from "@/services/api";
+import { CHART_ORDER_SOURCE } from "@/lib/orderSource";
+import { loadPriceAlerts, savePriceAlerts, type PriceAlert } from "@/lib/priceAlerts";
 import { extractBrokerOrderId } from "@/lib/orderGuards";
 import {
   instrumentOrderKey,
@@ -23,8 +25,6 @@ import {
   type ChartOrderType,
   type StageGuardInput,
 } from "./chartOrderEntry";
-
-export const CHART_ORDER_SOURCE = "Chart";
 
 export type ChartDispatchInput = StageGuardInput & {
   broker: string;
@@ -206,34 +206,21 @@ export async function dispatchChartCancel(input: ChartLiveAccounts & {
   }
 }
 
-const ALERTS_KEY = "flinttrade:alerts";
-
 export function addChartPriceAlert(input: {
   symbol: string;
   exchange: string;
   price: number;
   ltp: number | null;
 }): string {
-  const raw = localStorage.getItem(ALERTS_KEY);
-  let current: unknown[] = [];
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) current = parsed;
-    } catch {
-      current = [];
-    }
-  }
-  const alert = {
+  const alert: PriceAlert = {
     id: `chart-${crypto.randomUUID()}`,
     symbol: input.symbol,
     exchange: input.exchange,
-    condition: input.ltp != null && input.price < input.ltp ? "below" as const : "above" as const,
+    condition: input.ltp != null && input.price < input.ltp ? "below" : "above",
     targetPrice: input.price,
     createdAt: new Date().toISOString(),
-    status: "armed" as const,
+    status: "armed",
   };
-  localStorage.setItem(ALERTS_KEY, JSON.stringify([alert, ...current]));
+  savePriceAlerts([alert, ...loadPriceAlerts()]);
   return `Alert at ${formatOrderPrice(input.price)} added.`;
 }
-
