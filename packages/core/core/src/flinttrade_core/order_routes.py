@@ -2962,60 +2962,6 @@ def _visible_practice_refusal(message: str, symbol: str) -> str:
     return practice_price_unavailable(symbol)
 
 
-
-def _resolve_practice_exit_fill(
-    body: Mapping[str, Any],
-    *,
-    limit: float,
-    order_type: str,
-) -> Any:
-    """Last-price fill for a Practice exit, or a refusal sentence, or None.
-
-    None means the last price does not honour the limit, so the order cannot
-    fill immediately. A MARKET fill is not used here: the request price is
-    the limit, not a live last.
-    """
-    if order_type not in {"LIMIT", "SL", "SL-M"}:
-        return None
-    symbol = str(body.get("symbol") or "").strip().upper()
-    if not symbol or not (isinstance(limit, (int, float)) and limit > 0):
-        return None
-    from flinttrade_data.practice_price import (  # noqa: PLC0415
-        lookup_stored_last_close,
-        resolve_practice_market_price,
-    )
-
-    exchange = str(body.get("exchange") or "").strip().upper()
-    stored = lookup_stored_last_close(symbol, exchange)
-    resolved = resolve_practice_market_price(
-        symbol=symbol,
-        exchange=exchange,
-        request_price=0.0,
-        price_basis="",
-        stored_close=stored,
-    )
-    if isinstance(resolved, str):
-        return resolved
-    last = resolved.price
-    action = str(body.get("action") or "").strip().upper()
-    if order_type in {"SL", "SL-M"}:
-        try:
-            trigger = float(body.get("trigger_price") or body.get("triggerPrice") or 0.0)
-        except (TypeError, ValueError):
-            trigger = 0.0
-        if trigger <= 0:
-            return None
-        if action == "SELL" and last > trigger:
-            return None
-        if action == "BUY" and last < trigger:
-            return None
-    if action == "SELL" and last < limit:
-        return None
-    if action == "BUY" and last > limit:
-        return None
-    return resolved
-
-
 _PRACTICE_MARKET_TYPES = frozenset({"MARKET", "SL-M"})
 
 
@@ -3047,39 +2993,23 @@ def _resolve_practice_market_fill(
 ) -> Any:
     """Return a Practice fill, a refusal sentence, or None.
 
-    None keeps the request price. That path is only a MARKET order that
-    already has no positive price, so the sandbox still sees the same call
-    and the raw missing-price sentence is rewritten on the way out. An
-    unmarked positive price is not a live LTP and does not fill.
+    None means the order is not a MARKET order, so it keeps the request price.
+    A MARKET order fills only at a price marked as live. Anything else is
+    refused here, before the sandbox is called.
     """
     if order_type != "MARKET":
         return None
     symbol = str(body.get("symbol") or "").strip().upper()
     if not symbol:
         return None
-    from flinttrade_data.practice_price import (  # noqa: PLC0415
-        OPTION_PRICE_STALE,
-        lookup_stored_last_close,
-        resolve_practice_market_price,
-    )
+    from flinttrade_data.practice_price import resolve_practice_market_price  # noqa: PLC0415
 
-    exchange = str(body.get("exchange") or "").strip().upper()
-    basis = str(body.get("price_basis") or "").strip().lower()
-    stored = None
-    if not (basis == "ltp" and price > 0):
-        stored = lookup_stored_last_close(symbol, exchange)
-    resolved = resolve_practice_market_price(
+    return resolve_practice_market_price(
         symbol=symbol,
-        exchange=exchange,
+        exchange=str(body.get("exchange") or "").strip().upper(),
         request_price=price,
-        price_basis=basis,
-        stored_close=stored,
+        price_basis=str(body.get("price_basis") or "").strip().lower(),
     )
-    if isinstance(resolved, str):
-        if resolved == OPTION_PRICE_STALE or price > 0:
-            return resolved
-        return None
-    return resolved
 
 
 def _dispatch_practice_place(body: dict[str, Any]) -> tuple[Any, int]:
@@ -3125,7 +3055,7 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     positions, orders = _practice_books(sandbox)
     if _own_exit_pending(body, positions, orders):
         return _exit_pending_response(_contract_label(body))
-    laya_block, qualified = _admit_place(
+    laya_block, _ = _admit_place(
         body,
         mode=_MODE_PRACTICE,
         live=False,
@@ -3175,12 +3105,7 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
         ), 500
 
     order_type = str(body.get("order_type") or body.get("pricetype") or "MARKET").strip().upper()
-    exit_place = qualified or body.get("exit_only") is True
-    if (
-        order_type != "MARKET"
-        and current_app.config.get("TICK_RECORDER") is None
-        and not exit_place
-    ):
+    if order_type != "MARKET" and current_app.config.get("TICK_RECORDER") is None:
         return jsonify(
             {
                 "status": "error",
@@ -3204,30 +3129,10 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     if _unverified_practice_ltp(body, order_type):
         return jsonify({"status": "error", "message": PRACTICE_NO_LIVE_PRICE}), 400
     fill = _resolve_practice_market_fill(body, price=price, order_type=order_type)
-    if fill is None and exit_place:
-        fill = _resolve_practice_exit_fill(body, limit=price, order_type=order_type)
     if isinstance(fill, str):
         return jsonify({"status": "error", "message": fill}), 400
-    if (
-        fill is None
-        and exit_place
-        and order_type != "MARKET"
-        and current_app.config.get("TICK_RECORDER") is None
-    ):
-        return jsonify(
-            {
-                "status": "error",
-                "message": "The last price is outside the limit.",
-            }
-        ), 400
-    place_price = price if fill is None or (exit_place and order_type != "MARKET") else fill.price
-    provenance: dict[str, Any] = {}
-    if fill is not None and fill.price_source:
-        provenance["price_source"] = fill.price_source
-        if fill.price_age_s is not None:
-            provenance["price_age_s"] = fill.price_age_s
-    if fill is not None and exit_place and order_type != "MARKET":
-        provenance["fill_price"] = fill.price
+    place_price = price if fill is None else fill.price
+    provenance: dict[str, Any] = {"price_source": fill.price_source} if fill is not None else {}
 
     sandbox_write_started = False
     try:
@@ -3308,14 +3213,6 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
             outcome="rejected",
             reason=REASON_BROKER_REJECTED,
         )), 400
-    if fill is not None and getattr(fill, "label", None):
-        result = {
-            **result,
-            "message": fill.label,
-            "price": fill.price,
-            "price_source": fill.price_source,
-            "price_age_s": fill.price_age_s,
-        }
     return jsonify(result), 200
 
 

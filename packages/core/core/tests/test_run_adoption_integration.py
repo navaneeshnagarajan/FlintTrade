@@ -64,7 +64,7 @@ def composed(mounted, desk, monkeypatch, tmp_path, request):
     from flinttrade_core.auth_routes import VerifiedOperatorSession
     from flinttrade_core import service_connection_routes
     app, client, store, calls = mounted
-    for key in ("DATA_SANDBOX_ENGINE", "RATE_LIMITER", "TIME_SCHEDULER", "BACKEND_LEASE_PROOF", "SAFETY"):
+    for key in ("DATA_SANDBOX_ENGINE", "RATE_LIMITER", "TIME_SCHEDULER", "BACKEND_LEASE_PROOF", "SAFETY", "REGISTRY"):
         app.config[key] = desk.app.config[key]
     app.config.update(RUNTIME_ACCEPTING_REQUESTS=True, TICK_RECORDER=None)
     principal = VerifiedOperatorSession(desk.owner, "session:" + "b" * 64,

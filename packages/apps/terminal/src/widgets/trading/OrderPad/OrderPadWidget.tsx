@@ -458,9 +458,6 @@ function prefillTargetKey(next: OrderPadPrefill): string {
  */
 type PracticeFillResult = {
   message?: unknown;
-  price?: unknown;
-  price_source?: unknown;
-  price_age_s?: unknown;
 };
 
 const indstocksExecutionDisclosureSchema = z.looseObject({

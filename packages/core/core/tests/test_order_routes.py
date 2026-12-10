@@ -64,6 +64,8 @@ _SAMPLE_ORDER_BODY = {
     "order_type": "MARKET",
 }
 
+_LIVE_ORDER_BODY = {**_SAMPLE_ORDER_BODY, "price": 812.4, "price_basis": "ltp"}
+
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -535,20 +537,20 @@ class TestOrderRateLimiting:
         monkeypatch.setattr(limiter, "_clock", lambda: now)
         return limiter
 
-    def test_practice_eleventh_nse_order_is_refused_and_bse_is_not(self, flask_app, client, monkeypatch):
+    def test_practice_eleventh_nse_order_is_refused_and_bse_is_not(self, flask_app, client, monkeypatch, connected_broker):
         self._freeze_order_rate_clock(flask_app, monkeypatch)
         sandbox = self._practice_fill(flask_app)
         headers = _auth_headers(mode="practice")
         for index in range(10):
             response = client.post(
                 "/api/v1/orders/place",
-                json=_SAMPLE_ORDER_BODY,
+                json=_LIVE_ORDER_BODY,
                 headers=headers,
             )
             assert response.status_code == 200, (index, response.get_json())
         refused = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json=_LIVE_ORDER_BODY,
             headers=headers,
         )
         assert refused.status_code == 429
@@ -560,19 +562,19 @@ class TestOrderRateLimiting:
         assert payload["rule_results"][0]["level"] == "block"
         other = client.post(
             "/api/v1/orders/place",
-            json={**_SAMPLE_ORDER_BODY, "exchange": "BSE", "symbol": "RELIANCE"},
+            json={**_LIVE_ORDER_BODY, "exchange": "BSE", "symbol": "RELIANCE"},
             headers=headers,
         )
         assert other.status_code == 200, other.get_json()
         assert sandbox.place_order.call_count == 11
 
-    def test_reset_gives_a_fresh_burst(self, flask_app, client, monkeypatch):
+    def test_reset_gives_a_fresh_burst(self, flask_app, client, monkeypatch, connected_broker):
         """After reset, the first order is never 429."""
         self._freeze_order_rate_clock(flask_app, monkeypatch)
         self._practice_fill(flask_app)
         resp = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json=_LIVE_ORDER_BODY,
             headers=_auth_headers(mode="practice"),
         )
         assert resp.status_code == 200
@@ -730,7 +732,7 @@ class TestOrderRateLimiting:
 class TestPracticeMode:
     """Practice mode must route to SandboxEngine, never to native broker."""
 
-    def test_practice_place_order(self, flask_app, client):
+    def test_practice_place_order(self, flask_app, client, connected_broker):
         mock_sandbox = MagicMock()
         mock_sandbox.place_order.return_value = {
             "order_id": "SB-001",
@@ -741,7 +743,7 @@ class TestPracticeMode:
 
         resp = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json=_LIVE_ORDER_BODY,
             headers=_auth_headers(mode="practice"),
         )
         assert resp.status_code == 200
@@ -753,16 +755,17 @@ class TestPracticeMode:
             exchange="NSE",
             action="BUY",
             quantity=50,
-            price=0.0,
+            price=812.4,
             product="MIS",
             order_type="MARKET",
             trigger_price=0.0,
             strategy="",
             instrument_token="",
             exit_only=False,
+            price_source="ltp",
         )
 
-    def test_practice_rejection_is_an_http_error(self, flask_app, client):
+    def test_practice_rejection_is_an_http_error(self, flask_app, client, connected_broker):
         mock_sandbox = MagicMock()
         mock_sandbox.place_order.return_value = {
             "order_id": "",
@@ -773,7 +776,7 @@ class TestPracticeMode:
 
         resp = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json=_LIVE_ORDER_BODY,
             headers=_auth_headers(mode="practice"),
         )
 
@@ -795,7 +798,8 @@ class TestPracticeMode:
             ],
         }
 
-    def test_raw_missing_ltp_is_a_plain_sentence(self, flask_app, client):
+    def test_raw_missing_ltp_is_a_plain_sentence(self, flask_app, client, monkeypatch):
+        monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=True))
         mock_sandbox = MagicMock()
         mock_sandbox.place_order.return_value = {
             "order_id": "",
@@ -806,14 +810,12 @@ class TestPracticeMode:
 
         resp = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json={**_SAMPLE_ORDER_BODY, "price": 812.4, "price_basis": "ltp"},
             headers=_auth_headers(mode="practice"),
         )
 
         assert resp.status_code == 400
-        assert resp.get_json()["message"] == (
-            "No price for NIFTY right now. Practice needs a live price or a recent close."
-        )
+        assert resp.get_json()["message"] == NO_LIVE_PRICE_FOR_NIFTY
         assert "no LTP was available" not in resp.get_json()["message"]
 
     def test_unmarked_practice_price_is_not_a_fill(self, flask_app, client):
@@ -827,7 +829,7 @@ class TestPracticeMode:
         )
 
         assert resp.status_code == 400
-        assert "No price for NIFTY" in resp.get_json()["message"]
+        assert resp.get_json()["message"] == NO_LIVE_PRICE_FOR_NIFTY
         mock_sandbox.place_order.assert_not_called()
 
     def test_marked_live_price_is_the_practice_fill(self, flask_app, client, monkeypatch):
@@ -851,32 +853,23 @@ class TestPracticeMode:
         assert mock_sandbox.place_order.call_args.kwargs["price"] == 812.4
         assert mock_sandbox.place_order.call_args.kwargs["price_source"] == "ltp"
 
-    def test_last_stored_close_fills_and_is_labelled(self, flask_app, client, monkeypatch):
+    def test_last_stored_close_is_not_a_fill(self, flask_app, client, monkeypatch):
         from datetime import datetime, timedelta
         from zoneinfo import ZoneInfo
+
+        from flinttrade_data.sandbox_engine import SandboxEngine
 
         now = datetime.now(ZoneInfo("Asia/Kolkata"))
 
         class Store:
             def get_ticks(self, symbol, exchange, start, end, limit=None):
-                assert symbol == "SBIN"
-                return [
-                    {
-                        "ts": now - timedelta(days=2),
-                        "prev_close": 812.40,
-                        "close": 810.0,
-                    }
-                ]
+                return [{"ts": now - timedelta(days=2), "prev_close": 812.40, "close": 810.0}]
 
+        sandbox = SandboxEngine(db_path=":memory:")
         monkeypatch.setitem(flask_app.config, "TICK_STORAGE", Store())
         monkeypatch.setitem(flask_app.config, "TICK_STORAGE_LOCK", None)
-        mock_sandbox = MagicMock()
-        mock_sandbox.place_order.return_value = {
-            "order_id": "SB-CLOSE",
-            "status": "COMPLETE",
-            "message": "Practice order filled",
-        }
-        monkeypatch.setitem(flask_app.config, "DATA_SANDBOX_ENGINE", mock_sandbox)
+        monkeypatch.setitem(flask_app.config, "TICK_RECORDER", MagicMock())
+        monkeypatch.setitem(flask_app.config, "DATA_SANDBOX_ENGINE", sandbox)
 
         resp = client.post(
             "/api/v1/orders/place",
@@ -884,15 +877,30 @@ class TestPracticeMode:
             headers=_auth_headers(mode="practice"),
         )
 
-        assert resp.status_code == 200
-        body = resp.get_json()
-        assert body["price"] == 812.40
-        assert body["price_source"] == "last_close"
-        assert body["message"] == "Simulated at last close ₹812.40 (2 days old)"
-        assert "0.00" not in body["message"]
-        kwargs = mock_sandbox.place_order.call_args.kwargs
-        assert kwargs["price"] == 812.40
-        assert kwargs["price_source"] == "last_close"
+        assert resp.status_code == 400
+        assert resp.get_json()["status"] == "error"
+        assert resp.get_json()["message"] == (
+            "No live price for SBIN. Market orders need a live price from a connected broker."
+        )
+        assert "last_close" not in resp.get_data(as_text=True)
+        assert sandbox.get_orders() == []
+        assert sandbox.get_trades() == []
+        assert sandbox.get_positions() == []
+
+    def test_market_order_without_a_price_records_nothing(self, flask_app, client, monkeypatch):
+        mock_sandbox = MagicMock()
+        monkeypatch.setitem(flask_app.config, "DATA_SANDBOX_ENGINE", mock_sandbox)
+
+        resp = client.post(
+            "/api/v1/orders/place",
+            json={**_SAMPLE_ORDER_BODY, "price": 0},
+            headers=_auth_headers(mode="practice"),
+        )
+
+        assert resp.status_code == 400
+        assert resp.get_json()["message"] == NO_LIVE_PRICE_FOR_NIFTY
+        assert "price_source" not in resp.get_json()
+        mock_sandbox.place_order.assert_not_called()
 
     def test_option_market_order_is_refused_before_the_sandbox(self, flask_app, client, monkeypatch):
         class Closed:
@@ -937,63 +945,9 @@ class TestPracticeMode:
         assert "tick capture" in resp.get_json()["message"].lower()
         mock_sandbox.place_order.assert_not_called()
 
-    def test_practice_exit_limit_fills_without_tick_capture(self, flask_app, client, monkeypatch):
-        from datetime import datetime, timedelta
-        from zoneinfo import ZoneInfo
-
-        now = datetime.now(ZoneInfo("Asia/Kolkata"))
-
-        class Store:
-            def get_ticks(self, symbol, exchange, start, end, limit=None):
-                return [
-                    {
-                        "ts": now - timedelta(days=2),
-                        "prev_close": 100.0,
-                        "close": 99.0,
-                    }
-                ]
-
-        mock_sandbox = MagicMock()
-        mock_sandbox.get_positions.return_value = [
-            {"symbol": "SBIN", "exchange": "NSE", "product": "MIS", "net_qty": 50},
-        ]
-        mock_sandbox.get_orders.return_value = []
-        mock_sandbox.place_order.return_value = {
-            "order_id": "SB-EXIT",
-            "status": "COMPLETE",
-            "message": "Practice order filled",
-        }
-        monkeypatch.setitem(flask_app.config, "TICK_STORAGE", Store())
-        monkeypatch.setitem(flask_app.config, "TICK_STORAGE_LOCK", None)
-        monkeypatch.setitem(flask_app.config, "DATA_SANDBOX_ENGINE", mock_sandbox)
-        monkeypatch.delitem(flask_app.config, "TICK_RECORDER", raising=False)
-
-        resp = client.post(
-            "/api/v1/orders/place",
-            json={
-                **_SAMPLE_ORDER_BODY,
-                "symbol": "SBIN",
-                "action": "SELL",
-                "order_type": "LIMIT",
-                "price": 97.0,
-                "quantity": 50,
-                "exit_only": True,
-            },
-            headers=_auth_headers(mode="practice"),
-        )
-
-        assert resp.status_code == 200
-        mock_sandbox.place_order.assert_called_once()
-        kwargs = mock_sandbox.place_order.call_args.kwargs
-        assert kwargs["price"] == 97.0
-        assert kwargs["fill_price"] == 100.0
-        assert kwargs["order_type"] == "LIMIT"
-        assert kwargs["action"] == "SELL"
-        assert kwargs["exit_only"] is True
-        assert kwargs["price_source"] == "last_close"
-
-    def test_practice_exit_limit_refuses_when_last_is_outside_the_limit(
-        self, flask_app, client, monkeypatch
+    @pytest.mark.parametrize("order_type", ["LIMIT", "SL"])
+    def test_practice_exit_without_tick_capture_is_refused_with_a_stored_close(
+        self, flask_app, client, monkeypatch, order_type
     ):
         from datetime import datetime, timedelta
         from zoneinfo import ZoneInfo
@@ -1002,13 +956,7 @@ class TestPracticeMode:
 
         class Store:
             def get_ticks(self, symbol, exchange, start, end, limit=None):
-                return [
-                    {
-                        "ts": now - timedelta(days=1),
-                        "prev_close": 90.0,
-                        "close": 89.0,
-                    }
-                ]
+                return [{"ts": now - timedelta(days=2), "prev_close": 100.0, "close": 99.0}]
 
         mock_sandbox = MagicMock()
         mock_sandbox.get_positions.return_value = [
@@ -1026,95 +974,19 @@ class TestPracticeMode:
                 **_SAMPLE_ORDER_BODY,
                 "symbol": "SBIN",
                 "action": "SELL",
-                "order_type": "LIMIT",
+                "order_type": order_type,
                 "price": 97.0,
+                "trigger_price": 98.0,
                 "quantity": 50,
                 "exit_only": True,
             },
             headers=_auth_headers(mode="practice"),
         )
 
-        assert resp.status_code == 400
-        assert resp.get_json()["message"] == "The last price is outside the limit."
+        assert resp.status_code == 503
+        assert "tick capture" in resp.get_json()["message"].lower()
+        assert "last_close" not in resp.get_data(as_text=True)
         mock_sandbox.place_order.assert_not_called()
-
-    @pytest.mark.parametrize(
-        "last,action,net_qty",
-        [
-            (0.05, "SELL", 75),
-            (0.10, "SELL", 75),
-            (41.3, "SELL", 75),
-            (100.0, "SELL", 75),
-            (150.0, "SELL", 75),
-            (0.05, "BUY", -75),
-            (41.3, "BUY", -75),
-            (150.0, "BUY", -75),
-        ],
-    )
-    def test_practice_exit_at_the_square_off_cap_fills_without_tick_capture(
-        self, flask_app, client, monkeypatch, last, action, net_qty
-    ):
-        """A Square off / Exit all cap is taken from the last price, so that last still honours the limit."""
-        from datetime import datetime, timedelta
-        from decimal import Decimal
-        from zoneinfo import ZoneInfo
-
-        from flinttrade_core.order_rules import market_price_cap
-
-        cap = market_price_cap(Decimal(str(last)), action)
-        limit = max(1, round(float(cap) * 20 + 1e-7)) / 20
-        now = datetime.now(ZoneInfo("Asia/Kolkata"))
-
-        class Store:
-            def get_ticks(self, symbol, exchange, start, end, limit=None):
-                return [{"ts": now - timedelta(days=1), "prev_close": last, "close": last}]
-
-        class Open:
-            def session_active(self, exchange, symbol=None):
-                return True
-
-        mock_sandbox = MagicMock()
-        mock_sandbox.get_positions.return_value = [
-            {
-                "symbol": "NIFTY25NOV2624000CE",
-                "exchange": "NFO",
-                "product": "MIS",
-                "net_qty": net_qty,
-            },
-        ]
-        mock_sandbox.get_orders.return_value = []
-        mock_sandbox.place_order.return_value = {
-            "order_id": "SB-CAP",
-            "status": "COMPLETE",
-            "message": "Practice order filled",
-        }
-        monkeypatch.setitem(flask_app.config, "TICK_STORAGE", Store())
-        monkeypatch.setitem(flask_app.config, "TICK_STORAGE_LOCK", None)
-        monkeypatch.setitem(flask_app.config, "TIME_SCHEDULER", Open())
-        monkeypatch.setitem(flask_app.config, "DATA_SANDBOX_ENGINE", mock_sandbox)
-        monkeypatch.delitem(flask_app.config, "TICK_RECORDER", raising=False)
-
-        resp = client.post(
-            "/api/v1/orders/place",
-            json={
-                **_SAMPLE_ORDER_BODY,
-                "symbol": "NIFTY25NOV2624000CE",
-                "exchange": "NFO",
-                "action": action,
-                "order_type": "LIMIT",
-                "price": limit,
-                "quantity": 75,
-                "exit_only": True,
-            },
-            headers=_auth_headers(mode="practice"),
-        )
-
-        assert resp.status_code == 200, resp.get_json()
-        assert resp.get_json().get("message") != "The last price is outside the limit."
-        kwargs = mock_sandbox.place_order.call_args.kwargs
-        assert kwargs["price"] == limit
-        assert kwargs["fill_price"] == last
-        assert kwargs["exit_only"] is True
 
     def test_practice_pending_order_preserves_metadata_and_subscribes_ticks(self, flask_app, client, monkeypatch):
         mock_sandbox = MagicMock()
@@ -1340,7 +1212,7 @@ class TestPracticeMode:
         data = resp.get_json()
         assert "not available" in data["message"]
 
-    def test_practice_sandbox_exception_returns_500(self, flask_app, client):
+    def test_practice_sandbox_exception_returns_500(self, flask_app, client, connected_broker):
         """If SandboxEngine raises, return 500 rather than crashing."""
         mock_sandbox = MagicMock()
         mock_sandbox.place_order.side_effect = RuntimeError("DB locked")
@@ -1348,7 +1220,7 @@ class TestPracticeMode:
 
         resp = client.post(
             "/api/v1/orders/place",
-            json=_SAMPLE_ORDER_BODY,
+            json=_LIVE_ORDER_BODY,
             headers=_auth_headers(mode="practice"),
         )
         assert resp.status_code == 500
@@ -1671,6 +1543,12 @@ def test_gated_verb_write_keeps_raw_account_id_out_of_logs(flask_app, monkeypatc
 
 
 PRACTICE_NO_LIVE_PRICE = "No live price. Connect a broker to trade in Practice."
+NO_LIVE_PRICE_FOR_NIFTY = "No live price for NIFTY. Market orders need a live price from a connected broker."
+
+
+@pytest.fixture
+def connected_broker(flask_app, monkeypatch):
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=True))
 
 
 def _practice_registry(connected: bool):
@@ -1771,3 +1649,16 @@ def test_no_live_price_copy_has_one_source_in_core():
     messages = json.loads(table.read_text(encoding="utf-8"))["messages"]
     assert messages["practice_no_live_price"] == PRACTICE_NO_LIVE_PRICE
     assert order_routes.PRACTICE_NO_LIVE_PRICE == messages["practice_no_live_price"]
+
+
+def test_market_refusal_copy_has_one_source_in_core():
+    import json
+    from pathlib import Path
+
+    from flinttrade_core import order_routes
+    from flinttrade_data.practice_price import practice_price_unavailable
+
+    table = Path(order_routes.__file__).parent / "data" / "order_rules.json"
+    template = json.loads(table.read_text(encoding="utf-8"))["messages"]["practice_price_unavailable"]
+    assert template == "No live price for {symbol}. Market orders need a live price from a connected broker."
+    assert practice_price_unavailable("nifty") == NO_LIVE_PRICE_FOR_NIFTY
