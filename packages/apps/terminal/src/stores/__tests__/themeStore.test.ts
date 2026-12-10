@@ -381,7 +381,7 @@ describe("applyTheme CSS properties", () => {
     useThemeStore.setState({ activeThemeId: "graphite", mode: "light" });
     useThemeStore.getState().applyTheme();
 
-    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#0f7a43");
+    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#0e6e3d");
     expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#c62828");
     expect(document.documentElement.style.getPropertyValue("--color-warning")).toBe("#8a5a00");
   });

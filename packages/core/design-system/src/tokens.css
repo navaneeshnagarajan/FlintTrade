@@ -231,9 +231,9 @@
       --color-mode-live: #b3261e;
       --color-practice-chip: var(--color-mode-practice);
       --color-live-chip: var(--color-mode-live);
-      --color-accent: #1a62bd;
+      --color-accent: #1859ac;
       --color-accent-text: #ffffff;
-      --color-profit: #0f7a43;
+      --color-profit: #0e6e3d;
       --color-profit-foreground: #ffffff;
       --color-profit-hover: color-mix(in srgb, var(--color-profit-action) 90%, #0a0a0f);
       --color-profit-pressed: color-mix(in srgb, var(--color-profit-action) 80%, #0a0a0f);
@@ -266,7 +266,8 @@
   }
 
   html.theme-light {
-    --color-accent: #1a62bd;
+    --color-accent: #1859ac;
+    --color-profit: #0e6e3d;
     --color-info: #0369a1;
     --color-warning: #8a5a00;
     --color-bullish-text: #166534;
