@@ -18,8 +18,8 @@ in the repository notice and source headers.
 
 | File | Audience | One-line description |
 |---|---|---|
-| [readme.md](../readme.md) | Everyone | Repository landing page. |
-| [disclaimer.md](../disclaimer.md) | Everyone | Beta-stage, no-advice, trading-risk, and user-responsibility notice. |
+| [README.md](../README.md) | Everyone | Repository landing page. |
+| [DISCLAIMER.md](../DISCLAIMER.md) | Everyone | Beta-stage, no-advice, trading-risk, and user-responsibility notice. |
 | [INVENTORY.md](INVENTORY.md) | Everyone / Contributor | Build-status inventory — what is (a) built & working, (b) built but untested, (c) referenced but not built. |
 | [DESKTOP.md](DESKTOP.md) | User / Operator | End-user desktop app install, uninstall, configuration, and local build guide. |
 | [USER_GUIDE.md](USER_GUIDE.md) | User / Operator | Install, configure local integrations, and walk through every workspace. |
@@ -27,13 +27,16 @@ in the repository notice and source headers.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Contributor | Component diagrams, data flow, mode system, package dependency graph. |
 | [TECH_STACK.md](TECH_STACK.md) | Everyone / Contributor | Dependency purposes, version sources, and the in-app build information. |
 | [API.md](API.md) | Integrator | FlintTrade `/ft-api/v1/*` reference, native broker contracts, auth model. |
+| [WEBHOOKS.md](WEBHOOKS.md) | Integrator | Signed webhook endpoints: URL, signature, body, and responses. |
+| [SYMBOLS.md](SYMBOLS.md) | Integrator / User | Index, equity, futures, and option symbol format. |
+| [FAQ.md](FAQ.md) | Everyone | Install, Practice, brokers, static IP, and licence answers. |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | Operator / Contributor | Supported brokers, exchanges, operating systems, and Python / Node versions. |
 | [ORDER_SAFETY.md](ORDER_SAFETY.md) | Operator / Contributor | Audit logging, rate limits, retention, and kill-switch design notes. |
 | [BROKER_AND_EXCHANGE_RULES.md](BROKER_AND_EXCHANGE_RULES.md) | Operator / Contributor | Dated exchange, broker, and product order rules checked before an order is sent. |
 | [CI.md](CI.md) | Contributor | How the GitHub Actions pipeline runs, what each job covers, and how to read CI failures. |
 | [REFERENCES.md](REFERENCES.md) | Everyone | Public attribution and project influence notes. |
 | [releases/](releases/) | Everyone | Per-version release notes (chronological). |
-| [setup/](setup/) | Contributor / Operator | Platform setup plus static IP, email, and backup notes. |
+| [setup/](setup/) | Contributor / Operator | Platform setup plus upgrade, static IP, email, and backup notes. |
 | [GLOSSARY.md](GLOSSARY.md) | Everyone | Shared product vocabulary. |
 | [product-modes.mdx](product-modes.mdx) | User / Contributor | Practice and Live are the session Modes. Connected (read) is a broker status. In that state FlintTrade reads the account and places no orders. Example is sample data, versus Sample / Unavailable / Live / Stale provenance, and Home versus Trade ownership. |
 | [screenshots/](screenshots/) | Documentation | UI screenshots referenced from user-facing docs. |
@@ -43,8 +46,10 @@ in the repository notice and source headers.
 ### For users and operators
 
 - **[User Guide](USER_GUIDE.md)** — installation, optional broker connection, sandbox workflow, Live-mode safeguard verification, workspace tour, settings reference, and troubleshooting.
+- **[FAQ](FAQ.md)**: install, Practice, brokers, static IP, and licence answers.
+- **[Upgrade](setup/upgrade.md)**: update a one-line install, and what happens to your workspace.
 - **[Desktop App](DESKTOP.md)** — native app download, install, uninstall, workspace configuration, and local build instructions.
-- **[Disclaimer](../disclaimer.md)** — required reading before connecting a broker, switching to Live mode, or enabling order-capable automation.
+- **[Disclaimer](../DISCLAIMER.md)** — required reading before connecting a broker, switching to Live mode, or enabling order-capable automation.
 - **[API reference](API.md)** — only relevant if you want to script against FlintTrade from outside.
 - **[Compatibility matrix](COMPATIBILITY.md)** — broker adapters, exchange segments, operating systems, and Python / Node versions.
 - **[Order safety notes](ORDER_SAFETY.md)** — audit retention, rate limits, kill-switch behaviour.
