@@ -308,8 +308,8 @@ function chromeModel(props: ChartOrderChromeProps) {
     reason: contract.reason,
     sellLabel: chipLabel("SELL", props.bid),
     buyLabel: chipLabel("BUY", props.ask),
-    sellTooltip: chipTooltip(props.bid, props.ltp),
-    buyTooltip: chipTooltip(props.ask, props.ltp),
+    sellTooltip: chipTooltip(props.bid, props.ltp, chipsDisabled, contract.reason),
+    buyTooltip: chipTooltip(props.ask, props.ltp, chipsDisabled, contract.reason),
   };
 }
 
@@ -320,7 +320,13 @@ function chipLabel(side: "SELL" | "BUY", quote: number | null): string {
   return side;
 }
 
-function chipTooltip(quote: number | null, ltp: number | null): string | null {
+function chipTooltip(
+  quote: number | null,
+  ltp: number | null,
+  disabled: boolean,
+  reason: string | null,
+): string | null {
+  if (disabled) return reason;
   if (quote != null && Number.isFinite(quote) && quote > 0) return null;
   if (ltp == null || !Number.isFinite(ltp) || ltp <= 0) return null;
   return `No bid or ask. Stages a limit at LTP ${formatOrderPrice(ltp)}.`;

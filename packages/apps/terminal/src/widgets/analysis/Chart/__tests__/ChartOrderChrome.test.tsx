@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import { ChartOrderChrome } from "../ChartOrderChrome";
 
@@ -25,6 +26,50 @@ describe("ChartOrderChrome", () => {
     expect(screen.getByRole("button", { name: "BUY" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "+" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("radio", { name: "Review" })).toHaveAttribute("data-state", "on");
+  });
+
+  it("gives a disabled chip the same sentence as the inline reason", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChartOrderChrome
+        symbol="NIFTY"
+        exchange="NSE_INDEX"
+        ltp={24150}
+        bid={null}
+        ask={null}
+        lotSize={null}
+        lotVerified={false}
+        viewportWidth={2560}
+        ordersState="empty"
+        onReloadOrders={() => undefined}
+      />,
+    );
+
+    const reason = "NIFTY is an index. Chart a contract to trade.";
+    await user.hover(screen.getByRole("button", { name: "SELL" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(reason);
+    expect(screen.queryByText(/No bid or ask/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the limit-at-LTP tooltip for an enabled chip with no quote", async () => {
+    const user = userEvent.setup();
+    render(
+      <ChartOrderChrome
+        symbol="NIFTY 25900 CE"
+        exchange="NFO"
+        ltp={142.5}
+        bid={null}
+        ask={null}
+        lotSize={65}
+        lotVerified
+        viewportWidth={2560}
+        ordersState="empty"
+        onReloadOrders={() => undefined}
+      />,
+    );
+
+    await user.hover(screen.getByRole("button", { name: "BUY" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("No bid or ask. Stages a limit at LTP 142.50.");
   });
 
   it("shows the empty rail and a confirmed lot on a tradable contract", () => {
