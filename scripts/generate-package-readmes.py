@@ -143,14 +143,14 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     license_path = link_from_package(pkg_name, "LICENSE")
 
     entry_lines = "\n".join(_entry_line(str(ep)) for ep in entry_points)
+    value_line = brand_value_line()
     custom = info.get("readme")
     if isinstance(custom, str):
-        return custom.rstrip("\n") + "\n"
+        return custom.replace("{BRAND_VALUE_LINE}", value_line).rstrip("\n") + "\n"
     shell_note = SHELL_NOTE if info.get("shell_note", True) else ""
     extra = info.get("extra_sections", "")
     assert isinstance(extra, str)
     extra_block = extra.rstrip("\n") + "\n\n" if extra.strip() else ""
-    value_line = brand_value_line()
 
     return f"""# {title}
 
