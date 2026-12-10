@@ -220,12 +220,12 @@ describe('docs.page pilot publication guards', () => {
   it('requires exact canonical public links for README, setup, developer, CI, ORDER_SAFETY, disclaimer (no placeholders)', () => {
     const allContent = PILOT_MDX_FILES.map((f) => readFileSync(join(DOCS_DIR, f), 'utf8')).join('\n');
     const required = [
-      `${REPO_URL}/blob/main/readme.md`,
+      `${REPO_URL}/blob/main/README.md`,
       `${REPO_URL}/blob/main/docs/setup/QUICKSTART.md`,
       `${REPO_URL}/blob/main/docs/DEVELOPER_GUIDE.md`,
       `${REPO_URL}/blob/main/docs/CI.md`,
       `${REPO_URL}/blob/main/docs/ORDER_SAFETY.md`,
-      `${REPO_URL}/blob/main/disclaimer.md`,
+      `${REPO_URL}/blob/main/DISCLAIMER.md`,
     ];
     for (const url of required) {
       expect(allContent).toContain(url);

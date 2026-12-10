@@ -2,141 +2,299 @@
 # Drives generation of packages/<pkg>/README.md via scripts/generate-package-readmes.py.
 apps/desktop:
   language: TypeScript + Electron 45.2.3
-  purpose: "Sandboxed Electron shell — verifies tools, builds managed local source, supervises its guardian, and provides close-to-tray lifecycle plus four-installer delivery."
+  purpose: "Sandboxed Electron shell | verifies tools, builds managed local source, supervises its guardian, and provides close-to-tray lifecycle plus four-installer delivery."
   entry_points:
-    - "electron/main.ts — singleton, bootstrap, guardian, windows, lifecycle, and updates"
-    - "electron/preload.ts — named sandboxed window.flintDesktop bridge"
-    - "resources/bootstrap/ — checksum-bound first-run bootstrap entrypoints"
-    - "splash/ — local bootstrap and recovery surface"
+    - "electron/main.ts | singleton, bootstrap, guardian, windows, lifecycle, and updates"
+    - "electron/preload.ts | named sandboxed window.flintDesktop bridge"
+    - "resources/bootstrap/ | checksum-bound first-run bootstrap entrypoints"
+    - "splash/ | local bootstrap and recovery surface"
+  readme: |
+    # Desktop
+
+    **Part of [FlintTrade]({REPO_URL}):**
+    the Electron 45 shell for the self-hosted terminal.
+
+    **Language:** TypeScript (strict) · **Runtime:** Electron 45.2.3 (Node 24.22.2)
+
+    The package contains only the shell, local splash, bootstrap resources and
+    licence notices. It does not bundle the Python backend or built terminal. On
+    first launch the shell verifies pinned tools, builds the official source under
+    `~/.flinttrade/src/FlintTrade`, and starts the source guardian from that
+    checkout.
+
+    > **Installer acceptance:** the source-built web app is distinct from the
+    > Electron shell. The public download surface accepts and exposes an Electron
+    > release only when it contains all four canonical installers plus
+    > `SHA256SUMS.txt`; retired Tauri and PyInstaller assets never satisfy that gate.
+
+    ## Main surfaces
+
+    - `electron/main.ts` wires the singleton, bootstrap, source updates, guardian
+      supervision, windows, tray, hotkey, notifications and shell updates.
+    - `electron/preload.ts` exposes the named `window.flintDesktop` bridge.
+    - `electron/hardening.ts`, `electron/origins.ts` and `electron/ipc.ts` enforce
+      the deny-first renderer boundary and validate every IPC sender.
+    - `electron/bootstrap*.ts`, `electron/source-*.ts` and
+      `electron/candidate-health.ts` acquire, build, health-prove, promote and roll
+      back managed source without mutating the running checkout.
+    - `electron/backend-*.ts`, `electron/lifecycle.ts` and
+      `electron/startup-recovery.ts` own the source guardian lifecycle and crash
+      recovery.
+    - `electron/shell-updater.ts` and `electron/shell-update-io.ts` select and
+      verify a complete release before handing off to an installer.
+    - `splash/` is the local bootstrap and recovery surface.
+    - `resources/bootstrap/` contains the platform bootstrap entrypoints and
+      checksum-bound tool manifest.
+    - `resources/icons/` contains the packaged application and tray icons.
+
+    The full backend guardian remains at `packaging/desktop_backend.py` because it
+    is executed from the managed source checkout. Trading, broker and safety-gate
+    authority stays in the loopback Python backend; Electron owns machine lifecycle
+    only.
+
+    ## Security and lifecycle contract
+
+    - Windows use `contextIsolation: true`, `sandbox: true` and
+      `nodeIntegration: false`.
+    - The preload exposes named methods only; it does not expose Node or raw
+      `ipcRenderer`.
+    - The splash is trusted only at its exact packaged file URL. The terminal is
+      trusted only at the selected `127.0.0.1` backend origin.
+    - Navigation, downloads, webviews, permissions and unexpected child windows
+      are denied.
+    - The main window opens only after the exact ready sentinel and
+      `GET /api/v1/ping` both succeed.
+    - Window close hides to the tray. Explicit quit drains the backend before
+      releasing its process containment.
+    - Source/runtime updates and Electron-shell installer updates are separate
+      operations and separate renderer actions.
+
+    ## Development
+
+    Install from the repository root with the locked workspace:
+
+    ```bash
+    pnpm install --frozen-lockfile
+    ```
+
+    Then use either the root Makefile or package scripts:
+
+    ```bash
+    make desktop-test
+    make desktop-build
+    make desktop-package
+    make desktop-dev
+
+    pnpm --filter @flinttrade/desktop typecheck
+    pnpm --filter @flinttrade/desktop test:electron
+    pnpm --filter @flinttrade/desktop bundle
+    ```
+
+    Platform package commands are `pack:mac`, `pack:win`, `pack:linux:x64` and
+    `pack:linux:arm64`. They write to `release/electron/`; only the command matching
+    the host platform is expected to work locally. `verify:package` checks the
+    packaged Electron security and resource contract.
+
+    Local macOS packaging always uses an ad-hoc code seal. Apple distribution
+    signing and notarisation are supported only by release CI when its complete
+    secret sets are supplied. Windows and Linux package behaviour is verified by
+    deterministic tests and the cross-platform CI matrix; a local Mac package is
+    not proof for those platforms.
+
+    See [docs/DESKTOP.md](../../../docs/DESKTOP.md) for end-user delivery and the
+    complete first-run/update/uninstall model, and
+    [docs/DEVELOPER_GUIDE.md](../../../docs/DEVELOPER_GUIDE.md) for repository-wide
+    contributor guidance.
+
+    ## Licence
+
+    AGPL-3.0, with retained third-party notices and a retained MIT
+    attribution under `resources/licenses/`.
 apps/site:
   language: TypeScript + React 19
   purpose: "Next.js + Fumadocs public website, generated documentation, contribution pages, llms files, and read-only docs MCP."
   entry_points:
-    - "src/app/page.tsx — public landing page"
-    - "scripts/generate-content.mjs — docs/package/release content generator"
-    - "src/lib/mcp/capabilities.ts — docs MCP tools and prompts"
+    - "src/app/page.tsx | public landing page"
+    - '- `/demo` and `/explore` permanently redirect (HTTP 308) to `/demo-app/welcome`'
+    - "scripts/generate-content.mjs | docs/package/release content generator"
+    - "src/lib/mcp/capabilities.ts | docs MCP tools and prompts"
+  extra_sections: |
+    ## Hostinger / VPS Node hosting
+
+    This package is a Next.js app, not a static export. Shared PHP-only Hostinger
+    hosting cannot serve it. Use a VPS (or any generic Node host) that can run
+    `next start`.
+
+    Requirements:
+
+    - Node.js >= 22.23.4 (the monorepo engine floor)
+    - A clone of this repository (the site build reads generated docs and, on
+      `prebuild`, the terminal demo under `packages/apps/terminal`)
+    - `pnpm` at the version pinned in the root `packageManager` field
+
+    Build and run from the repository root:
+
+    ```bash
+    pnpm install
+    pnpm --filter @flinttrade/site build
+    pnpm --filter @flinttrade/site start
+    ```
+
+    `next start` honours `PORT` when the host sets it.
+
+    ### Environment
+
+    | Variable | Purpose |
+    | --- | --- |
+    | `FLINTTRADE_SITE_URL` | Public https origin for metadata, install one-liners, and the hosted MCP snippet. Also allow-lists that host on incoming requests. No trailing slash. |
+    | `NEXT_PUBLIC_SITE_URL` | Accepted alias for the same origin if `FLINTTRADE_SITE_URL` is unset. |
+    | `FLINTTRADE_SITE_ORIGINS` | Optional comma-separated extra https origins to trust on the request Host and on `/api/csp-report` `Origin` (for example apex and `www` during a cutover). Allow-list only. It is not the fallback origin. |
+    | `FLINTTRADE_SITE_SOURCE_SHA` | 40-character commit SHA for `/web-install.sh` and sibling redirect routes. Without it those routes answer 503. |
+    | `FLINTTRADE_SITE_ORIGIN` | Optional extra CSP-report `Origin`. Still accepted when `FLINTTRADE_SITE_URL` is set. Reports are also accepted from loopback, the canonical host, `VERCEL_URL`, and every origin on the configured allow-list. |
+
+    Set `FLINTTRADE_SITE_URL` to the custom domain on Hostinger. That host is then
+    trusted on the request, so MCP and install snippets use it. Add any extra
+    hostnames (`www`, a temporary Vercel alias) to `FLINTTRADE_SITE_ORIGINS`.
+    Without those variables, an unknown Host falls back to the current Vercel
+    production origin. Loopback request hosts are trusted during local `next dev`.
+
+    Vercel-only install/build scripts (`scripts/vercel-install.sh`,
+    `scripts/vercel-build.sh`, `vercel.json`) stay for the current Vercel deploy.
+    They are not required for `next build` / `next start`. `@vercel/speed-insights`
+    is a no-op unless the process is running on Vercel.
+
+    ### Docs MCP
+
+    `/api/mcp` is a Node route. It will not work on static-only shared hosting.
+    Keep this app on a Node server if contributors should use the hosted MCP
+    endpoint.
 apps/terminal:
   language: TypeScript + React 19
-  purpose: "Single-page terminal — FlexLayout workspace with home widgets, tools, routes, and workspace presets."
+  purpose: "Single-page terminal: FlexLayout workspace with home widgets, tools, routes, and workspace presets."
   entry_points:
-    - "src/main.tsx — entry point and route registration"
-    - "src/routes/HomeRoute.tsx — dashboard and home widget orchestration"
-    - "src/layout/workspacePresets.ts — named workspace presets"
-    - "src/services/api.ts — first-party REST client with account-scoped native data selection"
+    - "src/main.tsx | entry point and route registration"
+    - "src/routes/HomeRoute.tsx | dashboard and home widget orchestration"
+    - "src/layout/workspacePresets.ts | named workspace presets"
+    - "src/services/api.ts | first-party REST client with account-scoped native data selection"
 core/core:
   language: Python
   purpose: "Flask backend, authentication and workspace management with a frozen native broker read facade. Native broker HTTP reads remain unavailable."
   entry_points:
-    - "src/flinttrade_core/app.py — Flask app factory + blueprint registration"
-    - "src/flinttrade_core/broker_client.py — frozen read facade: HTTP reads return 409; background consumers return 503"
-    - "src/flinttrade_core/auth_service.py — argon2id passwords + Fernet TOTP + JWT issuance"
-    - "src/flinttrade_core/config.py / src/flinttrade_core/workspace.py — env + workspace.json loaders"
+    - "src/flinttrade_core/app.py | Flask app factory + blueprint registration"
+    - "src/flinttrade_core/broker_client.py | frozen read facade: HTTP reads return 409; background consumers return 503"
+    - "src/flinttrade_core/auth_service.py | argon2id passwords + Fernet TOTP + JWT issuance"
+    - "`src/flinttrade_core/config.py` / `src/flinttrade_core/workspace.py` | env + workspace.json loaders"
 core/data:
   language: Python
   purpose: "Tick recorder, append-only hash-chained audit logger, trade logger, DuckDB storage, and an optional QuestDB client (writes off by default)."
   entry_points:
-    - "src/flinttrade_data/tick_recorder.py — local tick buffering/storage; native capture unavailable"
-    - "src/flinttrade_data/audit_logger.py — append-only audit trail"
-    - "src/flinttrade_data/questdb_bridge.py — ILP-based ingestion (writes require QUESTDB_WRITE_ENABLED=true or allow_writes=True)"
-    - "src/flinttrade_data/questdb_client.py — PostgreSQL-wire client (same write default)"
+    - "src/flinttrade_data/tick_recorder.py | local tick buffering/storage; native capture unavailable"
+    - "src/flinttrade_data/audit_logger.py | append-only audit trail"
+    - "src/flinttrade_data/questdb_bridge.py | ILP-based ingestion (writes require QUESTDB_WRITE_ENABLED=true or allow_writes=True)"
+    - "src/flinttrade_data/questdb_client.py | PostgreSQL-wire client (same write default)"
 core/design-system:
   language: TypeScript + React 19
   purpose: "Shared FlintTrade design tokens, brand primitives, layer scale, motion contracts, and React UI components."
   entry_points:
-    - "src/index.ts — public design-system exports"
-    - "src/brand/index.ts — logo and brand primitives"
-    - "src/layers.ts — shared overlay stacking contract"
-    - "src/tokens.css — Tailwind v4 design tokens"
+    - "src/index.ts | public design-system exports"
+    - "src/brand/index.ts | logo and brand primitives"
+    - "src/layers.ts | shared overlay stacking contract"
+    - "src/tokens.css | Tailwind v4 design tokens"
 core/historical:
   language: Python
   purpose: "Synchronous OHLCV helpers, local DuckDB storage and independent OpenChart/yfinance downloads. Native broker history remains unavailable under the read freeze."
   entry_points:
-    - "src/flinttrade_historical/downloader.py — synchronous date chunking; default native broker history unavailable"
-    - "src/flinttrade_historical/free_data.py — independent OpenChart + yfinance free-data downloads"
-    - "src/flinttrade_historical/pipeline.py — local DuckDB storage for supplied and free-data bars"
-    - "src/flinttrade_historical/expiry_tracker.py — monthly + weekly expiry calendar for NSE F&O / MCX"
+    - "src/flinttrade_historical/downloader.py | synchronous date chunking; default native broker history unavailable"
+    - "src/flinttrade_historical/free_data.py | independent OpenChart + yfinance free-data downloads"
+    - "src/flinttrade_historical/pipeline.py | local DuckDB storage for supplied and free-data bars"
+    - "src/flinttrade_historical/expiry_tracker.py | monthly + weekly expiry calendar for NSE F&O / MCX"
 core/indicators:
-  language: Python + Numba
-  purpose: "Pure-NumPy batch indicators (110 exports; no TA-Lib) plus streaming classes (optional Numba on 3 kernels) and Pine Script conversion."
+  language: Python (optional Numba)
+  purpose: "110 exported indicator functions and streaming classes: pure-NumPy batch indicators, pure-Python streaming variants (optional Numba on 3 batch kernels), and Pine Script conversion."
+  shell_note: false
   entry_points:
-    - "src/flinttrade_indicators/__init__.py — 110 public exports (batch kernels, streaming classes, pipeline)"
-    - "src/flinttrade_indicators/trend.py — SMA, EMA, MACD, ADX, Supertrend"
-    - "src/flinttrade_indicators/momentum.py — RSI, Stochastic, ROC, MFI"
-    - "src/flinttrade_indicators/volatility.py — ATR, Bollinger Bands, Keltner Channels"
+    - "src/flinttrade_indicators/trend.py | SMA, EMA, MACD, ADX"
+    - "src/flinttrade_indicators/momentum.py | RSI, Stochastic, ROC, MFI"
+    - "src/flinttrade_indicators/oscillators.py | CCI, Williams %R, TRIX"
+    - "src/flinttrade_indicators/volatility.py | ATR, Bollinger Bands, Keltner Channels"
+    - "src/flinttrade_indicators/volume.py | OBV, Chaikin, VWAP"
 core/ticks:
   language: Rust + PyO3
-  purpose: "High-performance tick-processing engine — Rust core with Python bindings."
+  purpose: "Tick-processing engine: Rust core with Python bindings."
   entry_points:
-    - "src/lib.rs — PyO3 module entry"
-    - "src/types.rs — core Tick / Signal / BacktestResult types"
-    - "Cargo.toml — crate metadata and dependencies"
+    - "src/lib.rs | PyO3 module entry"
+    - "src/types.rs | core Tick / Signal / BacktestResult types"
+    - "Cargo.toml | crate metadata and dependencies"
 integrations/gateway:
   language: Python
   purpose: "Native gateway with six broker adapters, a safety-gated router, encrypted credentials and local tick dispatch. Native broker HTTP and network capture remain unavailable."
   entry_points:
-    - "src/flinttrade_gateway/adapter.py — BrokerAdapter Protocol + BROKER_CATALOG"
-    - "src/flinttrade_gateway/router.py — BrokerRouter: dispatches broker writes only after SafetyContext verification"
-    - "src/flinttrade_gateway/registry.py — native account and session registry over the 6-broker catalogue"
-    - "src/flinttrade_gateway/brokers/ — native per-broker adapters (Dhan, Upstox, Kotak Neo, INDmoney, Groww, Delta Exchange) against the BrokerAdapter ABC"
-    - "src/flinttrade_gateway/credentials.py — Fernet-encrypted credential vault"
-    - "src/flinttrade_gateway/ws_bridge.py — local TickDispatcher queues and latest-tick cache; no network server"
+    - "src/flinttrade_gateway/adapter.py | BrokerAdapter Protocol + BROKER_CATALOG"
+    - "src/flinttrade_gateway/router.py | BrokerRouter: dispatches broker writes only after SafetyContext verification"
+    - "src/flinttrade_gateway/registry.py | native account and session registry over the 6-broker catalogue"
+    - "src/flinttrade_gateway/brokers/ | native per-broker adapters (Dhan, Upstox, Kotak Neo, INDmoney, Groww, Delta Exchange) against the BrokerAdapter ABC"
+    - "src/flinttrade_gateway/credentials.py | Fernet-encrypted credential vault"
+    - "src/flinttrade_gateway/ws_bridge.py | local TickDispatcher queues and latest-tick cache; no network server"
 integrations/webhooks:
   language: Python
   purpose: "HMAC-validated custom webhook intake rail for generic inbound alerts."
   entry_points:
-    - "src/flinttrade_webhooks/webhook_receiver.py — HMAC-validated webhook intake"
+    - "src/flinttrade_webhooks/webhook_receiver.py | HMAC-validated webhook intake"
 services/ai:
   language: Python
   purpose: "Local LLM client, RAG pipeline, multi-agent trading team, ML signal generation, and skill swarm."
   entry_points:
     - "src/flinttrade_ai/llm_client.py - multi-provider LLM client (managed Ollama / NVIDIA / OpenAI / Anthropic / Groq)"
-    - "src/flinttrade_ai/rag_pipeline.py — optional local SQLite/NumPy retrieval-augmented generation"
-    - "src/flinttrade_ai/multi_agent.py — analyst chain + risk debate + ensemble selector"
-    - "src/flinttrade_ai/advisor.py — production advisor surface for the AI Centre route"
+    - "src/flinttrade_ai/rag_pipeline.py | optional local SQLite/NumPy retrieval-augmented generation"
+    - "src/flinttrade_ai/multi_agent.py | analyst chain + risk debate + ensemble selector"
+    - "src/flinttrade_ai/advisor.py | production advisor surface for the AI Centre route"
 services/automation:
   language: Python
   purpose: "Cron scheduler, Telegram bot with kill switch, post-market analysis pipelines."
   entry_points:
-    - "src/flinttrade_automation/cron_manager.py — workspace.json-backed scheduled jobs"
-    - "src/flinttrade_automation/telegram_bot.py — passive notifications + emergency kill switch"
+    - "src/flinttrade_automation/cron_manager.py | workspace.json-backed scheduled jobs"
+    - "src/flinttrade_automation/telegram_bot.py | passive notifications + emergency kill switch"
 services/backtest:
   language: Python
   purpose: "Strategy simulator, walk-forward and Monte Carlo testing, portfolio backtester, and 94 strategy template modules across 6 categories."
+  shell_note: false
   entry_points:
-    - "src/flinttrade_backtest/simulator.py — single-strategy event-driven backtest"
-    - "src/flinttrade_backtest/engine.py — entry point used by the Lab route and CLI"
-    - "src/flinttrade_backtest/portfolio_backtest.py — multi-strategy portfolio runs via VectorBT"
-    - "src/flinttrade_backtest/strategies/ — 94 ready-to-run templates"
+    - "src/flinttrade_backtest/simulator.py | single-strategy event-driven backtest"
+    - "src/flinttrade_backtest/engine.py | entry point used by the Lab route and CLI"
+    - "src/flinttrade_backtest/portfolio_backtest.py | multi-strategy portfolio runs via VectorBT"
+    - "src/flinttrade_backtest/strategies/ | 94 ready-to-run template modules (`_indicators.py` and `_mixin.py` are helpers, not templates)"
 services/ditto:
   language: Python
-  purpose: "Native account metadata, analytics and position/stop monitors (AlgoMirror patterns absorbed in-process). Broker execution remains unavailable under the native runtime freeze."
+  purpose: "Native account metadata, analytics, and position and stop monitors. Broker execution remains unavailable."
   entry_points:
-    - "src/flinttrade_ditto/account_manager.py — non-secret native account metadata; sessions remain gateway-owned"
-    - "src/flinttrade_ditto/mirror.py — allocation and position-monitor primitives; native copy execution unavailable"
-    - "src/flinttrade_ditto/margin_calculator.py — margin calculations and estimates"
-    - "src/flinttrade_ditto/trailing_sl.py — trailing-stop calculations and monitor state"
-    - "src/flinttrade_ditto/risk_manager.py — exposure and drawdown checks"
+    - "src/flinttrade_ditto/account_manager.py | non-secret native account metadata; sessions remain gateway-owned"
+    - "src/flinttrade_ditto/mirror.py | allocation and position-monitor primitives; native copy execution unavailable"
+    - "src/flinttrade_ditto/margin_calculator.py | margin calculations and estimates"
+    - "src/flinttrade_ditto/trailing_sl.py | trailing-stop calculations and monitor state"
+    - "src/flinttrade_ditto/risk_manager.py | exposure and drawdown checks"
 services/engine:
   language: Python
-  purpose: "Five-layer order-admission safety, gated scheduled-strategy execution, scheduler, base strategy class, AST-guarded sandbox executor, bracket-order engine, mode guard, and reconciliation."
+  purpose: "Five-layer order admission, gated scheduled strategies, a scheduler, a base strategy class, an AST-guarded sandbox, bracket orders, a mode guard, and reconciliation."
   entry_points:
-    - "src/flinttrade_engine/safety.py — five-layer order-admission safety, explicit L5 kill switch, and account-scoped MTM circuit breaker"
-    - "src/flinttrade_engine/strategy_execution.py — gated scheduled-strategy execution through BrokerRouter"
-    - "src/flinttrade_engine/strategy.py — base class for live strategies"
-    - "src/flinttrade_engine/sandbox_executor.py — user-strategy execution with AST guard"
-    - "src/flinttrade_engine/mode_guard.py — server-side Explore / Practice / Live enforcement"
+    - "src/flinttrade_engine/safety.py | five-layer order-admission safety, explicit L5 kill switch, and account-scoped MTM circuit breaker"
+    - "src/flinttrade_engine/strategy_execution.py | gated scheduled-strategy execution through BrokerRouter"
+    - "src/flinttrade_engine/strategy.py | base class for live strategies"
+    - "src/flinttrade_engine/sandbox_executor.py | user-strategy execution with AST guard"
+    - "src/flinttrade_engine/mode_guard.py | server-side mode-claim enforcement (explore for example data, practice, and live)"
 services/journal:
   language: Python
   purpose: "Trade journal service for entries, trade logging, execution-quality analytics, and realised P&L tracking."
+  shell_note: false
   entry_points:
-    - "src/flinttrade_journal/trade_journal.py — journal-entry model and storage helpers"
-    - "src/flinttrade_journal/order_analytics.py — execution-quality analytics"
-    - "src/flinttrade_journal/pnl_tracker.py — realised P&L calculations"
+    - "src/flinttrade_journal/trade_journal.py | journal-entry model and storage helpers"
+    - "src/flinttrade_journal/order_analytics.py | execution-quality analytics"
+    - "src/flinttrade_journal/pnl_tracker.py | realised P&L calculations"
 services/screener:
   language: Python
   purpose: "Option chain, OI analysis, PCR, max-pain, futures quadrant, portfolio Greeks, IV smile, fundamental screener, FII / DII tracker, and RRG calculator."
+  shell_note: false
   entry_points:
-    - "src/flinttrade_screener/option_chain.py — strike-by-strike chain with Greeks"
-    - "src/flinttrade_screener/oi_analysis.py — OI analysis, PCR, and max-pain"
-    - "src/flinttrade_screener/rrg.py — Relative Rotation Graph"
-    - "src/flinttrade_screener/fundamental_screener.py — Screener.in-style fundamentals"
+    - "src/flinttrade_screener/option_chain.py | strike-by-strike chain with Greeks"
+    - "src/flinttrade_screener/oi_analysis.py | OI analysis, PCR, and max-pain"
+    - "src/flinttrade_screener/rrg.py | Relative Rotation Graph"
+    - "src/flinttrade_screener/fundamental_screener.py | Screener.in-style fundamentals"

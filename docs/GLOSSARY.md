@@ -1,4 +1,4 @@
-# FlintTrade
+# FlintTrade Glossary
 
 FlintTrade brings trading, testing and learning into one product. These terms distinguish the tools people use from the ways they arrange them.
 

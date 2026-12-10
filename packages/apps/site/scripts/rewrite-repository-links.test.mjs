@@ -29,7 +29,7 @@ function rewriteOptions(overrides = {}) {
     ...GITHUB,
     docRouteBySourcePath: new Map([
       ['docs/DESKTOP.md', '/docs/desktop'],
-      ['disclaimer.md', '/docs/disclaimer'],
+      ['DISCLAIMER.md', '/docs/disclaimer'],
       ['docs/setup/linux.md', '/docs/setup/linux'],
     ]),
     repositoryFileUrls: new Map(),
@@ -65,7 +65,7 @@ describe('rewriteRepositoryLink', () => {
   });
 
   it('keeps generated docs pages on-site instead of sending them to GitHub', () => {
-    expect(rewriteRepositoryLink('../disclaimer.md', 'docs/USER_GUIDE.md', rewriteOptions())).toBe(
+    expect(rewriteRepositoryLink('../DISCLAIMER.md', 'docs/USER_GUIDE.md', rewriteOptions())).toBe(
       '/docs/disclaimer',
     );
     expect(rewriteRepositoryLink('../DESKTOP.md', 'docs/setup/QUICKSTART.md', rewriteOptions())).toBe(
@@ -108,13 +108,13 @@ describe('rewriteRepositoryLink', () => {
   it('falls back to the allowlist when the path is absent from the working tree', () => {
     const isolatedRoot = mkdtempSync(join(tmpdir(), 'flinttrade-site-links-'));
     expect(
-      rewriteRepositoryLink('../changelog.md', 'docs/README.md', {
+      rewriteRepositoryLink('../CHANGELOG.md', 'docs/README.md', {
         ...rewriteOptions({ repoRoot: isolatedRoot }),
         repositoryFileUrls: new Map([
-          ['changelog.md', `${REPO_URL}/blob/main/changelog.md`],
+          ['CHANGELOG.md', `${REPO_URL}/blob/main/CHANGELOG.md`],
         ]),
       }),
-    ).toBe(`${REPO_URL}/blob/main/changelog.md`);
+    ).toBe(`${REPO_URL}/blob/main/CHANGELOG.md`);
   });
 
   it('infers well-known repo roots when generation has no local checkout', () => {

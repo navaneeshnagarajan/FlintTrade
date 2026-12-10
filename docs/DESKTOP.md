@@ -5,6 +5,19 @@ API from one origin, and a normal browser remains the primary supported way to
 run it. The desktop package is a small Electron 45 shell around that same local
 application.
 
+## Contents
+
+- [Delivery model](#delivery-model)
+- [First launch](#first-launch)
+- [Desktop lifecycle](#desktop-lifecycle)
+- [Install after an Electron release is available](#install-after-an-electron-release-is-available)
+- [Uninstall](#uninstall)
+- [Build and verify locally](#build-and-verify-locally)
+- [Release CI](#release-ci)
+- [Relevant source](#relevant-source)
+- [Troubleshooting](#troubleshooting)
+
+> [!NOTE]
 > **Installer availability:** the current source baseline is `v0.0.1`. Previous
 > Tauri and PyInstaller assets do not satisfy the Electron source-bootstrap contract. The public
 > [download surface](https://flinttrade.vercel.app/download) distinguishes the

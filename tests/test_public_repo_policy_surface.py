@@ -12,7 +12,7 @@ from flinttrade_core.repository import REPO_SLUG
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_ELECTRON_GUIDANCE = (
     Path("packages/apps/desktop/README.md"),
-    Path("readme.md"),
+    Path("docs/setup/install-options.md"),
     Path("docs/ARCHITECTURE.md"),
     Path("docs/DEVELOPER_GUIDE.md"),
 )
@@ -127,7 +127,7 @@ def test_user_guide_documents_indstocks_dashboard_reset_cycle() -> None:
 def test_chat_live_read_behaviour_is_stated_in_product_language() -> None:
     """Chat may analyse Practice fills without treating suggestions as live orders."""
     guide = _read(ROOT / "docs/USER_GUIDE.md")
-    changelog = _read(ROOT / "changelog.md")
+    changelog = _read(ROOT / "CHANGELOG.md")
     roadmap = _read(ROOT / "ROADMAP.md")
 
     for text in (guide, changelog, roadmap):
@@ -145,7 +145,7 @@ def test_chat_live_read_behaviour_is_stated_in_product_language() -> None:
 def test_operator_docs_state_native_broker_http_freeze() -> None:
     """Operator docs must state the 503/409 responses, not a working native path."""
     guide = _read(ROOT / "docs/USER_GUIDE.md")
-    changelog = _read(ROOT / "changelog.md")
+    changelog = _read(ROOT / "CHANGELOG.md")
     roadmap = _read(ROOT / "ROADMAP.md")
 
     assert "broker_account_cutover_unavailable" in guide
@@ -182,7 +182,7 @@ def test_public_site_labels_demo_as_exploration_not_live() -> None:
 def test_public_descriptions_preserve_trading_software_identity() -> None:
     """Policy cleanup must not erase what the project actually is."""
     surfaces = {
-        "README": ROOT / "readme.md",
+        "README": ROOT / "README.md",
         "docs index": ROOT / "docs/README.md",
         "site home": ROOT / "packages/apps/site/src/app/page.tsx",
         "site metadata": ROOT / "packages/apps/site/src/app/layout.tsx",

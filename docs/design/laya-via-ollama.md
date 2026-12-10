@@ -2,6 +2,17 @@
 
 Ollama can serve both advisory chat models and decision models. FlintTrade should use the existing managed Ollama runtime for the Laya decision role, instead of a separate Laya sidecar, once a gate benchmark passes. Until then the sidecar stays the default and keeps working.
 
+## Contents
+
+- [1. What calls the model, and the seam](#1-what-calls-the-model-and-the-seam)
+- [2. Fail-closed rules that stay](#2-fail-closed-rules-that-stay)
+- [3. Model identity](#3-model-identity)
+- [4. Determinism, and what the model is asked](#4-determinism-and-what-the-model-is-asked)
+- [5. Chip copy](#5-chip-copy)
+- [6. What happens to the sidecar](#6-what-happens-to-the-sidecar)
+- [7. Benchmark precondition](#7-benchmark-precondition)
+- [8. Risks and open questions](#8-risks-and-open-questions)
+
 The switch is `FLINTTRADE_DECISION_MODEL_BACKEND`. Unset, blank, and `sidecar` use the sidecar. `ollama` uses the route in this note. Any other value is an error: the process logs it once and pauses new orders. It does not fall back to the sidecar. A typo must not keep admitting.
 
 This spike does not change the managed Ollama pin. Current main pins v0.35.0. A `systemone` entry still requires an owned runtime reporting at least v0.35, a reviewed digest, and passing model qualification; the shipped allowlist remains empty.

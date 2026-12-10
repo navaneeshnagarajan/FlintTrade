@@ -142,7 +142,12 @@ _OWNER_PINS = (
 )
 
 # Docs still names the previous repository path. Remove a path when that copy is gone.
-_DOCS_PENDING: tuple[str, ...] = ()
+_DOCS_PENDING = (
+    "CONTRIBUTING.md",
+    "README.md",
+    "SECURITY.md",
+    "docs/setup/install-options.md",
+)
 
 # GitHub, snapshots and the recorded inventory cannot import the constant.
 # Every repository path in them is the canonical owner.
