@@ -743,6 +743,24 @@ describe("OrderPadWidget", () => {
       fireEvent.change(document.getElementById("orderpad-price") as HTMLInputElement, { target: { value: "101" } });
     };
 
+    it("keeps the prefilled position size when the lot lookup lands", async () => {
+      mockGetSymbol.mockResolvedValue({
+        symbol: "NIFTY", name: "NIFTY", exchange: "NSE", instrumenttype: "FUTIDX", lotsize: 75, tick_size: 0.05,
+      });
+      render(<OrderPadWidget {...exitTicket(150)} />);
+      await screen.findByText("Lot 75 · Max 1,800 per order");
+      expect(Number((screen.getByLabelText("Quantity") as HTMLInputElement).value)).toBe(150);
+    });
+
+    it("fills one lot on a plain ticket when the lot lookup lands", async () => {
+      mockGetSymbol.mockResolvedValue({
+        symbol: "NIFTY", name: "NIFTY", exchange: "NSE", instrumenttype: "FUTIDX", lotsize: 75, tick_size: 0.05,
+      });
+      render(<OrderPadWidget {...makeWidgetPanelProps({ params: { symbol: "NIFTY", exchange: "NSE" } })} />);
+      await screen.findByText("Lot 75 · Max 1,800 per order");
+      expect(Number((screen.getByLabelText("Quantity") as HTMLInputElement).value)).toBe(75);
+    });
+
     it("caps the quantity at the open position and says so", async () => {
       mockOpenPositions.rows = [held(4)];
       render(<OrderPadWidget {...exitTicket(4)} />);
