@@ -903,7 +903,7 @@ ticket opens instead.
 
 In Practice, for a position that is not an option, Square off, Exit all and
 the row **Close** send a **MARKET** exit. With no live price, the server
-refuses that exit with HTTP 400 `No live price for {symbol}. Use a limit exit.` Square off
+refuses that exit with HTTP 400, code `practice_exit_no_live_price`, and `No live price for {symbol}. Use a limit exit.` Square off
 shows the refusal with a **Limit exit** button, and Exit all lists it on the
 refused position's row with the same button. The row **Close** shows it on a
 full-width line under the position, with no notification. The Practice
@@ -951,9 +951,11 @@ Entering both SL and Target is refused with `Not placed. Use SL or Target, not b
    sandbox order appears in the **Positions** widget immediately; the
    **Orders** widget shows it as filled (simulated). With no live price, the
    market order is refused and nothing fills: `No live price for {symbol}. Market orders need a live price from a connected broker.`
-   A market order priced from the last price while no broker is connected is
-   refused with `No live price for {symbol}. Connect a broker.` A market exit
-   with no live price is refused too. A **LIMIT** order
+   A price marked as the last price, with no broker connected, is refused
+   with `No live price for {symbol}. Connect a broker.` unless the order is a
+   MARKET exit. A market exit, a market order that carries a last price while no broker is connected,
+   is refused with `practice_exit_no_live_price` and
+   `No live price for {symbol}. Use a limit exit.` A **LIMIT** order
    waits until a live tick reaches its price. **Example Buy** on
    example data opens the example review (`Example only. Nothing is sent to a broker and no order is placed.`).
    **Continue** records a sample fill on this pad: `Example order placed`,
@@ -962,7 +964,7 @@ Entering both SL and Target is refused with `Not placed. Use SL or Target, not b
 7. Close the position from the Positions widget. Practice square-off
    posts an opposite order to `POST /api/v1/orders/place`. If a Practice
    **MARKET** exit has no live price, it is refused with
-   `No live price for {symbol}. Use a limit exit.`, and **Limit exit** opens
+   `practice_exit_no_live_price` and `No live price for {symbol}. Use a limit exit.`, and **Limit exit** opens
    the exit ticket as **LIMIT** for the full open quantity. Confirm your
    simulated P&L is recorded in the **P&L Monitor** widget. Settings →
    Practice changes virtual capital and square-off times. It does not

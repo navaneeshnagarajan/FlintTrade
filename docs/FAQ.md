@@ -27,7 +27,7 @@ purge flag to delete the data as well. See [Uninstall](USER_GUIDE.md#13-uninstal
 ### Is FlintTrade ready for production use?
 
 No. The current version is `v0.0.1`. Start with Practice and example data. See
-the [disclaimer](../disclaimer.md).
+the [disclaimer](../DISCLAIMER.md).
 
 ## Practice
 

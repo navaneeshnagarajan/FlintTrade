@@ -805,15 +805,18 @@ Responses.
 
 | Outcome | HTTP | Body |
 |---|---|---|
-| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: {side} {quantity} {symbol} @ {price}`. |
+| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: {action} {quantity} {symbol} @ {price}`. |
 | Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
 | Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
-| No price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
-| `price_basis` `ltp`, no broker connected | 400 | `status` `error`, `message` `No live price for {symbol}. Connect a broker.` |
+| Not a MARKET exit, no live price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
+| `price_basis` `ltp`, no broker connected, and not a MARKET exit | 400 | `status` `error`, `message` `No live price for {symbol}. Connect a broker.` |
+| MARKET exit with no live price, or a MARKET exit that carries a last price while no broker is connected | 400 | `status` `error`, `code` `practice_exit_no_live_price`, `message` `No live price for {symbol}. Use a limit exit.` |
 | Option outside market hours | 400 | `message` `Option prices go stale outside market hours. Try again when the market opens.` |
 | LIMIT or stop order, tick capture off | 503 | `message` `Practice LIMIT and stop orders require tick capture to be running`. |
 | No JWT with a `mode` claim | 401 | `message` `Authentication required — provide a valid JWT with a mode claim`. |
 | Example session | 403 | `code` `mode_blocked`. See [Error responses](#7-error-responses). |
+
+Source: `packages/core/data/src/flinttrade_data/sandbox_engine.py` builds the fill message. `packages/core/core/src/flinttrade_core/order_routes.py` returns the Practice refusals from `packages/core/core/src/flinttrade_core/data/order_rules.json`.
 
 An order that passes Practice can carry `rule_results` (warnings and notes).
 A refusal by the decision model is described under [Order submission](#order-submission).
