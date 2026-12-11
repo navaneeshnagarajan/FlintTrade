@@ -1900,7 +1900,7 @@ class _DesktopShutdownRecoveryOwner:
                 timeout_message="Desktop post-drain registered strategy shutdown timed out",
             )
             if post_strategies_stopped and post_ditto_stopped and post_registered_stopped and self._close_shared_owners(
-                ("EXECUTION_SESSIONS", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"), deadline=deadline,
+                ("EXECUTION_SESSIONS", "PRACTICE_EXIT_FEED", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"), deadline=deadline,
             ):
                 post_router_retired = self._run_worker(
                     "post-drain-broker-router",
