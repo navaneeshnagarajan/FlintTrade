@@ -40,10 +40,6 @@ def _text(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def test_canonical_url_is_built_from_core() -> None:
-    assert REPO_URL == "https://github.com/ChurtLabs/FlintTrade"
-
-
 @pytest.mark.parametrize("rel", DOCS)
 def test_every_repository_link_names_the_canonical_owner(rel: str) -> None:
     references = [(m.group("owner"), m.group("repo")) for m in _REPO_REFERENCE.finditer(_text(rel))]

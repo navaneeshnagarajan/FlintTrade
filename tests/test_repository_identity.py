@@ -141,7 +141,7 @@ _OWNER_PINS = (
     "scripts/install/flinttrade-web-install.ps1",
 )
 
-# Docs still names the previous repository path. Remove a path when that copy is gone.
+# Docs that still name the previous repository path. Empty once all copy is moved.
 _DOCS_PENDING: tuple[str, ...] = ()
 
 # GitHub, snapshots and the recorded inventory cannot import the constant.
