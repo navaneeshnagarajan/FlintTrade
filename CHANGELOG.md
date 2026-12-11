@@ -83,6 +83,8 @@ Versioning: [Semantic Versioning](https://semver.org/).
   When broker orders cannot be read, a further exit is HTTP 409
   `exit_orders_unreadable`: `Not placed. Broker orders for SYMBOL are unavailable. Reconcile them before another exit.`
 
+- **TOTP install key.** The `FLINTTRADE_TOTP_KEY` environment override is removed. The authenticator secret is encrypted with the install key (`totp_install_key`) only, and a set variable is ignored.
+
 ### Added
 
 - **Operator status.** `GET /api/v1/operator/status` is an authenticated read of the session mode, whether Live is unlocked, whether a broker is Connected (read), the decision model, the kill switch, the session, broker account status, dispatch counts, strategy rows, and whether startup is paused. Connected (read) is a broker status, not a mode. Each part is taken from the check that already owns it. A part that cannot be read is unknown, with a fixed reason, and the rest of the document is still returned. The route does not place an order, latch the kill switch, start or stop a strategy, or refresh a broker token.

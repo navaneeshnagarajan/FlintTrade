@@ -16,7 +16,7 @@ Runtime floors come from the `[requirements]` table in `flint.toml`: Python `>=3
 
 Report privately. Public issues must not contain vulnerability details.
 
-- **Primary:** [open a private GitHub Security Advisory](https://github.com/navaneeshnagarajan/FlintTrade/security/advisories/new). Maintainers triage and fix in private, then publish the advisory with the patch.
+- **Primary:** [open a private GitHub Security Advisory](https://github.com/ChurtLabs/FlintTrade/security/advisories/new). Maintainers triage and fix in private, then publish the advisory with the patch.
 - **Fallback:** open a regular issue titled `[SECURITY]` with no technical detail and ask a maintainer to contact you privately.
 
 ## What to include
@@ -64,4 +64,4 @@ The project takes no legal action against anyone who:
 
 ## Published advisories
 
-Published advisories: [GitHub Security Advisories](https://github.com/navaneeshnagarajan/FlintTrade/security/advisories).
+Published advisories: [GitHub Security Advisories](https://github.com/ChurtLabs/FlintTrade/security/advisories).

@@ -801,11 +801,11 @@ Request fields:
 A `MARKET` order with no live price is refused with HTTP 400. `LIMIT`, `SL` and
 `SL-M` orders rest in Practice until a live tick matches them.
 
-Responses. The response values below are illustrative.
+Responses.
 
 | Outcome | HTTP | Body |
 |---|---|---|
-| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: BUY 50 NIFTY @ 24510.00`. |
+| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: {side} {quantity} {symbol} @ {price}`. |
 | Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
 | Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
 | No price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
@@ -818,14 +818,7 @@ Responses. The response values below are illustrative.
 An order that passes Practice can carry `rule_results` (warnings and notes).
 A refusal by the decision model is described under [Order submission](#order-submission).
 
-```json
-{
-  "status": "error",
-  "message": "No live price for NIFTY. Market orders need a live price from a connected broker."
-}
-```
-
-The body is the HTTP 400 refusal, with no `status: "success"` envelope.
+The no-price refusals are HTTP 400 bodies of `status` `error` and `message`, with no `status: "success"` envelope.
 
 #### Python (`requests`)
 
