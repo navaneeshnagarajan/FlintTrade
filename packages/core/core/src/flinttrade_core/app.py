@@ -1375,6 +1375,15 @@ def _build_tick_recorder(
         ltp_sink=ltp_sink,
     )
     recorder.add_symbols(watchlist, mode=mode)
+    exit_instruments = getattr(sandbox_engine, "exit_instruments", None)
+    if callable(exit_instruments):
+        # Practice exits keep watching their prices across a restart.
+        try:
+            watched = exit_instruments()
+            if watched:
+                recorder.add_symbols(watched, mode="ltp")
+        except Exception:
+            logger.exception("Practice exit instruments could not be subscribed")
     update_config(
         instruments=[f"{instrument['exchange'].upper()}:{instrument['symbol'].upper()}" for instrument in watchlist]
     )
