@@ -25,6 +25,7 @@
       "@flinttrade/design-system": ["../../core/design-system/src/index.ts"],
       "@flinttrade/indian-charges": ["../../core/core/src/flinttrade_core/data/indian_charges.json"],
       "@flinttrade/order-rules": ["../../core/core/src/flinttrade_core/data/order_rules.json"],
+      "@flinttrade/terminal-copy": ["../../core/core/src/flinttrade_core/data/terminal_copy.json"],
       "@flinttrade/order-rules-cases": ["../../core/core/tests/fixtures/order_rules_cases.json"],
       "@flinttrade/instrument-lots": ["../../core/core/src/flinttrade_core/data/instrument_lot_fixture.json"]
     }
@@ -45,6 +46,7 @@
     "../../core/core/src/flinttrade_core/data/indian_charges.json",
     "../../core/core/src/flinttrade_core/data/instrument_lot_fixture.json",
     "../../core/core/src/flinttrade_core/data/order_rules.json",
+    "../../core/core/src/flinttrade_core/data/terminal_copy.json",
     "../../core/core/tests/fixtures/order_rules_cases.json"
   ]
 }

@@ -27,10 +27,9 @@ OPTION_PRICE_STALE = "Option prices go stale outside market hours. Try again whe
 
 def practice_price_unavailable(symbol: str) -> str:
     """Plain refusal when a Practice market order has no live price to fill at."""
-    from flinttrade_core.order_rules import table_messages  # noqa: PLC0415
+    from flinttrade_core.order_rules import practice_refusal  # noqa: PLC0415
 
-    name = str(symbol).strip().upper() or "this symbol"
-    return table_messages()["practice_price_unavailable"].format(symbol=name)
+    return practice_refusal("practice_price_unavailable", symbol)
 
 
 @dataclass(frozen=True)

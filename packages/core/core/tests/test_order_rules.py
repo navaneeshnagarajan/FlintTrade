@@ -35,6 +35,7 @@ from flinttrade_core.order_rules import (
 _FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "order_rules_cases.json").read_text(encoding="utf-8"))
 CASES = _FIXTURE["cases"]
 STOP_LOSS_LIMITS = _FIXTURE["stop_loss_limits"]
+PRACTICE_REFUSALS = _FIXTURE["practice_refusals"]
 NIFTY_CE = "NIFTY25NOV2624000CE"
 SENSEX_CE = "SENSEX27NOV2680000CE"
 _TODAY = date(2026, 11, 20)
@@ -574,6 +575,11 @@ def test_shared_stop_loss_limits_match(case: dict) -> None:
         on=date.fromisoformat(case["on"]),
     )
     assert str(got) == case["limit"]
+
+
+@pytest.mark.parametrize("case", PRACTICE_REFUSALS)
+def test_shared_practice_refusals_match(case: dict) -> None:
+    assert rules.practice_refusal(case["key"], case["symbol"]) == case["message"]
 
 
 _EXIT = {"symbol": NIFTY_CE, "exchange": "NFO", "pricetype": "LIMIT", "price": "40", "exit_only": True}

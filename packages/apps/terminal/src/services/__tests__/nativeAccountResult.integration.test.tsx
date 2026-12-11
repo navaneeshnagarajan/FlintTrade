@@ -92,7 +92,7 @@ describe("settings mounted account result", () => {
     return { ...view, child };
   }
   async function submit() {
-    fireEvent.click(await screen.findByRole("button", { name: "Re-authenticate dhan Synthetic" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Re-authenticate Dhan Synthetic" }));
     await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
   }
   it("renders current normal-factory reconnect success without demanding credentials or granting writes", async () => {

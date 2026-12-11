@@ -1,14 +1,9 @@
 import { useState } from "react";
+import { terminalCopy } from "@/lib/terminalCopy";
 import { Info, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -40,9 +35,11 @@ export interface ChartOrderChromeProps {
   ordersState: "empty" | "loading" | "error";
   onReloadOrders: () => void;
   freshnessLabel?: string;
+  /** Why One-click cannot be selected, or null when it can. */
+  oneClickBlock?: string | null;
 }
 
-const RAIL_SECTIONS = ["Staged", "Working", "Position", "Keys"] as const;
+const RAIL_SECTIONS = ["Staged", "Working", "Position", terminalCopy("chart_shortcuts")] as const;
 
 export function ChartOrderChrome(props: ChartOrderChromeProps) {
   return (
@@ -54,41 +51,30 @@ export function ChartOrderChrome(props: ChartOrderChromeProps) {
   );
 }
 
-export function ChartStudiesMenu() {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" className="h-7 px-2 text-xs">
-          Studies
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
-          Combined premium…
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={(event) => event.preventDefault()}>
-          Market profile (TPO)
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 export function ChartOrderEntryGroup(props: ChartOrderChromeProps) {
   const model = chromeModel(props);
   const [lots, setLots] = useState(1);
+  const [lotsText, setLotsText] = useState("1");
+  const [entry, setEntry] = useState<"review" | "one-click">("review");
+  const oneClickBlock = props.oneClickBlock ?? null;
+  const applyLots = (next: number) => {
+    setLots(next);
+    setLotsText(String(next));
+  };
   return (
     <TooltipProvider>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <ToggleGroup
           type="single"
-          value="review"
-          onValueChange={() => undefined}
+          value={entry}
+          onValueChange={(next) => {
+            if (next === "review" || (next === "one-click" && !oneClickBlock)) setEntry(next);
+          }}
           aria-label="Order entry"
           className="h-7 gap-1"
         >
           <ToggleGroupItem value="review" className="text-xs">Review</ToggleGroupItem>
-          <ToggleGroupItem value="one-click" className="text-xs">One-click</ToggleGroupItem>
+          <OneClickItem reason={oneClickBlock} />
         </ToggleGroup>
         <div className="flex items-center gap-1">
           <Button
@@ -96,18 +82,22 @@ export function ChartOrderEntryGroup(props: ChartOrderChromeProps) {
             variant="outline"
             aria-label="Decrease lots"
             className="size-7 p-0"
-            onClick={() => setLots((current) => Math.max(1, current - 1))}
+            onClick={() => applyLots(Math.max(1, lots - 1))}
           >
             <Minus className="size-3" />
           </Button>
           <Input
             aria-label="Lots"
             inputMode="numeric"
-            value={String(lots)}
+            value={lotsText}
             onChange={(event) => {
-              const next = Number(event.target.value);
-              if (Number.isInteger(next) && next >= 1) setLots(next);
+              const text = event.target.value;
+              if (!/^\d*$/.test(text)) return;
+              setLotsText(text);
+              const next = Number(text);
+              if (text !== "" && next >= 1) setLots(next);
             }}
+            onBlur={() => setLotsText(String(lots))}
             className="h-7 w-12 px-1 text-right font-mono text-xs tabular-nums"
           />
           <Button
@@ -115,7 +105,7 @@ export function ChartOrderEntryGroup(props: ChartOrderChromeProps) {
             variant="outline"
             aria-label="Increase lots"
             className="size-7 p-0"
-            onClick={() => setLots((current) => current + 1)}
+            onClick={() => applyLots(lots + 1)}
           >
             <Plus className="size-3" />
           </Button>
@@ -131,21 +121,60 @@ export function ChartOrderEntryGroup(props: ChartOrderChromeProps) {
   );
 }
 
+function OneClickItem({ reason }: { reason: string | null }) {
+  const item = (
+    <ToggleGroupItem
+      value="one-click"
+      aria-disabled={reason ? true : undefined}
+      className={cn("text-xs", reason && "text-text-muted")}
+    >
+      One-click
+    </ToggleGroupItem>
+  );
+  if (!reason) return item;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{item}</TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function ChartScalePlus(props: ChartOrderChromeProps) {
   const disabled = !chromeModel(props).tradable;
+  const name = terminalCopy("chart_add_order_at_price");
   return (
-    <Button
-      type="button"
-      variant="outline"
-      aria-label="+"
-      aria-disabled={disabled || undefined}
-      className={cn("absolute right-1 top-2 z-10 size-6 p-0 text-xs", disabled && "text-text-muted")}
-      onClick={(event) => {
-        if (disabled) event.preventDefault();
-      }}
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={name}
+            aria-disabled={disabled || undefined}
+            className={cn("absolute right-1 top-2 z-10 size-6 p-0 text-xs", disabled && "text-text-muted")}
+            onClick={(event) => {
+              if (disabled) event.preventDefault();
+            }}
+          >
+            +
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{name}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function MissingValue({ field }: { field: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={terminalCopy("chart_value_missing", { field })}
+      className="font-mono text-xs tabular-nums text-text-secondary"
     >
-      +
-    </Button>
+      —
+    </span>
   );
 }
 
@@ -237,7 +266,7 @@ function RailStatus({ ordersState, onReloadOrders }: ChartOrderChromeProps) {
 
 function LotHelper({ lots, lotSize, mode }: { lots: number; lotSize: number | null; mode: RailMode }) {
   if (lotSize == null || lotSize <= 0) {
-    return <span className="font-mono text-xs tabular-nums text-text-secondary">—</span>;
+    return <MissingValue field="Lot size" />;
   }
   const quantity = lots * lotSize;
   const text = mode === "medium" ? String(quantity) : `${lots} × ${lotSize}`;
@@ -296,6 +325,13 @@ function ReasonButton({ reason }: { reason: string }) {
 }
 
 function FreshnessBadge({ label, mode }: { label: string; mode: RailMode }) {
+  if (label === "—") {
+    return (
+      <Badge variant="outline" className="h-7 px-2 font-mono text-xxs tabular-nums">
+        <MissingValue field="Freshness" />
+      </Badge>
+    );
+  }
   const shown = mode === "medium" ? (label.split(" · ")[0] ?? label) : label;
   const badge = (
     <Badge variant="outline" className="h-7 px-2 font-mono text-xxs tabular-nums">
@@ -323,8 +359,8 @@ function chromeModel(props: ChartOrderChromeProps) {
     reason: contract.reason,
     sellLabel: chipLabel("SELL", props.bid),
     buyLabel: chipLabel("BUY", props.ask),
-    sellTooltip: chipTooltip(props.bid, props.ltp, chipsDisabled, contract.reason),
-    buyTooltip: chipTooltip(props.ask, props.ltp, chipsDisabled, contract.reason),
+    sellTooltip: chipTooltip(props.bid, chipsDisabled, contract.reason),
+    buyTooltip: chipTooltip(props.ask, chipsDisabled, contract.reason),
   };
 }
 
@@ -335,14 +371,8 @@ function chipLabel(side: "SELL" | "BUY", quote: number | null): string {
   return side;
 }
 
-function chipTooltip(
-  quote: number | null,
-  ltp: number | null,
-  disabled: boolean,
-  reason: string | null,
-): string | null {
+function chipTooltip(quote: number | null, disabled: boolean, reason: string | null): string | null {
   if (disabled) return reason;
   if (quote != null && Number.isFinite(quote) && quote > 0) return null;
-  if (ltp == null || !Number.isFinite(ltp) || ltp <= 0) return null;
-  return `No bid or ask. Stages a limit at LTP ${formatOrderPrice(ltp)}.`;
+  return terminalCopy("chart_no_bid_ask");
 }

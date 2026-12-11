@@ -1,4 +1,5 @@
 import { BrokerSummary } from "@/tools/Settings/BrokerSummary";
+import { terminalCopy } from "@/lib/terminalCopy";
 /**
  * BrokerConnect — shared native broker connect surface.
  *
@@ -957,7 +958,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
               const detail = !connectedReadBroker
                 ? connected
                   ? ` · ${CONNECTED_READ_LABEL}`
-                  : " · No live session"
+                  : ` · ${terminalCopy("broker_detail_no_live_session")}`
                 : moneyPathChrome
                   ? ` · ${honest}`
                   : notice
@@ -967,12 +968,12 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                           a.broker === "kotakneo" ? ` · ${NEO_OPERATOR_COPY}` : ""
                         }${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
                       : connected
-                        ? ` · connected${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
+                        ? ` · ${terminalCopy("broker_detail_connected")}${a.expires_at ? ` · ${expiryLabel(a.expires_at)}` : ""}`
                         : needsFreshLogin
-                          ? " · needs fresh login"
+                          ? ` · ${terminalCopy("broker_detail_needs_fresh_login")}`
                           : retryLater
-                            ? " · retry later"
-                            : " · no live session";
+                            ? ` · ${terminalCopy("broker_detail_retry_later")}`
+                            : ` · ${terminalCopy("broker_detail_no_live_session")}`;
               return (
               <li
                 key={brokerAccountKey(a)}
@@ -994,8 +995,8 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     </div>
                     <div className="text-xs text-text-muted">
                       {brokerName}
-                      {connectedReadBroker && a.is_primary ? " · primary" : ""}
-                      {connectedReadBroker && a.read_only ? " · read-only" : ""}
+                      {connectedReadBroker && a.is_primary ? ` · ${terminalCopy("broker_detail_primary")}` : ""}
+                      {connectedReadBroker && a.read_only ? ` · ${terminalCopy("broker_detail_read_only")}` : ""}
                       {detail}
                     </div>
                     <RowLine
@@ -1047,7 +1048,7 @@ export function BrokerConnect({ pollAccounts = true }: BrokerConnectProps) {
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Re-authenticate ${a.broker} ${a.account_id}`}
+                      aria-label={`Re-authenticate ${brokerName} ${a.account_id}`}
                       {...whileHeld(reloginMutation.isPending, () =>
                         reloginMutation.mutate({ adapter: a.broker, account: a.account_id }))}
                     >

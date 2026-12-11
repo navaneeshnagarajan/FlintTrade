@@ -59,7 +59,7 @@ from .order_outcome import (
     cancel_acknowledgement,
     single_leg_outcomes,
 )
-from .order_rules import table_messages
+from .order_rules import practice_refusal, table_messages
 from .rate_limiter import rate_limit
 
 logger = logging.getLogger("flinttrade.order_routes")
@@ -2966,6 +2966,18 @@ _PRACTICE_MARKET_TYPES = frozenset({"MARKET", "SL-M"})
 
 
 PRACTICE_NO_LIVE_PRICE: str = table_messages()["practice_no_live_price"]
+PRACTICE_EXIT_NO_LIVE_PRICE = "practice_exit_no_live_price"
+
+
+def _practice_exit_no_live_price(body: Mapping[str, Any]) -> tuple[Any, int]:
+    """Refuse a Practice market exit that has no live price; a limit exit still rests."""
+    return jsonify(
+        {
+            "status": "error",
+            "code": PRACTICE_EXIT_NO_LIVE_PRICE,
+            "message": practice_refusal(PRACTICE_EXIT_NO_LIVE_PRICE, body.get("symbol")),
+        }
+    ), 400
 
 
 def _broker_connected() -> bool:
@@ -3055,7 +3067,7 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     positions, orders = _practice_books(sandbox)
     if _own_exit_pending(body, positions, orders):
         return _exit_pending_response(_contract_label(body))
-    laya_block, _ = _admit_place(
+    laya_block, reduces = _admit_place(
         body,
         mode=_MODE_PRACTICE,
         live=False,
@@ -3065,6 +3077,7 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     )
     if laya_block is not None:
         return laya_block
+    exits = reduces or body.get("exit_only") is True
 
     # A background Practice agent may lose authority or receive a stop while
     # Laya is deciding. Recheck at the final write boundary under this same
@@ -3126,13 +3139,19 @@ def _dispatch_practice_place_locked(body: dict[str, Any]) -> tuple[Any, int]:
     except (TypeError, ValueError):
         trigger_price = 0.0
 
+    market_exit = exits and order_type == "MARKET"
     if _unverified_practice_ltp(body, order_type):
-        symbol = str(body.get("symbol") or "").strip().upper() or "this symbol"
+        if market_exit:
+            return _practice_exit_no_live_price(body)
         return jsonify(
-            {"status": "error", "message": PRACTICE_NO_LIVE_PRICE.format(symbol=symbol)}
+            {"status": "error", "message": practice_refusal("practice_no_live_price", body.get("symbol"))}
         ), 400
     fill = _resolve_practice_market_fill(body, price=price, order_type=order_type)
     if isinstance(fill, str):
+        from flinttrade_data.practice_price import OPTION_PRICE_STALE  # noqa: PLC0415
+
+        if market_exit and fill != OPTION_PRICE_STALE:
+            return _practice_exit_no_live_price(body)
         return jsonify({"status": "error", "message": fill}), 400
     place_price = price if fill is None else fill.price
     provenance: dict[str, Any] = {"price_source": fill.price_source} if fill is not None else {}

@@ -1,4 +1,6 @@
 import { cancelOrder, modifyOrder, placeOrder } from "@/services/api";
+import { CHART_ORDER_SOURCE } from "@/lib/orderSource";
+import { loadPriceAlerts, savePriceAlerts, type PriceAlert } from "@/lib/priceAlerts";
 import { extractBrokerOrderId } from "@/lib/orderGuards";
 import {
   instrumentOrderKey,
@@ -11,6 +13,7 @@ import { ORDER_STATUS_UNKNOWN } from "@/lib/operatorIncident";
 import { addPendingCancels } from "@/lib/pendingOrderCancels";
 import type { AccountAuthorityIdentity } from "@/hooks/useDataScope";
 import type { ModifyOrderParams, PlaceOrderParams } from "@/types/api";
+import type { BrokerAccount } from "@/types/broker";
 import {
   chartLiveRefusal,
   formatOrderPrice,
@@ -22,8 +25,6 @@ import {
   type ChartOrderType,
   type StageGuardInput,
 } from "./chartOrderEntry";
-
-export const CHART_ORDER_SOURCE = "Chart";
 
 export type ChartDispatchInput = StageGuardInput & {
   broker: string;
@@ -141,12 +142,27 @@ export async function dispatchChartOrder(input: ChartDispatchInput): Promise<Cha
   }
 }
 
-export async function dispatchChartModify(input: {
+type ChartLiveAccounts = {
+  accounts: readonly BrokerAccount[];
+  activeAccountId: string | null;
+};
+
+function liveRefusal(
+  authority: AccountAuthorityIdentity,
+  live: ChartLiveAccounts,
+): ChartDispatchResult | null {
+  if (authority.mode !== "live") return null;
+  return { outcome: "refused", reason: chartLiveRefusal(live.accounts, live.activeAccountId) };
+}
+
+export async function dispatchChartModify(input: ChartLiveAccounts & {
   tickCaptureOff: boolean;
   orderType: ModifyOrderParams["orderType"];
   authority: AccountAuthorityIdentity;
   params: ModifyOrderParams;
 }): Promise<ChartDispatchResult> {
+  const refused = liveRefusal(input.authority, input);
+  if (refused) return refused;
   if (input.tickCaptureOff && orderNeedsTickCapture(input.orderType)) {
     return { outcome: "refused", reason: TICK_CAPTURE_NOT_PLACED };
   }
@@ -162,13 +178,15 @@ export async function dispatchChartModify(input: {
   }
 }
 
-export async function dispatchChartCancel(input: {
+export async function dispatchChartCancel(input: ChartLiveAccounts & {
   scope: string;
   orderId: string;
   strategy: string;
   authority: AccountAuthorityIdentity;
   listUpdatedAt: number;
 }): Promise<ChartDispatchResult> {
+  const refused = liveRefusal(input.authority, input);
+  if (refused) return refused;
   try {
     const result = await cancelOrder(input.orderId, input.strategy, input.authority);
     const presented = presentCancelResult(result);
@@ -188,34 +206,21 @@ export async function dispatchChartCancel(input: {
   }
 }
 
-const ALERTS_KEY = "flinttrade:alerts";
-
 export function addChartPriceAlert(input: {
   symbol: string;
   exchange: string;
   price: number;
   ltp: number | null;
 }): string {
-  const raw = localStorage.getItem(ALERTS_KEY);
-  let current: unknown[] = [];
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) current = parsed;
-    } catch {
-      current = [];
-    }
-  }
-  const alert = {
+  const alert: PriceAlert = {
     id: `chart-${crypto.randomUUID()}`,
     symbol: input.symbol,
     exchange: input.exchange,
-    condition: input.ltp != null && input.price < input.ltp ? "below" as const : "above" as const,
+    condition: input.ltp != null && input.price < input.ltp ? "below" : "above",
     targetPrice: input.price,
     createdAt: new Date().toISOString(),
-    status: "armed" as const,
+    status: "armed",
   };
-  localStorage.setItem(ALERTS_KEY, JSON.stringify([alert, ...current]));
+  savePriceAlerts([alert, ...loadPriceAlerts()]);
   return `Alert at ${formatOrderPrice(input.price)} added.`;
 }
-

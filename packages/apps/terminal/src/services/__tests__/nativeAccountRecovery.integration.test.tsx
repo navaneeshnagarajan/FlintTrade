@@ -1,4 +1,5 @@
 import { Activity } from "react";
+import { brokerDisplayName } from "@/lib/orderRules";
 import { appendFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -129,12 +130,12 @@ describe("settings recovery mounted caller", () => {
     return { ...view, child };
   }
   async function submit() {
-    fireEvent.click(await screen.findByRole("button", { name: `Re-authenticate ${row.broker} ${row.accountId}` }));
+    fireEvent.click(await screen.findByRole("button", { name: `Re-authenticate ${brokerDisplayName(row.broker)} ${row.accountId}` }));
     await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
   }
   it("keeps the independent recovered account visibly read-only after receipt disposal", async () => {
     currentReadout = true; mount();
-    expect(await screen.findByText(/Dhan.*· read-only/)).toBeInTheDocument();
+    expect(await screen.findByText(/Dhan.*· Read-only/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /set.*primary/i })).not.toBeInTheDocument();
     expect(requests.filter(r => r.method !== "GET")).toEqual([]);
   });
@@ -164,7 +165,7 @@ describe("settings recovery mounted caller", () => {
   it("does not clear an independent broker fault on restricted recovery", async () => {
     const fault = { message: "Book source unavailable", httpStatus: 503, broker: "dhan" };
     mount();
-    await screen.findByRole("button", { name: `Re-authenticate ${row.broker} ${row.accountId}` });
+    await screen.findByRole("button", { name: `Re-authenticate ${brokerDisplayName(row.broker)} ${row.accountId}` });
     act(() => useOperatorSignalStore.setState({ brokerReject: fault }));
     let release!: (value: Response) => void;
     nextAccounts = () => new Promise(resolve => { release = resolve; });

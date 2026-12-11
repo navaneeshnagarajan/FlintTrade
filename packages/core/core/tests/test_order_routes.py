@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
+from flinttrade_core.order_rules import practice_refusal, table_messages
 
 
 _TEST_API_KEY = "test-order-routes-key"
@@ -1542,8 +1543,9 @@ def test_gated_verb_write_keeps_raw_account_id_out_of_logs(flask_app, monkeypatc
     assert account_ref(raw_account) in caplog.text
 
 
-PRACTICE_NO_LIVE_PRICE = "No live price for {symbol}. Connect a broker."
-NO_LIVE_PRICE_FOR_NIFTY = "No live price for NIFTY. Market orders need a live price from a connected broker."
+PRACTICE_NO_LIVE_PRICE = table_messages()["practice_no_live_price"]
+NO_LIVE_PRICE_FOR_NIFTY = practice_refusal("practice_price_unavailable", "NIFTY")
+EXIT_NO_LIVE_PRICE_FOR_NIFTY = practice_refusal("practice_exit_no_live_price", "NIFTY")
 
 
 @pytest.fixture
@@ -1639,6 +1641,95 @@ def test_practice_limit_order_marked_live_price_is_not_refused(flask_app, client
     assert resp.get_json()["message"] == "Practice LIMIT and stop orders require tick capture to be running"
 
 
+def _practice_long_nifty():
+    sandbox = _practice_sandbox()
+    sandbox.get_positions.return_value = [
+        {"symbol": "NIFTY", "exchange": "NSE", "product": "MIS", "net_qty": 50},
+    ]
+    sandbox.get_orders.return_value = []
+    return sandbox
+
+
+def test_practice_market_exit_without_a_live_price_is_refused(flask_app, client, connected_broker):
+    sandbox = _practice_long_nifty()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = client.post(
+        "/api/v1/orders/place",
+        json={**_SAMPLE_ORDER_BODY, "action": "SELL", "price": 0},
+        headers=_auth_headers(mode="practice"),
+    )
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == EXIT_NO_LIVE_PRICE_FOR_NIFTY
+    assert resp.get_json()["code"] == "practice_exit_no_live_price"
+    sandbox.place_order.assert_not_called()
+
+
+def test_practice_market_exit_marked_live_without_a_broker_is_refused(flask_app, client, monkeypatch):
+    sandbox = _practice_long_nifty()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    monkeypatch.setitem(flask_app.config, "REGISTRY", _practice_registry(connected=False))
+
+    resp = _place_practice_ltp(client, action="SELL")
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == EXIT_NO_LIVE_PRICE_FOR_NIFTY
+    assert resp.get_json()["code"] == "practice_exit_no_live_price"
+    sandbox.place_order.assert_not_called()
+
+
+def test_practice_exit_ticket_at_market_without_a_live_price_is_refused(flask_app, client, connected_broker):
+    sandbox = _practice_long_nifty()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = client.post(
+        "/api/v1/orders/place",
+        json={**_SAMPLE_ORDER_BODY, "action": "SELL", "exit_only": True},
+        headers=_auth_headers(mode="practice"),
+    )
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == EXIT_NO_LIVE_PRICE_FOR_NIFTY
+    sandbox.place_order.assert_not_called()
+
+
+def test_practice_market_exit_with_a_live_price_fills(flask_app, client, connected_broker):
+    sandbox = _practice_long_nifty()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = _place_practice_ltp(client, action="SELL")
+
+    assert resp.status_code == 200
+    assert sandbox.place_order.call_args.kwargs["price"] == 812.4
+
+
+def test_practice_entry_beside_an_open_position_keeps_the_entry_refusal(flask_app, client, connected_broker):
+    sandbox = _practice_long_nifty()
+    flask_app.config["DATA_SANDBOX_ENGINE"] = sandbox
+
+    resp = client.post(
+        "/api/v1/orders/place",
+        json={**_SAMPLE_ORDER_BODY, "action": "BUY", "price": 0},
+        headers=_auth_headers(mode="practice"),
+    )
+
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == NO_LIVE_PRICE_FOR_NIFTY
+    assert "code" not in resp.get_json()
+    sandbox.place_order.assert_not_called()
+
+
+def test_practice_refusal_names_the_contract_or_falls_back():
+    template = table_messages()["practice_exit_no_live_price"]
+
+    assert template == "No live price for {symbol}. Use a limit exit."
+    assert practice_refusal("practice_exit_no_live_price", " nifty ") == template.format(symbol="NIFTY")
+    assert practice_refusal("practice_exit_no_live_price", "") == template.format(
+        symbol=table_messages()["practice_symbol_fallback"]
+    )
+
+
 def test_no_live_price_copy_has_one_source_in_core():
     import json
     from pathlib import Path
@@ -1647,7 +1738,7 @@ def test_no_live_price_copy_has_one_source_in_core():
 
     table = Path(order_routes.__file__).parent / "data" / "order_rules.json"
     messages = json.loads(table.read_text(encoding="utf-8"))["messages"]
-    assert messages["practice_no_live_price"] == PRACTICE_NO_LIVE_PRICE
+    assert messages["practice_no_live_price"] == "No live price for {symbol}. Connect a broker."
     assert order_routes.PRACTICE_NO_LIVE_PRICE == messages["practice_no_live_price"]
 
 

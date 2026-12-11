@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "messages": {
+    "sign_in_rejected_status": "Sign-in rejected",
+    "sign_in_rejected_line": "{broker} rejected the token. Connect again.",
+    "sign_in_unconfirmed_status": "Sign-in unconfirmed",
+    "sign_in_unconfirmed_line": "No reply from {broker}. Reconnect to retry.",
+    "sign_in_disconnect_blocked": "Disconnect unavailable until sign-in is confirmed. Reconnect first.",
+    "reconnect_retry_in": "Not sent. Retry in {n}s.",
+    "broker_detail_connected": "Connected",
+    "broker_detail_needs_fresh_login": "Needs fresh login",
+    "broker_detail_retry_later": "Retry later",
+    "broker_detail_no_live_session": "No live session",
+    "broker_detail_primary": "Primary",
+    "broker_detail_read_only": "Read-only",
+    "chart_stock_orders_off": "Chart order entry is off. Use the order ticket.",
+    "chart_one_click_unavailable_example": "One-click is unavailable in Example.",
+    "chart_no_bid_ask": "No bid or ask.",
+    "chart_shortcuts": "Shortcuts",
+    "chart_add_order_at_price": "Add order at price",
+    "chart_studies_active": "Studies, {n} active",
+    "chart_value_missing": "{field}, no value"
+  },
+  "notes": "Operator sentences and labels that only the terminal shows. Placeholders in braces are filled by the caller. Anything shared with another surface belongs in order_rules.json or the brand copy instead."
+}

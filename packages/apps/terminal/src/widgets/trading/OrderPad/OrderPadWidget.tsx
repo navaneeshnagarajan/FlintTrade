@@ -385,14 +385,14 @@ interface ToastMsg {
   kind?: typeof QUANTITY_CHECK_ERROR;
 }
 
-function Toast({ msg }: { msg: ToastMsg | null }) {
+function Toast({ msg, announce = true }: { msg: ToastMsg | null; announce?: boolean }) {
   if (!msg) return null;
   const ok = msg.type === "success";
   const unknown = msg.type === "unknown";
   return (
     <div
-      role={unknown ? "status" : "alert"}
-      aria-live={unknown ? "polite" : "assertive"}
+      role={announce ? (unknown ? "status" : "alert") : undefined}
+      aria-live={announce ? (unknown ? "polite" : "assertive") : undefined}
       data-testid="order-pad-outcome"
       className={`flex items-start gap-2 text-xs leading-tight ${
         unknown
@@ -449,6 +449,10 @@ interface ExitTicketState {
 }
 
 /** Symbol, exchange, and action used to ignore a repeated props sync. */
+function contractKey(symbol: string, exchange: string): string {
+  return symbol + "|" + exchange;
+}
+
 function prefillTargetKey(next: OrderPadPrefill): string {
   return `${next.symbol ?? ""}|${next.exchange ?? ""}|${next.action ?? ""}|${next.orderType ?? ""}|${next.price ?? ""}|${next.qty ?? ""}`;
 }
@@ -593,6 +597,8 @@ function OrderPadWidget(props: WidgetProps) {
   // Contract whose order type came from a prefill, so the option default below
   // leaves it alone.
   const prefilledOrderTypeRef = useRef("");
+  // Contract of an exit ticket that prefilled its quantity; the lot lookup leaves that quantity alone.
+  const exitTicketQtyRef = useRef<string | null>(null);
   const appliedNonceRef = useRef("");
   const applyPrefill = useCallback((
     next: OrderPadPrefill,
@@ -601,6 +607,10 @@ function OrderPadWidget(props: WidgetProps) {
     if (!next.symbol) return;
     const nonce = options?.nonce;
     const targetKey = prefillTargetKey(next);
+    const prefilledQty = typeof next.qty === "number" && Number.isInteger(next.qty) && next.qty > 0;
+    exitTicketQtyRef.current = next.exitOnly && prefilledQty
+      ? contractKey(next.symbol, next.exchange ?? "")
+      : null;
     // Props sync dedupes on the target so a stale preset re-render does not
     // wipe a local edit. An explicit event dedupes on its nonce, so the same
     // symbol/exchange/action applies again after the operator edits the pad.
@@ -885,7 +895,9 @@ function OrderPadWidget(props: WidgetProps) {
         if (Number.isFinite(ls) && ls > 0) {
           setLotSize(ls);
           setLotSizeKnown(true);
-          setValue("qty", ls, { shouldValidate: true });
+          if (exitTicketQtyRef.current !== contractKey(symbol, exchange)) {
+            setValue("qty", ls, { shouldValidate: true });
+          }
         }
         const rawFreeze = info.freezeQty ?? info.freeze_qty;
         const freeze = typeof rawFreeze === "number" ? rawFreeze : Number(rawFreeze);
@@ -2231,7 +2243,10 @@ function OrderPadWidget(props: WidgetProps) {
             </div>
           ) : (
             <div className="line-clamp-2">
-              <Toast msg={toast?.scopeKey === dataScope && toast.type !== "unknown" ? toast : null} />
+              <Toast
+                msg={toast?.scopeKey === dataScope && toast.type !== "unknown" ? toast : null}
+                announce={!practiceReview}
+              />
             </div>
           )}
         </div>
@@ -2263,6 +2278,7 @@ function OrderPadWidget(props: WidgetProps) {
           review={practiceReview}
           confirming={loading}
           admission={admission}
+          refusal={submitRefusal?.text ?? null}
           onBack={handlePracticeBack}
           onConfirm={() => void handlePracticeConfirm()}
           onPlaceClamped={(quantity) => void handlePlaceClamped(quantity)}

@@ -1,8 +1,10 @@
 {
   "version": 1,
   "messages": {
+    "practice_exit_no_live_price": "No live price for {symbol}. Use a limit exit.",
     "practice_no_live_price": "No live price for {symbol}. Connect a broker.",
-    "practice_price_unavailable": "No live price for {symbol}. Market orders need a live price from a connected broker."
+    "practice_price_unavailable": "No live price for {symbol}. Market orders need a live price from a connected broker.",
+    "practice_symbol_fallback": "this symbol"
   },
   "notes": "One dated table of order rules for Indian markets. Rows are data: the evaluator in flinttrade_core.order_rules applies them the same way for the order ticket, Practice, backtests and the order API. authority orders the rows (regulatory, exchange, broker, then FlintTrade's own product rules). level is what the operator sees: block refuses the order, warn lets it through with a note, info explains what will happen. message is shown verbatim after its placeholders are filled. Rows that share a family are alternatives: the first matching row in file order wins. A rule that is not confirmed is not listed here, or is listed as info. Lot sizes stay in the instrument master and charges stay in indian_charges.json.",
   "rules": [

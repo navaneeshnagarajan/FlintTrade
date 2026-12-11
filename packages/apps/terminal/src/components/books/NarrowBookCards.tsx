@@ -16,6 +16,8 @@ export interface NarrowBookCardRow {
   pnlPercent: string;
   pnlPositive: boolean;
   actions?: ReactNode;
+  /** A full-width line under the card, such as a refused exit. */
+  below?: ReactNode;
   /** Broker-row key, so a heat-map "+N more" chip can scroll this card into view. */
   positionKey?: string;
   /** Set when a heat-map chip has asked the list to show this row. */
@@ -41,7 +43,7 @@ export function NarrowBookCards({
           data-position-key={row.positionKey}
           data-highlighted={row.highlighted ? "true" : undefined}
           className={cn(
-            "flex items-start justify-between gap-3 px-3 py-2",
+            "flex flex-wrap items-start justify-between gap-3 px-3 py-2",
             row.highlighted && "bg-accent/20",
           )}
         >
@@ -59,6 +61,7 @@ export function NarrowBookCards({
             <div className="text-xs font-semibold">{row.pnl}</div>
             <div className="text-xs">{row.pnlPercent}</div>
           </div>
+          {row.below && <div className="w-full basis-full">{row.below}</div>}
         </li>
       ))}
     </ul>

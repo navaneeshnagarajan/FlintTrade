@@ -449,7 +449,7 @@ describe("ScalperWidget", () => {
   // ── Explore external-action gate (Telegram Send Test class) ─
 
   const EXPLORE_SCALPER_HELPER = EXPLORE_SCALPER_ORDER_HELPER;
-  const EXPLORE_ONE_CLICK_TITLE = "One-click is unavailable for Example";
+  const EXPLORE_ONE_CLICK_TITLE = "One-click is unavailable in Example.";
 
   async function renderExploreScalper(): Promise<void> {
     mockModeStore.mockImplementation((selector: (s: { mode: string }) => unknown) =>
