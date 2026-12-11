@@ -22,9 +22,8 @@ every file that still disagrees.
 ``tests/test_site_url_single_source.py`` holds the same invariant in CI.
 
 Regenerate the public site afterwards so the generated MDX picks up the doc
-edits:
-
-    npx --yes pnpm@10.34.5 --dir packages/apps/site run generate:content
+edits. The command printed at the end of the run uses the pnpm version from the
+root package.json packageManager field.
 
 Usage:
     python scripts/apply-site-url.py https://flinttrade.dev
@@ -33,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +45,19 @@ _spec = importlib.util.spec_from_file_location(
 assert _spec is not None and _spec.loader is not None
 _checker = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_checker)
+
+
+def pinned_pnpm_version() -> str:
+    """The pnpm version from the root package.json ``packageManager`` field."""
+    package_manager = str(json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("packageManager", ""))
+    pin = package_manager.split("+", 1)[0]
+    if not pin.startswith("pnpm@"):
+        raise SystemExit("apply-site-url: root package.json must pin pnpm in its packageManager field")
+    return pin.removeprefix("pnpm@")
+
+
+def regenerate_site_command() -> str:
+    return f"npx --yes pnpm@{pinned_pnpm_version()} --dir packages/apps/site run generate:content"
 
 
 def _rewrite(path: Path, old_url: str, new_url: str) -> int:
@@ -104,10 +117,7 @@ def main() -> int:
             )
         print(f"\napply-site-url: {old_url} -> {new_url} ({total} replacement(s) across "
               f"{len(_checker.SITE_URL_FILES)} file(s), plus {_checker.SITE_URL_AUTHORITY})")
-        print(
-            "Regenerate the site content so the published docs follow: "
-            "npx --yes pnpm@10.34.5 --dir packages/apps/site run generate:content"
-        )
+        print(f"Regenerate the site content so the published docs follow: {regenerate_site_command()}")
 
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts/check-site-url-consistency.py")], check=False

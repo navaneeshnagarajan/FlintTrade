@@ -20,8 +20,9 @@
  * and keep the workspace unless explicitly purged.
  */
 
-const RAW_REPOSITORY =
-  'https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade';
+import { REPO_SLUG } from '@flinttrade/design-system/repository';
+
+const RAW_REPOSITORY = `https://raw.githubusercontent.com/${REPO_SLUG}`;
 const SOURCE_SHA_PATTERN = /^[0-9a-f]{40}$/;
 
 export const INSTALL_SCRIPT_NAMES = {

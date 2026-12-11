@@ -13,6 +13,7 @@ import {
   type SourceTreeEntry,
   type SourceTreeIdentity,
 } from "./bootstrap";
+import { isAcceptedGitUrl } from "../../../core/design-system/src/repository";
 import { inspectHardenedGitCheckout } from "./git-source-inspection";
 import { SourceOperationLeaseRetentionError } from "./source-operation";
 
@@ -334,7 +335,9 @@ function assertCommonMarker(
   if (
     (marker.schemaVersion !== 2 && marker.schemaVersion !== 3) ||
     marker.provenance !== provenance ||
-    marker.repository !== expected.gitOrigin ||
+    typeof marker.repository !== "string" ||
+    !isAcceptedGitUrl(marker.repository) ||
+    !isAcceptedGitUrl(expected.gitOrigin) ||
     typeof marker.completedAt !== "string" ||
     Number.isNaN(Date.parse(marker.completedAt)) ||
     new Date(marker.completedAt).toISOString() !== marker.completedAt
@@ -896,7 +899,7 @@ async function validateGit(
     dependencies: request.dependencies,
     expected: {
       branch: request.expected.branch,
-      origin: request.expected.gitOrigin,
+      origin: marker.repository,
       revision: marker.revision,
       tree: marker.gitTree,
     },

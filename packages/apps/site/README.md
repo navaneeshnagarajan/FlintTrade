@@ -2,7 +2,7 @@
 
 > Next.js + Fumadocs public website, generated documentation, contribution pages, llms files, and read-only docs MCP.
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** TypeScript + React 19
 

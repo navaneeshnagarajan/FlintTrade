@@ -407,8 +407,10 @@ function Remove-OrphanedVirtualEnvironmentBackups {
     }
 }
 
-if ($PnpmVersion -ne "12.11.2") {
-    throw "Bootstrap entrypoint requires pnpm 12.11.2."
+$packageManager = [string](Get-Content -LiteralPath (Join-Path $Candidate "package.json") -Raw -Encoding UTF8 | ConvertFrom-Json).packageManager
+$pinnedPnpmVersion = ($packageManager -split '\+')[0] -replace '^pnpm@', ''
+if (-not $packageManager.StartsWith("pnpm@") -or -not $pinnedPnpmVersion -or $PnpmVersion -cne $pinnedPnpmVersion) {
+    throw "Bootstrap entrypoint requires the pnpm pinned in package.json packageManager ($pinnedPnpmVersion), got $PnpmVersion."
 }
 
 @("package.json", "pyproject.toml", "uv.lock", "pnpm-lock.yaml", "packages/apps/terminal/package.json") |
@@ -650,10 +652,10 @@ try {
     }
     $env:UV_PROJECT_ENVIRONMENT = $virtualEnvironmentPath
 
-    Write-Output "FLINTTRADE_BOOTSTRAP_PHASE`tsyncing-javascript`t68`tInstalling pnpm 12.11.2 dependencies"
+    Write-Output "FLINTTRADE_BOOTSTRAP_PHASE`tsyncing-javascript`t68`tInstalling pnpm $pinnedPnpmVersion dependencies"
     $resolvedPnpmVersion = (& $Pnpm --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $resolvedPnpmVersion -cne $PnpmVersion) {
-        throw "Verified pnpm did not report the repository-pinned pnpm 12.11.2."
+        throw "Verified pnpm did not report the repository-pinned pnpm $pinnedPnpmVersion."
     }
     Invoke-Checked $Pnpm @("install", "--frozen-lockfile")
     Write-Output "FLINTTRADE_BOOTSTRAP_PHASE`tbuilding-terminal`t84`tBuilding the terminal for production"

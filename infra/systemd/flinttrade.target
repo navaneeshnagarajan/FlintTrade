@@ -17,7 +17,6 @@
 
 [Unit]
 Description=FlintTrade Platform
-Documentation=https://github.com/navaneeshnagarajan/FlintTrade
 After=network.target
 Wants=flinttrade.service
 

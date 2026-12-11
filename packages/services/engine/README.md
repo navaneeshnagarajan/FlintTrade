@@ -2,7 +2,7 @@
 
 > Five-layer order admission, gated scheduled strategies, a scheduler, a base strategy class, an AST-guarded sandbox, bracket orders, a mode guard, and reconciliation.
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** Python
 

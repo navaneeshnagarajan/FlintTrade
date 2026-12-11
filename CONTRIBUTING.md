@@ -37,18 +37,18 @@ Linux, macOS and Windows are all supported for development. CI covers every plat
 
 The `[requirements]` table in [`flint.toml`](flint.toml) declares every version floor and target. `tests/test_minimum_requirements_single_source.py` fails, naming the file and value, when a tracked surface disagrees.
 
-The root `package.json` pins **pnpm 10.34.5** in `packageManager`, integrity-hashed. `packageManagerStrictVersion` in `pnpm-workspace.yaml` turns a mismatch into an error.
+The root `package.json` pins pnpm in `packageManager`, integrity-hashed. `packageManagerStrictVersion` in `pnpm-workspace.yaml` turns a mismatch into an error.
 
 ```bash
-npm install -g pnpm@10.34.5
-pnpm --version
+npm install -g pnpm@<version>  # the version in packageManager; works on every Node version
+pnpm --version                 # must print that version
 ```
 
 ```bash
 corepack enable
 ```
 
-Corepack is optional. Node removed it from the bundle in 25.0.0, so on a current Node install pnpm directly. `scripts/ft.py` tries Corepack, then a pinned `pnpm` on `PATH`, then `npx --yes pnpm@10.34.5`.
+Corepack is optional. Node removed it from the bundle in 25.0.0, so on a current Node install pnpm directly. `scripts/ft.py` tries Corepack, then a pinned `pnpm` on `PATH`, then `npx --yes pnpm@<version>` with the pinned version.
 
 > [!NOTE]
 > All pnpm settings live in `pnpm-workspace.yaml`. From pnpm 10, `.npmrc` is read for registry and auth keys only, so the repo has no `.npmrc` at the root or in `packages/apps/terminal`.
@@ -56,7 +56,7 @@ Corepack is optional. Node removed it from the bundle in 25.0.0, so on a current
 ### Install
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install
@@ -214,7 +214,7 @@ Code keeps upstream spelling: identifiers, CSS classes, Tailwind utilities, thir
 
 ## Where to help
 
-Start with the [`good first issue`](https://github.com/navaneeshnagarajan/FlintTrade/labels/good%20first%20issue) and [`help wanted`](https://github.com/navaneeshnagarajan/FlintTrade/labels/help%20wanted) labels. Comment on an issue before starting work on it.
+Start with the [`good first issue`](https://github.com/ChurtLabs/FlintTrade/labels/good%20first%20issue) and [`help wanted`](https://github.com/ChurtLabs/FlintTrade/labels/help%20wanted) labels. Comment on an issue before starting work on it.
 
 - **Broker adapters:** capability metadata, mocked SDK coverage, error handling, credential-vault tests.
 - **Strategy templates:** backtest fixtures, parameter validation, result serialisation, regression coverage.

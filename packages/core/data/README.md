@@ -2,7 +2,7 @@
 
 > Tick recorder, append-only hash-chained audit logger, trade logger, DuckDB storage, and an optional QuestDB client (writes off by default).
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** Python
 

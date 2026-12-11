@@ -19,7 +19,7 @@ fetch it straight from GitHub instead:
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 ## Requirements

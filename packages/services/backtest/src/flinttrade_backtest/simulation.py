@@ -10,8 +10,8 @@ Wraps ``BacktestEngine`` to add:
 - ``StressTestRunner``: drives a strategy through every built-in scenario and
   produces a ranked ``StressTestReport``.
 
-Patterns adapted from Stockagent (navaneeshnagarajan/FlintTrade/.local/reference/
-repos/external-all/Stockagent/main.py):
+Patterns adapted from the Stockagent reference checkout
+(``.local/reference/repos/external-all/Stockagent/main.py``):
 - Phase separation (Initial → Trading → Post-Trading → Special Events)
 - Discrete special-event injection keyed to bar/date index
 - Per-phase state tracking and result aggregation

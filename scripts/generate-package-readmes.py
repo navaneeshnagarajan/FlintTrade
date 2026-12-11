@@ -8,6 +8,7 @@ Idempotent — overwrites existing READMEs.
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 import sys
@@ -23,6 +24,10 @@ except ImportError:
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+_REPOSITORY = json.loads(
+    (REPO_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8")
+)
+_REPO_URL = f"https://github.com/{_REPOSITORY['canonical_owner']}/{_REPOSITORY['name']}"
 PURPOSES_FILE = REPO_ROOT / "templates" / "package-purposes.yml"
 PACKAGES_DIR = REPO_ROOT / "packages"
 _COPY_TS = REPO_ROOT / "packages/core/design-system/src/brand/copy.ts"
@@ -146,7 +151,8 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     value_line = brand_value_line()
     custom = info.get("readme")
     if isinstance(custom, str):
-        return custom.replace("{BRAND_VALUE_LINE}", value_line).rstrip("\n") + "\n"
+        rendered = custom.replace("{REPO_URL}", _REPO_URL).replace("{BRAND_VALUE_LINE}", value_line)
+        return rendered.rstrip("\n") + "\n"
     shell_note = SHELL_NOTE if info.get("shell_note", True) else ""
     extra = info.get("extra_sections", "")
     assert isinstance(extra, str)
@@ -156,7 +162,7 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
 
 > {purpose}
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** {value_line}
+**Part of [FlintTrade]({_REPO_URL}):** {value_line}
 
 **Language:** {language}
 

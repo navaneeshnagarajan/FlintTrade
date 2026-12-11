@@ -5,7 +5,7 @@
 # Idempotent — safe to run multiple times.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/infra/install/install-docker.sh | bash
+#   ./infra/install/install-docker.sh
 #   # or
 #   ./install-docker.sh
 
@@ -13,7 +13,9 @@ set -euo pipefail
 
 # ── Configuration ──────────────────────────────────────────────────────
 INSTALL_DIR="${INSTALL_DIR:-/opt/flinttrade}"
-REPO_URL="https://github.com/navaneeshnagarajan/FlintTrade.git"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
 BRANCH="main"
 
 # Colours

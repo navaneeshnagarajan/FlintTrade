@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 
 
+from flinttrade_core.repository import REPO_SLUG
+
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_ELECTRON_GUIDANCE = (
     Path("packages/apps/desktop/README.md"),
@@ -63,7 +65,7 @@ def _read(path: Path) -> str:
 
 def test_no_disabled_github_discussions_links_in_tracked_public_text() -> None:
     """Discussions is disabled for this repo, so public links must not point there."""
-    forbidden = "https://github.com/navaneeshnagarajan/FlintTrade/" + "discussions"
+    forbidden = f"https://github.com/{REPO_SLUG}/" + "discussions"
     offenders = [path.relative_to(ROOT).as_posix() for path in _tracked_text_files() if forbidden in _read(path)]
 
     assert offenders == []

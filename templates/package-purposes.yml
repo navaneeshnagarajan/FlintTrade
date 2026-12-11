@@ -11,7 +11,7 @@ apps/desktop:
   readme: |
     # Desktop
 
-    **Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** {BRAND_VALUE_LINE}
+    **Part of [FlintTrade]({REPO_URL}):** {BRAND_VALUE_LINE}
 
     The Electron 45 shell for the self-hosted terminal.
 

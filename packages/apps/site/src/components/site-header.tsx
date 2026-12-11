@@ -1,4 +1,5 @@
 import { LogoIcon } from '@flinttrade/design-system/brand';
+import { REPO_URL } from '@flinttrade/design-system/repository';
 import Link from 'next/link';
 
 import { GithubIcon } from '@/components/github-icon';
@@ -36,7 +37,7 @@ export function SiteHeader() {
         <ThemeToggle />
         <Link
           className="github-link"
-          href="https://github.com/navaneeshnagarajan/FlintTrade"
+          href={REPO_URL}
           target="_blank"
           rel="noreferrer"
           aria-label="Open FlintTrade on GitHub"

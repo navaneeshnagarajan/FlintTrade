@@ -12,8 +12,8 @@ Bootstrap / founder handling:
   - The CI job runs this ONLY on external-fork pull_request events (see
     supply-chain.yml `if:`). Push, schedule, dispatch, owner branches, and
     same-repo bot merges never reach the job.
-  - If the repo owner's record does not yet carry a fingerprint, the script treats
-    it as owner auto-attestation and exits 0. External contributors must provide a
+  - If a listed contributor's record has no fingerprint and its notes record
+    auto-attestation, the script exits 0. The repository owner is not used. External contributors must provide a
     fingerprinted record before merge.
   - When run with no PR context (local invocation, or CI push/schedule where the
     workflow `if:` was bypassed) it verifies what it can and exits 0. GITHUB_ACTOR
@@ -43,19 +43,28 @@ def _git(*args: str) -> str:
     ).stdout.strip()
 
 
+class CommitRangeError(RuntimeError):
+    pass
+
+
 def _commit_range() -> list[str]:
     """Return the SHAs introduced by the PR, newest first.
 
     Uses GITHUB_BASE_REF when present (PR context); otherwise inspects only HEAD.
     """
+    pr_head = os.environ.get("PR_HEAD_SHA", "").strip() or "HEAD"
     base = os.environ.get("GITHUB_BASE_REF")
     if base:
         # ensure the base ref is fetched; CI checks out with fetch-depth: 0
-        merge_base = _git("merge-base", f"origin/{base}", "HEAD") or _git("rev-parse", f"origin/{base}")
+        merge_base = _git("merge-base", f"origin/{base}", pr_head)
+        if pr_head == "HEAD" and not merge_base:
+            merge_base = _git("rev-parse", f"origin/{base}")
         if merge_base:
-            out = _git("rev-list", f"{merge_base}..HEAD")
+            out = _git("rev-list", f"{merge_base}..{pr_head}")
             return [s for s in out.splitlines() if s]
-    head = _git("rev-parse", "HEAD")
+        if pr_head != "HEAD":
+            raise CommitRangeError(f"cannot find the merge base of origin/{base} and {pr_head}")
+    head = _git("rev-parse", pr_head)
     return [head] if head else []
 
 
@@ -90,11 +99,17 @@ def _resolve_pr_author() -> str:
     return (os.environ.get("GITHUB_ACTOR") or "").strip().lower()
 
 
+def _config_path() -> pathlib.Path:
+    override = os.environ.get("CLA_CONFIG_PATH", "").strip()
+    return pathlib.Path(override) if override else CLA_CONFIG
+
+
 def main() -> int:
-    if not CLA_CONFIG.exists():
-        print(f"FAIL: {CLA_CONFIG} missing", file=sys.stderr)
+    config_path = _config_path()
+    if not config_path.exists():
+        print(f"FAIL: {config_path} missing", file=sys.stderr)
         return 1
-    cfg = yaml.safe_load(CLA_CONFIG.read_text(encoding="utf-8")) or {}
+    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     contributors = {
         str(c.get("github_username", "")).lower(): c
         for c in cfg.get("contributors", [])
@@ -128,10 +143,9 @@ def main() -> int:
             return 1
 
     fp = _norm_fp(str(record.get("gpg_fingerprint", "")))
-    repo_owner = str(cfg.get("repo_owner", "navaneeshnagarajan")).lower()
-    if not fp and actor == repo_owner:
+    if not fp and "auto-attestation" in str(record.get("notes", "")):
         print(
-            f"NOTE: {actor} is repo owner with auto-attested CLA record; "
+            f"NOTE: {actor} has an auto-attested CLA record; "
             "commit-signature binding not enforced."
         )
         return 0
@@ -149,7 +163,11 @@ def main() -> int:
         return 0
 
     failures: list[str] = []
-    commits = _commit_range()
+    try:
+        commits = _commit_range()
+    except CommitRangeError as exc:
+        print(f"FAIL (commit_range): {exc}", file=sys.stderr)
+        return 1
     if not commits:
         print("NOTE: no commits resolved for verification")
         return 0

@@ -12,8 +12,8 @@ Example runs on sample data without a broker. Practice fills market orders on st
 [ROADMAP.md](ROADMAP.md).
 
 <p align="center">
-  <a href="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml"><img alt="CI: Test workflow on main" src="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/navaneeshnagarajan/FlintTrade?style=flat"></a>
+  <a href="https://github.com/ChurtLabs/FlintTrade/actions/workflows/test.yml"><img alt="CI: Test workflow on main" src="https://github.com/ChurtLabs/FlintTrade/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/ChurtLabs/FlintTrade?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776AB?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Node 22.23.4+" src="https://img.shields.io/badge/node-22.23.4%2B-339933?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Platform: macOS, Linux, Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-555555?style=flat"></a>
@@ -95,7 +95,7 @@ Every other page: [documentation index](docs/README.md).
 ## Build from source
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install

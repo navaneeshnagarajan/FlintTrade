@@ -7,7 +7,7 @@ name = "FlintTrade"
 version = "v0.0.1"
 description = "Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows."
 license = "AGPL-3.0"
-repository = "https://github.com/navaneeshnagarajan/FlintTrade"
+repository_identity = "packages/core/design-system/src/repository.json"
 # Canonical public site origin — the single source of truth for the domain that
 # serves the one-line install and uninstall routes. Never edit a literal domain
 # in a doc, script or test by hand: change this line, then run

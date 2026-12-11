@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { descriptionFromMarkdown, shouldHidePageDescription } from './docs-description.mjs';
+import repositoryIdentity from '../../../core/design-system/src/repository.json' with { type: 'json' };
+
 import { repositoryBrowseUrl, rewriteMarkdownRepositoryLinks } from './rewrite-repository-links.mjs';
 
 // Use fileURLToPath (not URL.pathname): on Windows `.pathname` yields "/C:/…",
@@ -28,8 +30,8 @@ const contentRoot = path.join(siteRoot, 'content', 'docs');
 const generatedRoot = path.join(siteRoot, 'src', 'generated');
 const publicRoot = path.join(siteRoot, 'public', 'flinttrade');
 const generationLockDir = path.join(siteRoot, '.content-generation.lock');
-const repositoryOwner = 'navaneeshnagarajan';
-const repositoryName = 'FlintTrade';
+const repositoryOwner = repositoryIdentity.canonical_owner;
+const repositoryName = repositoryIdentity.name;
 const repositoryRef =
   process.env.FLINTTRADE_SITE_SOURCE_SHA ||
   process.env.VERCEL_GIT_COMMIT_SHA ||

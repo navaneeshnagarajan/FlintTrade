@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from flinttrade_core.repository import REPO_SLUG
 
 ROOT = Path(__file__).resolve().parents[1]
 SH = ROOT / "scripts" / "install" / "flinttrade-install.sh"
 PS1 = ROOT / "scripts" / "install" / "flinttrade-install.ps1"
-REPO_SLUG = "navaneeshnagarajan/FlintTrade"
 GITHUB_API_BASE = f"https://api.github.com/repos/{REPO_SLUG}"
 RELEASE_DOWNLOAD_BASE = f"https://github.com/{REPO_SLUG}/releases/download"
 POWERSHELL = shutil.which("pwsh") or shutil.which("powershell")

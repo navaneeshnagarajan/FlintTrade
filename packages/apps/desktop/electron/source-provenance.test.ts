@@ -23,12 +23,19 @@ import {
   type SourceRevisionDependencies,
   type SourceRevisionRequest,
 } from "./source-provenance";
+import {
+  ACCEPTED_REPOSITORY_IDENTITIES,
+  REPO_API_ROOT,
+  REPO_ARCHIVE_ROOT,
+  REPO_GIT_URL,
+  REPO_NAME,
+} from "../../../core/design-system/src/repository";
 import { SourceOperationLeaseRetentionError } from "./source-operation";
 
 const revision = "a".repeat(40);
 const gitTree = "b".repeat(40);
 const archiveSha256 = "c".repeat(64);
-const gitOrigin = "https://github.com/navaneeshnagarajan/FlintTrade.git";
+const gitOrigin = REPO_GIT_URL;
 const archiveOrigin = "https://codeload.github.com";
 const sourceRoot = "/managed/src";
 const activeSource = path.join(sourceRoot, "FlintTrade");
@@ -36,8 +43,8 @@ const candidateSource = path.join(sourceRoot, "FlintTrade.update-12345678-1234-4
 const lastKnownGoodSource = path.join(sourceRoot, "FlintTrade.last-known-good");
 const packageManager = "pnpm@10.34.5+sha512.fixture";
 const toolchain = Object.freeze({ node: "22.23.1", pnpm: "10.34.5", uv: "0.11.16" });
-const commitMetadataUrl = "https://api.github.com/repos/navaneeshnagarajan/FlintTrade/commits/main";
-const archiveBaseUrl = "https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip";
+const commitMetadataUrl = `${REPO_API_ROOT}/commits/main`;
+const archiveBaseUrl = REPO_ARCHIVE_ROOT;
 const bootstrapResources = path.resolve(import.meta.dirname, "..", "resources", "bootstrap");
 const REQUIRED_REAL_GIT_PATHS = Object.freeze([
   "package.json",
@@ -693,6 +700,20 @@ describe("active source provenance", () => {
     const test = fixture({ markerOverrides });
 
     await expect(validateActiveSourceProvenance(test.request)).rejects.toThrow(message);
+  });
+
+  it("accepts a completion marker recorded at the previous repository origin", async () => {
+    const previous = ACCEPTED_REPOSITORY_IDENTITIES.find((entry) => entry.ownerId === 259_833_042);
+    if (!previous) throw new Error("previous repository owner is missing");
+    const previousGit = `https://github.com/${previous.owner}/${REPO_NAME}.git`;
+    const test = fixture({
+      gitOrigin: previousGit,
+      markerOverrides: { repository: previousGit },
+    });
+
+    await expect(validateActiveSourceProvenance(test.request)).resolves.toMatchObject({
+      revision,
+    });
   });
 
   it("boots a valid legacy completion marker but requires a current-toolchain rebuild", async () => {

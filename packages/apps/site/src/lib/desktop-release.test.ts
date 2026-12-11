@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { REPO_SLUG, REPO_URL } from '@flinttrade/design-system/repository';
+
 import { FIXTURE_DESKTOP_RELEASE, FIXTURE_GITHUB_RELEASE } from './desktop-release.fixtures';
 import {
-  TRUSTED_ASSET_URL_PREFIX,
   assetForPlatform,
   formatBytes,
   isDesktopReleaseManifest,
@@ -15,7 +16,7 @@ import {
   sha256FromDigest,
 } from './desktop-release';
 
-const REPO_RELEASE = `${TRUSTED_ASSET_URL_PREFIX}v9.9.9-beta.test`;
+const REPO_RELEASE = `${REPO_URL}/releases/download/v9.9.9-beta.test`;
 
 function releaseAt(version: string, prerelease: boolean, publishedAt: string) {
   const sourceVersion = FIXTURE_DESKTOP_RELEASE.version;
@@ -25,7 +26,7 @@ function releaseAt(version: string, prerelease: boolean, publishedAt: string) {
     tag_name: tag,
     prerelease,
     published_at: publishedAt,
-    html_url: `https://github.com/navaneeshnagarajan/FlintTrade/releases/tag/${tag}`,
+    html_url: `${REPO_URL}/releases/tag/${tag}`,
     assets: FIXTURE_GITHUB_RELEASE.assets?.map((asset) => ({
       ...asset,
       name: asset.name?.replaceAll(sourceVersion, version),
@@ -138,7 +139,7 @@ describe('trusted release metadata', () => {
     expect(isTrustedAssetUrl(`${REPO_RELEASE}/x.dmg`)).toBe(true);
     expect(isTrustedAssetUrl('https://github.com/other/repo/releases/download/v1/x.dmg')).toBe(false);
     expect(isTrustedAssetUrl('https://evil.example/x.dmg')).toBe(false);
-    expect(isTrustedAssetUrl('http://github.com/navaneeshnagarajan/FlintTrade/releases/download/v1/x.dmg')).toBe(false);
+    expect(isTrustedAssetUrl(`http://github.com/${REPO_SLUG}/releases/download/v1/x.dmg`)).toBe(false);
     expect(isTrustedAssetUrl(undefined)).toBe(false);
   });
 
@@ -176,7 +177,7 @@ describe('desktop release selection', () => {
     prerelease: false,
     draft: false,
     published_at: '2026-05-20T00:14:37Z',
-    html_url: 'https://github.com/navaneeshnagarajan/FlintTrade/releases/tag/v0.5.1',
+    html_url: `${REPO_URL}/releases/tag/v0.5.1`,
     assets: [],
   };
 
@@ -214,7 +215,7 @@ describe('desktop release selection', () => {
     assets[0] = {
       ...(FIXTURE_GITHUB_RELEASE.assets ?? [])[0],
       browser_download_url:
-        `${TRUSTED_ASSET_URL_PREFIX}v9.9.8-beta.test/FlintTrade-9.9.9-beta.test-mac-universal.dmg`,
+        `${REPO_URL}/releases/download/v9.9.8-beta.test/FlintTrade-9.9.9-beta.test-mac-universal.dmg`,
     };
     expect(manifestFromGitHubRelease({ ...FIXTURE_GITHUB_RELEASE, assets })).toBeNull();
   });

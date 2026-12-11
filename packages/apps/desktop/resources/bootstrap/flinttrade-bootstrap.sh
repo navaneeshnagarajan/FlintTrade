@@ -287,8 +287,9 @@ finally:
 ' "$source_path" "$destination_path"
 }
 
-[ "$pnpm_version_expected" = "12.11.2" ] || {
-  printf '%s\n' "bootstrap entrypoint requires pnpm 12.11.2" >&2
+pinned_pnpm_version="$(sed -n 's/.*packageManager[^p]*pnpm@\([0-9][0-9.]*\).*/\1/p' "$candidate/package.json" 2>/dev/null | head -n 1)"
+[ -n "$pinned_pnpm_version" ] && [ "$pnpm_version_expected" = "$pinned_pnpm_version" ] || {
+  printf 'bootstrap entrypoint requires the pnpm pinned in package.json packageManager (%s), got %s\n' "$pinned_pnpm_version" "$pnpm_version_expected" >&2
   exit 66
 }
 
@@ -537,7 +538,7 @@ if ! safe_rename_directory "$staging_virtual_environment" "$candidate/.venv"; th
 fi
 export UV_PROJECT_ENVIRONMENT="$candidate/.venv"
 
-printf 'FLINTTRADE_BOOTSTRAP_PHASE\tsyncing-javascript\t68\tInstalling pnpm 12.11.2 dependencies\n'
+printf 'FLINTTRADE_BOOTSTRAP_PHASE\tsyncing-javascript\t68\tInstalling pnpm %s dependencies\n' "$pinned_pnpm_version"
 pnpm_version=$("$pnpm" --version)
 [ "$pnpm_version" = "$pnpm_version_expected" ] || {
   printf 'Verified pnpm reported %s; expected %s.\n' "$pnpm_version" "$pnpm_version_expected" >&2
