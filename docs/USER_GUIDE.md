@@ -951,11 +951,7 @@ Entering both SL and Target is refused with `Not placed. Use SL or Target, not b
    sandbox order appears in the **Positions** widget immediately; the
    **Orders** widget shows it as filled (simulated). With no live price, the
    market order is refused and nothing fills: `No live price for {symbol}. Market orders need a live price from a connected broker.`
-   A price marked as the last price, with no broker connected, is refused
-   with `No live price for {symbol}. Connect a broker.` unless the order is a
-   MARKET exit. A market exit, a market order that carries a last price while no broker is connected,
-   is refused with `practice_exit_no_live_price` and
-   `No live price for {symbol}. Use a limit exit.` A **LIMIT** order
+   A market order that carries the last price while no broker is connected is refused with `No live price for {symbol}. Connect a broker.` If that order is a market exit, or any market exit has no live price, it is refused with `practice_exit_no_live_price` and `No live price for {symbol}. Use a limit exit.` A **LIMIT** order
    waits until a live tick reaches its price. **Example Buy** on
    example data opens the example review (`Example only. Nothing is sent to a broker and no order is placed.`).
    **Continue** records a sample fill on this pad: `Example order placed`,
