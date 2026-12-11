@@ -150,7 +150,7 @@ exports[`RoadmapBadge > matches snapshot for testing status 1`] = `
     </div>
     <a
       class="text-xxs font-medium text-blue-400 underline-offset-2 hover:underline"
-      href="https://github.com/navaneeshnagarajan/FlintTrade/blob/main/ROADMAP.md"
+      href="https://github.com/ChurtLabs/FlintTrade/blob/main/ROADMAP.md"
     >
       Product roadmap
     </a>

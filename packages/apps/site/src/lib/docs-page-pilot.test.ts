@@ -10,6 +10,8 @@ import { join, resolve, relative, sep } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 const REPO_ROOT = resolve(process.cwd(), '..', '..', '..');
 const DOCS_DIR = resolve(REPO_ROOT, 'docs');
 const DOCS_JSON = resolve(REPO_ROOT, 'docs.json');
@@ -103,7 +105,7 @@ describe('docs.page pilot publication guards', () => {
   it('docs.json requires social.github exact public origin and forbids top-level github', () => {
     const parsed = JSON.parse(readFileSync(DOCS_JSON, 'utf8'));
     expect(parsed.github).toBeUndefined();
-    expect(parsed.social?.github).toBe('https://github.com/navaneeshnagarajan/FlintTrade');
+    expect(parsed.social?.github).toBe(`${REPO_URL}`);
   });
 
   it('docs.json recursively forbids agent, scripts, docsearch, analytics, token, key', () => {
@@ -201,7 +203,7 @@ describe('docs.page pilot publication guards', () => {
   });
 
   it('every external pilot link uses exact public origin and rejects wrong flinttrade repo', () => {
-    const correctOrigin = 'https://github.com/navaneeshnagarajan/FlintTrade';
+    const correctOrigin = `${REPO_URL}`;
     const wrongOrigin = 'https://github.com/flinttrade/flinttrade';
     for (const fname of PILOT_MDX_FILES) {
       const content = readFileSync(join(DOCS_DIR, fname), 'utf8');
@@ -218,12 +220,12 @@ describe('docs.page pilot publication guards', () => {
   it('requires exact canonical public links for README, setup, developer, CI, ORDER_SAFETY, disclaimer (no placeholders)', () => {
     const allContent = PILOT_MDX_FILES.map((f) => readFileSync(join(DOCS_DIR, f), 'utf8')).join('\n');
     const required = [
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/readme.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/setup/QUICKSTART.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/DEVELOPER_GUIDE.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/CI.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/docs/ORDER_SAFETY.md',
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/disclaimer.md',
+      `${REPO_URL}/blob/main/README.md`,
+      `${REPO_URL}/blob/main/docs/setup/QUICKSTART.md`,
+      `${REPO_URL}/blob/main/docs/DEVELOPER_GUIDE.md`,
+      `${REPO_URL}/blob/main/docs/CI.md`,
+      `${REPO_URL}/blob/main/docs/ORDER_SAFETY.md`,
+      `${REPO_URL}/blob/main/DISCLAIMER.md`,
     ];
     for (const url of required) {
       expect(allContent).toContain(url);

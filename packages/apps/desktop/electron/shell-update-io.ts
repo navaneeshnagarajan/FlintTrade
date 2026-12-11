@@ -14,6 +14,7 @@ import {
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 
+import { REPO_API_ROOT, REPO_SLUG } from "../../../core/design-system/src/repository";
 import { fetchBoundedResponse, type FetchLike } from "./bounded-response";
 import type {
   ShellInstallerAttempt,
@@ -23,8 +24,7 @@ import type {
   ShellReleaseSource,
 } from "./shell-updater";
 
-export const FLINTTRADE_RELEASES_API =
-  "https://api.github.com/repos/navaneeshnagarajan/FlintTrade/releases?per_page=30";
+export const FLINTTRADE_RELEASES_API = `${REPO_API_ROOT}/releases?per_page=30`;
 const MAX_RELEASE_RESPONSE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_RELEASE_RESPONSE_TIMEOUT_MS = 10_000;
 const SHELL_UPDATE_STAGE_PREFIX = "flinttrade-shell-update-";
@@ -54,7 +54,7 @@ function validReleaseApiResponseUrl(value: string): boolean {
       url.port === "" &&
       url.username === "" &&
       url.password === "" &&
-      url.pathname === "/repos/navaneeshnagarajan/FlintTrade/releases" &&
+      url.pathname === `/repos/${REPO_SLUG}/releases` &&
       url.hash === "" &&
       url.searchParams.getAll("per_page").length === 1 &&
       [...url.searchParams.keys()].length === 1 &&

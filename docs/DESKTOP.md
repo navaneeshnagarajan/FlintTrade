@@ -5,6 +5,19 @@ API from one origin, and a normal browser remains the primary supported way to
 run it. The desktop package is a small Electron 45 shell around that same local
 application.
 
+## Contents
+
+- [Delivery model](#delivery-model)
+- [First launch](#first-launch)
+- [Desktop lifecycle](#desktop-lifecycle)
+- [Install after an Electron release is available](#install-after-an-electron-release-is-available)
+- [Uninstall](#uninstall)
+- [Build and verify locally](#build-and-verify-locally)
+- [Release CI](#release-ci)
+- [Relevant source](#relevant-source)
+- [Troubleshooting](#troubleshooting)
+
+> [!NOTE]
 > **Installer availability:** the current source baseline is `v0.0.1`. Previous
 > Tauri and PyInstaller assets do not satisfy the Electron source-bootstrap contract. The public
 > [download surface](https://flinttrade.vercel.app/download) distinguishes the
@@ -78,10 +91,10 @@ launch it:
    `~/.flinttrade/tools` (under the current user's home on every platform);
 3. acquires the official source with system Git, or uses the official HTTPS
    archive fallback when Git is unavailable;
-4. provisions checksum-verified pinned `uv` and Node 22 distributions into the
-   managed tools directory regardless of system Node availability; `uv` then
-   provisions Python 3.14 and Corepack activates the repository-pinned pnpm
-   10.34.5;
+4. provisions checksum-verified pinned `uv`, Node 22, and pnpm distributions
+   into the managed tools directory regardless of system Node availability; `uv`
+   then provisions Python 3.14. The pnpm version is the one in the root
+   `package.json` `packageManager` field;
 5. runs the frozen Python and JavaScript installs, then builds the terminal;
 6. promotes the completed candidate only after all build steps pass;
 7. starts `packaging/desktop_backend.py` from the managed virtual environment
@@ -172,12 +185,12 @@ than redirecting. Fetch the same installer straight from GitHub:
 
 ```bash
 # macOS or Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.sh | bash
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex
 ```
 
 Or run the same file from a clone — see [`scripts/install/`](../scripts/install/):
@@ -326,12 +339,12 @@ uninstaller straight from GitHub:
 
 ```bash
 # macOS or Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
 ```
 
 Or run the same uninstaller directly from a clone (or from the managed source
@@ -353,8 +366,8 @@ site serves — see [`scripts/install/`](../scripts/install/).
 
 ## Build and verify locally
 
-Shell development requires Git and Node 22.23.4 or newer. Use the repository's
-pinned pnpm 10.34.5; Rust is needed only for the optional `core/ticks` package,
+Shell development requires Git and Node 22.23.4 or newer. Use the pnpm version in
+the root `package.json` `packageManager` field; Rust is needed only for the optional `core/ticks` package,
 not for Electron packaging.
 
 These lines run unchanged in bash, zsh and Windows PowerShell:

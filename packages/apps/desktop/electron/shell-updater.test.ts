@@ -1,3 +1,4 @@
+import { REPO_URL } from "../../../core/design-system/src/repository";
 import { describe, expect, it, vi } from "vitest";
 
 import { createShellUpdater, parseSemver, shellInstallerAssetName, type ShellRelease } from "./shell-updater";
@@ -7,7 +8,7 @@ function asset(tag: string, name: string, overrides: Partial<{ digest: string | 
   return {
     digest: overrides.digest === undefined ? `sha256:${"a".repeat(64)}` : overrides.digest,
     downloadUrl:
-      overrides.url ?? `https://github.com/navaneeshnagarajan/FlintTrade/releases/download/${tag}/${name}`,
+      overrides.url ?? `${REPO_URL}/releases/download/${tag}/${name}`,
     name,
   };
 }

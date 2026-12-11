@@ -6,6 +6,7 @@ Open-place cases in this file seed Ready themselves. The process default stays D
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -27,6 +28,8 @@ _BODY = {
     "product": "MIS",
     "order_type": "MARKET",
 }
+
+_LIVE_BODY = {**_BODY, "price": 2450.0, "price_basis": "ltp"}
 
 
 @pytest.fixture(autouse=True)
@@ -70,6 +73,8 @@ def _practice_app() -> tuple[Flask, MagicMock]:
     app = Flask(__name__)
     app.config["TESTING"] = True
     app.config["DATA_SANDBOX_ENGINE"] = sandbox
+    state = SimpleNamespace(status="connected")
+    app.config["REGISTRY"] = SimpleNamespace(list_exact_states=lambda: (state,))
     app.register_blueprint(orders_bp)
     return app, sandbox
 
@@ -277,7 +282,7 @@ def test_unqualified_ready_practice_reaches_the_sandbox_without_saying_live() ->
     app, sandbox = _practice_app()
     response = app.test_client().post(
         "/api/v1/orders/place",
-        json=_BODY,
+        json=_LIVE_BODY,
         headers=_headers("practice"),
     )
     assert response.status_code == 200
@@ -291,7 +296,7 @@ def test_practice_ready_still_reaches_the_sandbox() -> None:
     app, sandbox = _practice_app()
     response = app.test_client().post(
         "/api/v1/orders/place",
-        json=_BODY,
+        json=_LIVE_BODY,
         headers=_headers("practice"),
     )
     assert response.status_code == 200
@@ -380,7 +385,8 @@ _DESK_ORDER_PAD = {
     "product": "MIS",
     "orderType": "MARKET",
     "quantity": 1,
-    "price": 0,
+    "price": 2450.0,
+    "price_basis": "ltp",
     "triggerPrice": 0,
     "strategy": "FlintOrderPad",
     "order_type": "MARKET",
@@ -418,7 +424,7 @@ def test_place_one_on_allows_up_to_one_places() -> None:
     app, sandbox = _practice_app()
     first = app.test_client().post(
         "/api/v1/orders/place",
-        json={**_BODY, "quantity": 4},
+        json={**_LIVE_BODY, "quantity": 4},
         headers=_headers("practice"),
     )
     body = first.get_json()
@@ -428,7 +434,7 @@ def test_place_one_on_allows_up_to_one_places() -> None:
     sandbox.place_order.assert_not_called()
     second = app.test_client().post(
         "/api/v1/orders/place",
-        json={**_BODY, "quantity": 1},
+        json={**_LIVE_BODY, "quantity": 1},
         headers=_headers("practice"),
     )
     assert second.status_code == 200
@@ -505,7 +511,7 @@ def test_practice_model_allow_reaches_the_sandbox() -> None:
     app, sandbox = _practice_app()
     response = app.test_client().post(
         "/api/v1/orders/place",
-        json={**_BODY, "rationale": "Buying the planned breakout."},
+        json={**_LIVE_BODY, "rationale": "Buying the planned breakout."},
         headers=_headers("practice"),
     )
     assert response.status_code == 200

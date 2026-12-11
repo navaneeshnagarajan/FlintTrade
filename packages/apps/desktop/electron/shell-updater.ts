@@ -1,8 +1,8 @@
-import type { createUpdateState, UpdateSnapshot } from "./state";
+import { acceptedReleaseDownload } from "../../../core/design-system/src/repository";
 import type { ShellAttestationVerifier } from "./shell-attestation";
+import type { createUpdateState, UpdateSnapshot } from "./state";
 
 const CHECKSUM_ASSET_NAME = "SHA256SUMS.txt";
-const RELEASE_DOWNLOAD_PREFIX = "/navaneeshnagarajan/FlintTrade/releases/download/";
 // Semantic versions are split on their literal delimiters and each piece is
 // matched with an unambiguous pattern, rather than by one all-in-one semver
 // regex. The published semver.org expression spells a prerelease identifier as
@@ -199,17 +199,15 @@ function trustedReleaseAsset(asset: ShellReleaseAsset, tagName: string): boolean
     url.username !== "" ||
     url.password !== "" ||
     url.search !== "" ||
-    url.hash !== "" ||
-    !url.pathname.startsWith(RELEASE_DOWNLOAD_PREFIX)
+    url.hash !== ""
   ) {
     return false;
   }
-  const suffix = url.pathname.slice(RELEASE_DOWNLOAD_PREFIX.length);
-  const separator = suffix.indexOf("/");
-  if (separator <= 0) return false;
+  const download = acceptedReleaseDownload(url.href);
+  if (!download) return false;
   try {
-    return decodeURIComponent(suffix.slice(0, separator)) === tagName &&
-      decodeURIComponent(suffix.slice(separator + 1)) === asset.name;
+    return decodeURIComponent(download.tag) === tagName &&
+      decodeURIComponent(download.asset) === asset.name;
   } catch {
     return false;
   }

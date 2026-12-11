@@ -1,4 +1,5 @@
 import { ArrowRight, Download, ExternalLink, FileArchive, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
+import { REPO_SLUG, REPO_URL } from '@flinttrade/design-system/repository';
 import Link from 'next/link';
 
 import { SiteFooter } from '@/components/site-footer';
@@ -40,13 +41,13 @@ const repoDirectCommands = [
   {
     platform: 'macOS / Linux',
     command:
-      'curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash',
+      `curl -fsSL https://raw.githubusercontent.com/${REPO_SLUG}/main/scripts/install/flinttrade-web-install.sh | bash`,
     needs: 'Same script, fetched from the repository instead of this site. Swap flinttrade-web-install for flinttrade-uninstall to remove FlintTrade.',
   },
   {
     platform: 'Windows 10/11',
     command:
-      'irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex',
+      `irm https://raw.githubusercontent.com/${REPO_SLUG}/main/scripts/install/flinttrade-web-install.ps1 | iex`,
     needs: 'Run in a normal (non-Administrator) PowerShell window. Swap flinttrade-web-install for flinttrade-uninstall to remove FlintTrade.',
   },
 ] as const;
@@ -138,7 +139,7 @@ function DesktopShellUnavailable({ lookupFailed }: { lookupFailed: boolean }) {
           The GitHub release feed could not be reached from this deployment, so desktop installer
           availability could not be checked just now. This is a temporary lookup failure, not a
           statement that an installer does or does not exist. Reload shortly, or read the{' '}
-          <a className="release-history-link" href="https://github.com/navaneeshnagarajan/FlintTrade/releases" target="_blank" rel="noopener noreferrer">
+          <a className="release-history-link" href={`${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer">
             GitHub release history
           </a>{' '}
           directly. The web app above is unaffected.
@@ -157,7 +158,7 @@ function DesktopShellUnavailable({ lookupFailed }: { lookupFailed: boolean }) {
       </p>
       <p>
         Follow the{' '}
-        <a className="release-history-link" href="https://github.com/navaneeshnagarajan/FlintTrade/releases" target="_blank" rel="noopener noreferrer">
+        <a className="release-history-link" href={`${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer">
           GitHub release history
         </a>{' '}
         or return here after the Electron release is published. Until then, the self-hosted web
@@ -192,7 +193,7 @@ export default async function DownloadPage() {
   const platforms = desktopInstallCommands(origin);
   const installScriptSourceUrl = sourceSha === null
     ? null
-    : `https://github.com/navaneeshnagarajan/FlintTrade/blob/${sourceSha}/scripts/install/flinttrade-install.sh`;
+    : `${REPO_URL}/blob/${sourceSha}/scripts/install/flinttrade-install.sh`;
 
   return (
     <main className="site-shell">
@@ -440,8 +441,7 @@ export default async function DownloadPage() {
         </div>
 
         <p className="hero-disclaimer">
-          {desktopAvailabilityNote(manifest, installerReleaseAvailable, lookupFailed)}{' '}
-          Use Practice and example data first; Live mode remains your own risk.
+          {desktopAvailabilityNote(manifest, installerReleaseAvailable, lookupFailed)}
         </p>
       </section>
       <SiteFooter />

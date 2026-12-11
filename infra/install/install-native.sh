@@ -18,7 +18,9 @@ set -euo pipefail
 
 # ── Configuration ──────────────────────────────────────────────────────
 INSTALL_DIR="${INSTALL_DIR:-/opt/flinttrade}"
-REPO_URL="https://github.com/navaneeshnagarajan/FlintTrade.git"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}.git"
 BRANCH="main"
 DOMAIN="${DOMAIN:-}"
 FLINTTRADE_USER="${FLINTTRADE_USER:-flinttrade}"
@@ -145,7 +147,9 @@ cd "$INSTALL_DIR"
 # access to the Node install prefix, which a system-managed Node denies. Fall
 # through to a version-matched pnpm on PATH and finally to npx with the pinned
 # version — the same chain as infra/scripts/setup.sh and the install scripts.
-PINNED_PNPM_VERSION="10.34.5"
+# shellcheck source=../scripts/production-contract.sh
+source "$INSTALL_DIR/infra/scripts/production-contract.sh"
+PINNED_PNPM_VERSION="$(flinttrade_pinned_pnpm_version "$INSTALL_DIR")"
 pnpm_run() {
     if command -v corepack >/dev/null 2>&1; then
         corepack pnpm "$@"

@@ -90,6 +90,7 @@ import {
   Settings2,
   SlidersHorizontal,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -111,6 +112,17 @@ import { useChartReplay } from "./useChartReplay";
 import { useOIOverlay } from "./useOIOverlay";
 import { useServerIndicators } from "./useServerIndicators";
 import { ReplayBar } from "./ReplayBar";
+import {
+  ChartOrderEntryGroup,
+  ChartOrdersRail,
+  ChartScalePlus,
+  type ChartOrderChromeProps,
+} from "./ChartOrderChrome";
+import { oneClickBlockReason, studiesPlacement } from "./chartOrderEntry";
+import { useChangeFits } from "./useChangeFits";
+import { useModeStore } from "@/stores/modeStore";
+import { useBrokerStore } from "@/stores/brokerStore";
+import { terminalCopy } from "@/lib/terminalCopy";
 import type {
   SymbolSearchResult,
   IntervalOption,
@@ -1467,6 +1479,32 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
     updateIndicatorPaneStretchFactor(scaleId, pane.stretchFactor, deltaPixels);
   }, [activePaneControls, updateIndicatorPaneStretchFactor]);
 
+  const sessionMode = useModeStore((state) => state.mode);
+  const brokerAccounts = useBrokerStore((state) => state.accounts);
+  const activeAccountId = useBrokerStore((state) => state.activeAccountId);
+  const dayChange = useChangeFits([ltp, change, changePct, displayedSymbol, displayedExchange]);
+
+  const chartOrderChrome: ChartOrderChromeProps = {
+    symbol: displayedSymbol,
+    exchange: displayedExchange,
+    ltp,
+    bid: null,
+    ask: null,
+    lotSize: null,
+    lotVerified: false,
+    viewportWidth: workspaceWidth,
+    ordersState: "empty",
+    onReloadOrders: () => undefined,
+    oneClickBlock: oneClickBlockReason({
+      mode: sessionMode,
+      accounts: brokerAccounts,
+      activeAccountId,
+      staleSeconds: null,
+      replay: isReplaying,
+      combined: false,
+    }),
+  };
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
@@ -1485,11 +1523,11 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
       {/* Header */}
       <div className="ft-chart-chrome">
       <div className="ft-chart-header flex flex-col gap-1 px-2 py-1 bg-surface-base border-b border-border-default shrink-0">
-        <div className="ft-chart-symbol-line flex items-center gap-2 min-w-0 overflow-hidden">
+        <div ref={dayChange.lineRef} className="ft-chart-symbol-line flex items-center gap-2 min-w-0 overflow-hidden">
           <SymbolSearch dataScope={dataScope} onSelect={handleSymbolSelect} />
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <div ref={dayChange.groupRef} className="relative flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="text-sm font-heading font-semibold text-text-primary leading-none whitespace-nowrap">{displayedSymbol}</span>
-            <span className="text-xs text-text-muted whitespace-nowrap">{displayedExchange}</span>
+            <span className="text-xxs text-text-muted whitespace-nowrap">{displayedExchange}</span>
             {awaitingOptionLeg && !currentOptionLegError && (
               <span className="text-xxs text-text-muted animate-pulse whitespace-nowrap" role="status">
                 Resolving {optionLegType} leg…
@@ -1500,9 +1538,13 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
                 {currentOptionLegError}
               </span>
             )}
-            {ltp != null && <span className="text-lg font-mono font-bold text-text-primary leading-none whitespace-nowrap">{formatPrice(ltp)}</span>}
+            {ltp != null && <span className="text-base font-mono font-bold tabular-nums text-text-primary leading-5 whitespace-nowrap">{formatPrice(ltp)}</span>}
             {change != null && (
-              <span className={`flex items-center gap-0.5 text-xs font-mono whitespace-nowrap ${changeColor}`}>
+              <span
+                ref={dayChange.changeRef}
+                aria-hidden={dayChange.fits ? undefined : true}
+                className={`flex items-center gap-0.5 text-xs font-mono whitespace-nowrap ${changeColor}${dayChange.fits ? "" : " invisible absolute"}`}
+              >
                 {isPositive ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
                 {formatChange(change)} ({formatChangePct(changePct)})
               </span>
@@ -1521,15 +1563,26 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
       </div>
 
       {/* Toolbar */}
-      <div className="ft-chart-toolbar flex items-center gap-1 px-2 py-0.5 bg-surface-base border-b border-border-default shrink-0 flex-wrap min-h-7">
+      <div className="ft-chart-toolbar flex min-h-10 min-w-0 flex-wrap items-center gap-1 px-2 bg-surface-base border-b border-border-default shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-6 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={studiesPlacement(workspaceWidth) === "merged" && activeIndicatorCount > 0
+                ? terminalCopy("chart_studies_active", { n: activeIndicatorCount })
+                : undefined}
+              className="h-7 px-2 text-xs font-sans gap-1 text-text-secondary hover:text-text-primary"
+            >
               <BarChart2 size={11} />
-              Indicators
-              {activeIndicatorCount > 0 && (
-                <span className="ml-0.5 bg-accent text-accent-foreground rounded-full min-w-[18px] h-[18px] flex items-center justify-center text-xxs leading-none">{activeIndicatorCount}</span>
-              )}
+              {studiesPlacement(workspaceWidth) === "merged" ? "Studies" : "Indicators"}
+              {studiesPlacement(workspaceWidth) === "merged" ? (
+                activeIndicatorCount > 0 ? (
+                  <Badge variant="secondary" aria-hidden className="h-5 min-w-5 px-1 text-xxs tabular-nums">{activeIndicatorCount}</Badge>
+                ) : null
+              ) : activeIndicatorCount > 0 ? (
+                <span className="bg-accent text-accent-foreground rounded-full min-w-[18px] h-[18px] flex items-center justify-center text-xxs leading-none">{activeIndicatorCount}</span>
+              ) : null}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 overflow-y-auto overscroll-contain bg-surface-card border-border-default text-text-primary">
@@ -1767,6 +1820,7 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           </DropdownMenuContent>
         </DropdownMenu>
 
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -1892,6 +1946,10 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
         />
       </div>
 
+      <div className="ft-chart-order-row flex min-h-10 min-w-0 items-center px-2 bg-surface-base border-b border-border-default shrink-0">
+        <ChartOrderEntryGroup {...chartOrderChrome} />
+      </div>
+
       {/* Chart area — DrawingToolbar on left, canvas on right */}
       </div>
       <div
@@ -1923,7 +1981,9 @@ function ChartWidget(props: Partial<WidgetProps> = {}) {
           {awaitingText !== null && (
             <TextInputOverlay onConfirm={handleTextConfirm} onCancel={handleTextCancel} />
           )}
+          <ChartScalePlus {...chartOrderChrome} />
         </div>
+        <ChartOrdersRail {...chartOrderChrome} />
       </div>
 
       {/* Task A: Replay control bar — only shown while replay mode is active */}

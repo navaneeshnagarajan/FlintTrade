@@ -54,7 +54,11 @@ class ExpiryInfo:
         return weekly
 
     def monthly(self) -> list[str]:
-        """Filter to monthly expiries (last Thursday of each month typically)."""
+        """Return the last listed expiry of each month.
+
+        NSE monthly contracts expire on the last Tuesday. BSE monthly
+        contracts expire on the last Thursday.
+        """
         dated = _dated_expiries(self.expiry_dates)
         monthly: list[tuple[date, str]] = []
         seen_months: set[tuple[int, int]] = set()

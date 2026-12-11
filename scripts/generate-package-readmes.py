@@ -8,7 +8,9 @@ Idempotent — overwrites existing READMEs.
 
 from __future__ import annotations
 
+import json
 import posixpath
+import re
 import sys
 from pathlib import Path
 
@@ -22,8 +24,25 @@ except ImportError:
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+_REPOSITORY = json.loads(
+    (REPO_ROOT / "packages/core/design-system/src/repository.json").read_text(encoding="utf-8")
+)
+_REPO_URL = f"https://github.com/{_REPOSITORY['canonical_owner']}/{_REPOSITORY['name']}"
 PURPOSES_FILE = REPO_ROOT / "templates" / "package-purposes.yml"
 PACKAGES_DIR = REPO_ROOT / "packages"
+_COPY_TS = REPO_ROOT / "packages/core/design-system/src/brand/copy.ts"
+
+
+def brand_value_line() -> str:
+    """Read BRAND_VALUE_LINE from the design-system copy source."""
+    match = re.search(
+        r'^export const BRAND_VALUE_LINE = "([^"]*)";$',
+        _COPY_TS.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    if match is None:
+        raise SystemExit(f"BRAND_VALUE_LINE missing from {_COPY_TS}")
+    return match.group(1)
 
 
 def link_from_package(pkg_path: str, target: str) -> str:
@@ -58,7 +77,7 @@ def test_command(pkg_path: str, language: str) -> str:
         )
     if pkg_path == "core/design-system":
         return "cd packages/core/design-system\nnpx tsc --noEmit"
-    if language in {"Python", "Python + Numba"}:
+    if language.startswith("Python"):
         return f"python -m pytest packages/{pkg_path}/tests/ -v --import-mode=importlib"
     if language == "Rust + PyO3":
         return f"cd packages/{pkg_path}\ncargo test"
@@ -83,6 +102,18 @@ def install_command(pkg_path: str, language: str) -> str:
     if language == "Rust + PyO3":
         return f"uv pip install -e packages/{pkg_path}\ncd packages/{pkg_path}\ncargo test"
     return f"uv pip install -e packages/{pkg_path}"
+
+
+def _entry_line(entry: str) -> str:
+    """Render one public-surface entry as a list item: path in code, then its role."""
+    if entry.startswith("- "):
+        return entry
+    path, sep, role = entry.partition(" | ")
+    if not sep:
+        return f"- `{entry}`"
+    if path.startswith(chr(96)):
+        return f"- {path}: {role}"
+    return f"- `{path}`: {role}"
 
 
 def render_readme(pkg_name: str, info: dict[str, object]) -> str:
@@ -113,16 +144,25 @@ def render_readme(pkg_name: str, info: dict[str, object]) -> str:
     developer_guide = link_from_package(pkg_name, "docs/DEVELOPER_GUIDE.md")
     architecture = link_from_package(pkg_name, "docs/ARCHITECTURE.md")
     user_guide = link_from_package(pkg_name, "docs/USER_GUIDE.md")
-    contributing = link_from_package(pkg_name, "contributing.md")
+    contributing = link_from_package(pkg_name, "CONTRIBUTING.md")
     license_path = link_from_package(pkg_name, "LICENSE")
 
-    entry_lines = "\n".join(f"- `{ep}`" for ep in entry_points)
+    entry_lines = "\n".join(_entry_line(str(ep)) for ep in entry_points)
+    value_line = brand_value_line()
+    custom = info.get("readme")
+    if isinstance(custom, str):
+        rendered = custom.replace("{REPO_URL}", _REPO_URL).replace("{BRAND_VALUE_LINE}", value_line)
+        return rendered.rstrip("\n") + "\n"
+    shell_note = SHELL_NOTE if info.get("shell_note", True) else ""
+    extra = info.get("extra_sections", "")
+    assert isinstance(extra, str)
+    extra_block = extra.rstrip("\n") + "\n\n" if extra.strip() else ""
 
     return f"""# {title}
 
 > {purpose}
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade)** — the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade]({_REPO_URL}):** {value_line}
 
 **Language:** {language}
 
@@ -150,26 +190,29 @@ root workspace.
 {test_cmd_rendered}
 ```
 
-Run one command per line. They work unchanged in bash, zsh and Windows
-PowerShell — do not join them with `&&`, which Windows PowerShell 5.1 does not
-support.
+{shell_note}For the full test matrix, see the contributor guide at [docs/DEVELOPER_GUIDE.md]({developer_guide}).
 
-For the full test matrix, see the contributor guide at [docs/DEVELOPER_GUIDE.md]({developer_guide}).
-
-## How this fits in
+{extra_block}## How this fits in
 
 This package's role in the wider FlintTrade architecture is documented in
-[docs/ARCHITECTURE.md]({architecture}). For end-user features it powers, see
+[docs/ARCHITECTURE.md]({architecture}). For the end-user features it provides, see
 [docs/USER_GUIDE.md]({user_guide}).
 
 ## Contributing
 
-Contributions welcome. Please read [`contributing.md`]({contributing}) at the repo root before opening a pull request.
+Contributions are welcome. Read [`CONTRIBUTING.md`]({contributing}) at the repo root before opening a pull request.
 
 ## License
 
-AGPL-3.0 — same as the parent repository. See [`LICENSE`]({license_path}) for the full text.
+AGPL-3.0. Same as the parent repository. See [`LICENSE`]({license_path}) for the full text.
 """
+
+
+SHELL_NOTE = (
+    "Run one command per line. They work unchanged in bash, zsh and Windows\n"
+    "PowerShell. Do not join them with `&&`, which Windows PowerShell 5.1 does not\n"
+    "support.\n\n"
+)
 
 
 def main() -> int:

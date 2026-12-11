@@ -4,7 +4,7 @@
 # every commit on the PR must be GPG-signed with the fingerprint declared below.
 # CI gate `scripts/check-cla-gpg-binding.py` rejects the PR if commit signatures do not
 # match the declared CLA fingerprint. Sub-spec §9.3; acceptance gate #13.
-repo_owner: navaneeshnagarajan
+repo_owner: ChurtLabs
 contributors:
   - github_username: navaneeshnagarajan
     signed_on: 2026-05-23
@@ -15,7 +15,7 @@ contributors:
     notes: >-
       repository owner; recorded explicitly as repo-owner auto-attestation
 
-cla_text_url: "https://github.com/navaneeshnagarajan/FlintTrade/blob/main/CLA.md"
+cla_text_url: "https://github.com/ChurtLabs/FlintTrade/blob/main/CLA.md"
 require_signature_on_first_pr: true
 allow_in_pr_comment: true            # contributors sign by commenting "I agree to the CLA"
 require_gpg_signed_commits: true     # H8: every PR commit must be GPG-signed

@@ -1,7 +1,21 @@
 # FlintTrade Developer Guide
 
-Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
+## Contents
+
+- [1. Repository layout](#1-repository-layout)
+- [2. Development environment setup](#2-development-environment-setup)
+- [3. Running tests](#3-running-tests)
+- [4. Building](#4-building)
+- [5. Architecture deep-dive](#5-architecture-deep-dive)
+- [6. Adding a widget](#6-adding-a-widget)
+- [7. Adding a strategy](#7-adding-a-strategy)
+- [8. Adding a broker adapter](#8-adding-a-broker-adapter)
+- [9. Code style and lint](#9-code-style-and-lint)
+- [10. Pull-request flow](#10-pull-request-flow)
+- [11. Common gotchas](#11-common-gotchas)
+- [12. Where to ask for help](#12-where-to-ask-for-help)
 
 This guide is for contributors and integrators. It assumes you have read
 [USER_GUIDE.md](USER_GUIDE.md) so you know what FlintTrade does at a user
@@ -462,7 +476,7 @@ Upstox adapter code exists but is not offered in the UI. A saved account for a b
 ### Design notes and the changelog
 
 Write the intended behaviour down before changing it. The public roadmap
-is [ROADMAP.md](../ROADMAP.md). [changelog.md](../changelog.md) records
+is [ROADMAP.md](../ROADMAP.md). [CHANGELOG.md](../CHANGELOG.md) records
 shipped behaviour only, not in-flight design.
 
 ---
@@ -478,6 +492,12 @@ port 5100. The backend's WSGI middleware strips the `/ft-api` prefix
 and `/v1/…` from the inside. Do not double-prefix.
 
 ### Broker authentication
+
+Broker credentials are entered in the Brokers workspace and stored in the
+encrypted gateway vault, never in `.env` or `workspace.json`. The native
+connect routes (`native/accounts`, `native/oauth/start`,
+`native/oauth/callback`) are documented in [API](API.md). Broker writes
+return 503 and broker reads return 409 on these routes.
 
 ### Safety layers
 
@@ -946,11 +966,9 @@ way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when the lot size is known,
 and the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. Above
-one of them, the Order Pad shows one line under Quantity,
-`Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`,
-and the order continues. `{symbol}` is that index. `{freeze}` is that
-value. The Practice sandbox
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the
+same way when the body has no `freeze_qty`, in Live and Practice. The
+values are compared with the quantity in units. The Practice sandbox
 returns an unverified lot as HTTP 400 with the visible message and no
 `code` field.
 The terminal does not bundle a second copy of the excerpt. The app shell

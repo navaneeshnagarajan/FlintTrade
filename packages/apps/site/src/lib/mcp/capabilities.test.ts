@@ -15,7 +15,7 @@ import { APP_VERSION, APP_VERSION_TAG } from '../version';
 describe('docs index generation', () => {
   it('contains root docs, package READMEs, setup docs, and release docs', () => {
     expect(docsIndex.docs.some((doc) => doc.sourcePath === 'docs/README.md')).toBe(true);
-    expect(docsIndex.docs.some((doc) => doc.sourcePath === 'disclaimer.md')).toBe(true);
+    expect(docsIndex.docs.some((doc) => doc.sourcePath === 'DISCLAIMER.md')).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath === 'docs/DESKTOP.md')).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath.startsWith('docs/setup/'))).toBe(true);
     expect(docsIndex.docs.some((doc) => doc.sourcePath.startsWith('docs/releases/'))).toBe(true);
@@ -69,8 +69,8 @@ describe('docs index generation', () => {
     expect(pageSource).toContain('<strong>71</strong>');
     expect(pageSource).not.toContain('<strong>84</strong>');
     expect(pageSource).toContain('Broker connections use the native gateway.');
-    expect(pageSource).toContain('A broker session cannot be started from the terminal today.');
-    expect(pageSource).toContain('Practice mode works without a broker.');
+    expect(pageSource).not.toContain('A broker session cannot be started from the terminal today');
+    expect(pageSource).toContain('{BRAND_VALUE_LINE}');
     expect(pageSource).not.toContain('Task 9D');
     expect(pageSource).toContain('Adapters stay evidence-gated behind credential, ACL, and SDK checks.');
     expect(pageSource).not.toContain('<strong>84</strong>');

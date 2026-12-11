@@ -1,7 +1,17 @@
 # FlintTrade on Windows
 
+> [!WARNING]
 > FlintTrade `v0.0.1` is not production ready; use Practice and example data
 > before connecting any live broker workflow.
+
+## Contents
+
+- [One-line install (recommended, no prerequisites)](#one-line-install-recommended-no-prerequisites)
+- [Uninstall](#uninstall)
+- [Electron installer status](#electron-installer-status)
+- [Manual `.exe` download (after release availability)](#manual-exe-download-after-release-availability)
+- [WSL2 (native performance)](#wsl2-native-performance)
+- [Source development (advanced)](#source-development-advanced)
 
 Everything below runs in stock **Windows PowerShell 5.1** — no WSL, no Git
 Bash, no make. Two Windows notes that apply to every command on this page:
@@ -13,7 +23,7 @@ Bash, no make. Two Windows notes that apply to every command on this page:
   After an install, the shim makes the same subcommands available as
   `flinttrade <subcommand>`. `make <target>` is the POSIX alias only.
 
-## One-line install (recommended — no prerequisites)
+## One-line install (recommended, no prerequisites)
 
 The web-app installer needs nothing pre-installed: no Python, no Node, no git
 and no make. Open a normal (non-Administrator) Windows PowerShell window and
@@ -41,13 +51,13 @@ immutable source commit answers `503` instead of the installer. This form
 fetches the same script straight from GitHub and depends on no deployment:
 
 ```powershell
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
 ```
 
 To read the script before running it, clone the repository and run the file:
 
 ```powershell
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 powershell -ExecutionPolicy Bypass -File scripts\install\flinttrade-web-install.ps1
 ```
@@ -72,7 +82,7 @@ If the site is unreachable, fetch the same uninstaller straight from GitHub —
 the hosted URL is only a redirect to it:
 
 ```powershell
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
 ```
 
 Or run the same script from a clone or from the managed source checkout
@@ -103,7 +113,7 @@ install is per-user — **no admin rights needed**.
 The script lives at [`scripts/install/`](../../scripts/install/) — read it
 before piping to a shell if that is your policy (it should be). If the site is
 unreachable, run it repo-direct with
-`irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex`.
+`irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.ps1 | iex`.
 
 ## Manual `.exe` download (after release availability)
 
@@ -130,21 +140,21 @@ not cross-platform proof.
 
 ## Source development (advanced)
 
-Requires: Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm 10.34.5, Git, and
+Requires: Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm, Git, and
 optionally Rust. Those floors come from `[requirements]` in `flint.toml`, which
 is the single source of truth for them.
 `make` is **not** required and is not available on Windows — use
 `python scripts/ft.py <target>` instead.
 
-pnpm is pinned in the root `package.json` `packageManager` field, so install it
-directly (`npm install -g pnpm@10.34.5`) — Corepack still works if your Node
-bundles it, but Node dropped Corepack in 25.0.0, so it is an optional
-accelerator rather than a prerequisite.
+The pnpm version is the one in the `packageManager` field of the root
+`package.json`. Install that version directly with
+`npm install -g pnpm@<version>`. Corepack also works if your Node bundles it.
+Node dropped Corepack in 25.0.0, so it is optional.
 
 To run the built web app from source:
 
 ```powershell
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install

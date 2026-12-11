@@ -110,6 +110,18 @@ describe("brokerAccountsApi", () => {
     ]);
   });
 
+  it("carries a rejected or unconfirmed sign-in onto the account", async () => {
+    mocks.listNative.mockResolvedValue([
+      { adapter_id: "dhan", account_id: "DH1", sign_in: "rejected" },
+      { adapter_id: "kotakneo", account_id: "KN1", sign_in: "unconfirmed" },
+      { adapter_id: "upstox", account_id: "UPX1", has_session: true },
+    ]);
+
+    const accounts = await listBrokerAccounts();
+
+    expect(accounts.map((account) => account.sign_in)).toEqual(["rejected", "unconfirmed", undefined]);
+  });
+
   it("forwards the AbortSignal through native account discovery", async () => {
     const controller = new AbortController();
 

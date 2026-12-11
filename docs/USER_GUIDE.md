@@ -6,7 +6,7 @@ Every section builds on the one before it. If you already have FlintTrade runnin
 [Workspace tour](#5-workspace-tour) or use the section list in the sidebar.
 
 > **Beta software.** FlintTrade `v0.0.1` is not production ready and
-> does not provide financial advice. Read [disclaimer.md](../disclaimer.md)
+> does not provide financial advice. Read [DISCLAIMER.md](../DISCLAIMER.md)
 > before connecting a broker or switching to Live mode.
 
 > **One local app, nine workspaces.** The app bar lists Terminal, Testing,
@@ -65,20 +65,20 @@ and depend on no deployment:
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 ```powershell
 # Windows 10/11
 # Run in a normal (non-Administrator) PowerShell window
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
 ```
 
 To read the script before running it, clone the repository and run it from the
 checkout instead:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 bash scripts/install/flinttrade-web-install.sh
 ```
@@ -92,7 +92,7 @@ Use this when you are developing FlintTrade itself. It expects you to supply
 the toolchain yourself: git, Python 3.14+, Node 22.23.4+, `uv` and `pnpm`.
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install
@@ -200,7 +200,7 @@ For step-by-step instructions tailored to each operating system, see:
 Native broker access is **not usable on this unreleased line**: native broker UX stays down on `main`.
 Do not treat catalogue metadata as a working operator path.
 
-The broker list offers Dhan and Kotak Neo. A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+The broker list offers Dhan and Kotak Neo. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
 A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Upstox is not offered in the broker list.
 
@@ -243,8 +243,6 @@ registered static IP, not only orders.
 If the broker refuses a request because it did not come from the registered
 IP, check that you are running FlintTrade on that machine and network.
 
-### Why two layers?
-
 ---
 
 ## 3. First Practice order
@@ -271,7 +269,7 @@ redirect (HTTP 308) to `/demo-app/welcome`.
 | Label | What it means |
 |---|---|
 | **Practice** | Simulated fills, no real money. Mode line: `Practice. Simulated fills, no real money.` Order review: `Confirm places this simulated order.` Review confirm: **Confirm simulation**. Submit labels: **Practice Buy** / **Practice Sell**. |
-| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` A broker session cannot be started from the terminal today. Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409. |
+| **Connected (read)** | Broker status for a native Dhan or Kotak Neo account after a read check succeeds. It is not a session claim, not a Mode, and not in the Mode menu. Broker-connect helper copy may describe that read check as API smoke. For Neo the terminal shows `Read only. Live orders can't be sent to the broker.` |
 | **Live** | Real orders on a live broker session. Mode line: `Live — real-money capable when a broker is Connected. Orders place only on a live session.` Submit label: **Place BUY Order** / **Place SELL Order**. |
 | **Example** | Sample data. The chip reads **Example** for claim `explore`, including **Try with example data**, which has no JWT payload. A JWT whose `mode` is missing or not `explore`, `practice`, or `live` reads **Unavailable**, never Example. The signed-in name is **Guest**. Mode line: `Example data. No broker is connected and no orders are sent.` Welcome and sign-in offer **Try with example data**. Submit labels: **Example Buy** / **Example Sell**. Review confirm: **Continue**. That confirm records a sample fill: `Example order placed`, with an id starting `SAMPLE-`. |
 | **Unavailable** | The session mode could not be confirmed. The chip reads **Unavailable**. Orders stay blocked. Sign in again or reload. |
@@ -281,8 +279,6 @@ label plus `mode. Open the mode menu.` Choose **Practice** for simulated
 fills. Choosing **Practice** opens Setup and does not
 call `POST /v1/auth/mode` while the signed-in name is **Guest**.
 A Live session downgrades with that route. **Connected (read)** is not in the Mode menu.
-A broker session cannot be started from the terminal today.
-Broker-account writes return HTTP 503 and native HTTP reads return HTTP 409.
 Choose **Live** only when the item is enabled. Opening the menu
 does not open the Live dialog. The first eligible Live choice opens
 **Turn on Live** with the line `Orders will be sent from this computer through your broker account. Losses from your own strategy or automation aren't covered by the exchange grievance process.`
@@ -300,7 +296,7 @@ this order:
 - `Enrol 2FA and connect a broker`: the authenticator is not enrolled, or the
   desk reports no broker connection. Either gap is enough for this one reason.
   The connect half is the shipped label, not an available connection action.
-  A broker session cannot be started from the terminal today. When the
+  When the
   authenticator is not enrolled, including after **Later** on
   **Two-factor authentication**, **Enrol authenticator in Settings** links
   to Settings → Security (`/settings#security`). The Live switch does not
@@ -858,7 +854,7 @@ block result is red and keeps the order button disabled. A warning is amber
 and keeps it enabled. **+N** opens the rest of the list, each row prefixed by
 its source. The server refuses a blocked order with HTTP 400
 `order_rule_blocked`, or HTTP 429 when an order-rate window is full. See
-[API error responses](API.md#8-error-responses).
+[API error responses](API.md#7-error-responses).
 
 **Options.** An option order is a limit or stop-limit order. On the Order Pad,
 choosing an option contract moves **MARKET** to **LIMIT** and **SL-M** to
@@ -905,12 +901,19 @@ An option position with no last price is not sent. Square off then reads
 `{symbol}: no last price. Exit now opens a limit ticket.`, and the Exit now
 ticket opens instead.
 
+In Practice, for a position that is not an option, Square off, Exit all and
+the row **Close** send a **MARKET** exit. With no live price, the server
+refuses that exit with HTTP 400 `No live price for {symbol}. Use a limit exit.` Square off
+shows the refusal with a **Limit exit** button, and Exit all lists it on the
+refused position's row with the same button. The row **Close** shows it on a
+full-width line under the position, with no notification. The Practice
+review dialog also shows the refusal. **Limit exit** opens the exit ticket as
+**LIMIT** for the full open quantity, with the price empty.
+
 In Practice, an exit that only reduces a position fills at once at the last
-price when that price is within its limit. It does not need tick capture.
-When tick capture is off and the last price is outside the limit, the exit is
-refused with HTTP 400 `The last price is outside the limit.` A new Practice
-**LIMIT** or stop order still needs tick capture, and without it is HTTP 503
-`Practice LIMIT and stop orders require tick capture to be running`.
+price when that price is within its limit. When the last price is outside the
+limit, the exit is refused with HTTP 400 `The last price is outside the limit.`
+A new Practice **LIMIT** or stop order returns 503.
 
 **Stop-loss and target.** A Live bracket goes out as separate orders through
 `POST /api/v1/orders/bracket`: the entry plus exactly one stop-loss or one
@@ -941,19 +944,26 @@ Entering both SL and Target is refused with `Not placed. Use SL or Target, not b
 5. Set Quantity to 1 lot. After you select the future, Order Pad
    auto-fills Quantity from that instrument's current lot size. Do
    not type a remembered number. Learn Glossary follows the loaded instrument master
-   rather than fixed example figures. A quantity that is not a whole number of lots is refused once, inline: `Quantity must be a multiple of the lot size (N).` `N` is that contract's lot. If the lot is not verified, the pad shows one line: `Not placed. The lot size for <name> isn't verified.` `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. Quick Trade shows `The lot size for <name> isn't verified.` and keeps Buy and Sell disabled. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap, with HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. The line is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when the lot size is known, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the broker sends no `freeze_qty`. Above one of them, the pad shows one line under Quantity, `Max per order for {symbol} may be {freeze} qty. Split if the broker rejects.`, and the order continues. `{symbol}` is that index. `{freeze}` is that value. Choose **MARKET**. Side = **BUY**.
+   rather than fixed example figures. A quantity that is not a whole number of lots is refused once, inline: `Quantity must be a multiple of the lot size (N).` `N` is that contract's lot. If the lot is not verified, the pad shows one line: `Not placed. The lot size for <name> isn't verified.` `<name>` is the underlying, for example NIFTY for NIFTY 24500 CE. Quick Trade shows `The lot size for <name> isn't verified.` and keeps Buy and Sell disabled. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap, with HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. The line is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when the lot size is known, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse an order above the cap the same way when the broker sends no `freeze_qty`, in Live and Practice. They are compared with the quantity in units, so with a lot of 20, 1,000 is 50 lots. For example, `Max 1,000 per order for SENSEX. Place smaller orders.` Choose **MARKET**. Side = **BUY**.
    The rule line below the quantity line reads `Market orders fill within 3% of the last price.` and Place stays enabled.
 6. Click **Practice Buy** and confirm the review (**Confirm simulation**).
-   A Practice market order fills at once at the last price, so the
+   A Practice market order fills at once when a live price is available, so the
    sandbox order appears in the **Positions** widget immediately; the
-   **Orders** widget shows it as filled (simulated). A **LIMIT** order
+   **Orders** widget shows it as filled (simulated). With no live price, the
+   market order is refused and nothing fills: `No live price for {symbol}. Market orders need a live price from a connected broker.`
+   A market order priced from the last price while no broker is connected is
+   refused with `No live price for {symbol}. Connect a broker.` A market exit
+   with no live price is refused too. A **LIMIT** order
    waits until a live tick reaches its price. **Example Buy** on
    example data opens the example review (`Example only. Nothing is sent to a broker and no order is placed.`).
    **Continue** records a sample fill on this pad: `Example order placed`,
    with an id starting `SAMPLE-`. That fill stays on the pad and does not
    call the order API.
 7. Close the position from the Positions widget. Practice square-off
-   posts an opposite order to `POST /api/v1/orders/place`. Confirm your
+   posts an opposite order to `POST /api/v1/orders/place`. If a Practice
+   **MARKET** exit has no live price, it is refused with
+   `No live price for {symbol}. Use a limit exit.`, and **Limit exit** opens
+   the exit ticket as **LIMIT** for the full open quantity. Confirm your
    simulated P&L is recorded in the **P&L Monitor** widget. Settings →
    Practice changes virtual capital and square-off times. It does not
    place an order.
@@ -962,7 +972,7 @@ If the reply to an order is lost, see [When an order's status is unknown](#order
 
 A Practice order is admitted before the sandbox. When Practice itself is Down, a new order is refused with **Not placed. Decision model is down. Start it from Status.** and nothing is filled. A close that only reduces an open position is still admitted, and the Practice sandbox can fill it. While the decision model is not Ready, Positions and the Practice Order Pad show **Exit requested. Check Positions and Orders for the result.** Exit-all shows **Exit-all requested. Check positions and orders for the outcome.** A second exit on that contract, while one of yours is still unfilled, is refused with `Not placed. An exit for SYMBOL is already pending. Wait for it to fill, or cancel it and try again.` and the row shows **Exit pending**. The label is the symbol, or **this contract** when the symbol is empty. The desk chip follows the current mode. When Practice can admit, the Practice chip shows **Ready** or **Degraded** from the managed decision-model process and does not read **Down**. **Not qualified for Live** is the tooltip, not a Down label. Until a stop or a start is confirmed, the chip says **Checking** and the popover says **Checking decision model…**. When admission allows the quantity, the path is front-end → JWT guard → mode guard → `Laya.admit` → FlintTrade sandbox → simulated fill → REST refresh of Positions and Orders. No real money moved. A refusal or a quantity clamp stops before the sandbox. Example Buy never enters that path. Restoring a Practice backup marks those fills **Restored** (tooltip **Restored from backup. Not sent to a broker or checked by the decision model.**). Performance shows **Excludes N restored fills** when N is at least 1, and hides that line when N is 0.
 
-**Estimated charges.** Every Practice fill runs through the same Indian statutory calculator the backtest uses: STT, the exchange transaction charge, the SEBI fee, stamp duty, and GST. The shared table records the exchange and the date each rate took effect. Brokerage is not in that table. Practice has no broker contract rate, so a fill never says Brokerage. The fill shows one line, `Charges ₹X (estimated)`, on its own line under the price. It expands to STT, the exchange transaction named from that fill (`NSE transaction` or `BSE transaction`), the SEBI fee, stamp duty, and GST. The `Simulated at last close` tag stays on its own line.
+**Estimated charges.** Every Practice fill runs through the same Indian statutory calculator the backtest uses: STT, the exchange transaction charge, the SEBI fee, stamp duty, and GST. The shared table records the exchange and the date each rate took effect. Brokerage is not in that table. Practice has no broker contract rate, so a fill never says Brokerage. The fill shows one line, `Charges ₹X (estimated)`, on its own line under the price. It expands to STT, the exchange transaction named from that fill (`NSE transaction` or `BSE transaction`), the SEBI fee, stamp duty, and GST. Market orders on stocks and futures fill at the live price. With no live price, a market order is refused and nothing fills. Limit and stop orders return 503.
 
 Positions and Performance show net P&L. Gross P&L and the charges total sit in the tooltip only. Home and Invest subtract those estimated charges from net worth. In Practice the source line reads `Practice account, after estimated charges`. Net worth is ledger cash, including blocked margin, plus holdings at market value, plus each open position's contribution (options at signed market value, futures at unrealised P&L), minus those charges. Opening a future does not add its notional.
 
@@ -1013,7 +1023,7 @@ With example data, Terminal → Scalper, **Buy CE**, **Sell**, and **1-CLICK**
 stay off, as Settings → Telegram
 **Test Send** stays off on example data. They never open Confirm Order and never place.
 Helper: `Orders are blocked for Example. Switch to Practice or Live with a broker connected to trade.` **1-CLICK**
-stays OFF and disabled; its title is `One-click is unavailable for Example`. Sample quote preview is allowed; there is no Confirm
+stays OFF and disabled, with the title `One-click is unavailable in Example.` Sample quote preview is allowed; there is no Confirm
 BUY / Confirm SELL chrome. Practice and Live open Confirm only
 when the Mode allows it and a gateway is configured. The
 backend refuses an example-data order if the UI slips.
@@ -1046,13 +1056,11 @@ A Bracket can show each leg on its own. In Orders, a Bracket whose entry was pla
 
 ### Learn → Practice Trading
 
-The tab explains: “Practice is built in. Open the Trade desk and place a
-simulated order, no broker needed.” Choose **Practice** from the Mode menu,
+The tab explains: “Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.” Choose **Practice** from the Mode menu,
 then use **Open Trade desk**. That link opens `/trade`, which opens Terminal, and preserves the selected
 Mode; it does not silently switch to Practice or Live. Use the Order Pad to
 place a simulated order, then review simulated orders, positions and P&L.
-Practice uses virtual funds, and simulated fills do not guarantee the same
-results in Live trading. Broker sandbox setup is not a prerequisite.
+Simulated fills do not guarantee the same results in Live trading.
 
 Under `/learn` → Glossary → Lot Size, the index-lot line follows the loaded
 instrument master, with contract expiry months where available. When a
@@ -1106,7 +1114,7 @@ software safeguards, prompts, and recovery controls in a local setup.
 - [ ] Daily P&L pause and hard-stop percentages are configured in Settings → Risk.
 
 - [ ] You have read the risk and user-responsibility notes in
-      [disclaimer.md](../disclaimer.md).
+      [DISCLAIMER.md](../DISCLAIMER.md).
 
 - [ ] You get a static IP and register it with your broker. See
       [Broker static IP](#broker-static-ip).
@@ -2437,6 +2445,28 @@ as a toast.
 
 ### Front-end shows stale prices
 
+The ticker chip reads **Stale ·** and the age of the last quote, for example
+`Stale · 12s`, and is muted when the last quote is too old. Check in this order:
+
+1. **Mode.** Example data always reads **Example**. It is sample data and is
+   never stale.
+2. **Backend.** Run `python scripts/ft.py status`, or `flinttrade-web status`
+   after a one-line install. A running backend prints
+   `API: responding on http://127.0.0.1:5100`. When it prints
+   `API: not responding on port 5100`, start it with
+   `python scripts/ft.py start`.
+3. **Chip.** **Live** is the WebSocket feed. **Delayed** is the REST fallback.
+   **Stale** is no fresh quote from either. **Unknown** is an unavailable
+   session. `No live feed (Practice)` is Practice with no feed.
+4. **Last close.** `Last close prices · Connect a broker for live prices →`
+   shows when neither the WebSocket nor a fresh REST fallback is producing
+   quotes. The link opens `/settings#brokers` and does not start a broker
+   session.
+5. **Market.** The TopBar Market chip reads `Market closed · opens 09:15` when
+   the cash session is closed.
+
+A **Stale** price is not a current price. Treat it as the last quote received.
+
 ### "Cannot find module '@/...'"
 
 The path alias `@` → `packages/apps/terminal/src/` is configured in
@@ -2465,7 +2495,7 @@ broker snapshot. Change it on the broker platform, not in FlintTrade.
 - **Question issue template:** for focused usage questions and setup help.
 - **GitHub Issues:** for bugs and feature requests (use the templates in
   `.github/ISSUE_TEMPLATE/`).
-- **security.md:** for security issues (private disclosure via GitHub
+- **SECURITY.md:** for security issues (private disclosure via GitHub
   Security Advisories).
 
 If your issue requires a backend log, attach the relevant lines from the
@@ -2519,12 +2549,12 @@ rather than the script. Fetch the same uninstaller straight from GitHub:
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 ```powershell
 # Windows 10/11
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.ps1 | iex
 ```
 
 Or, from a clone or from the managed source checkout

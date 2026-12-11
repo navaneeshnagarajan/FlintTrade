@@ -1,7 +1,7 @@
 """CI guard: the public site domain has exactly one authority.
 
 The maintainer moves the public domain from time to time. The literal URL cannot
-be abstracted away — a reader runs ``curl … | bash`` from readme.md *before*
+be abstracted away — a reader runs ``curl … | bash`` from README.md *before*
 cloning, so the domain has to be spelled out — which is why it ended up
 hardcoded in more than twenty tracked files.
 
@@ -18,6 +18,8 @@ behind in the one file nobody grepped.
 """
 
 from __future__ import annotations
+
+from flinttrade_core.repository import REPO_SLUG
 
 import importlib.util
 import subprocess
@@ -97,13 +99,13 @@ def test_consistency_script_exits_zero(checker: ModuleType) -> None:
 def test_a_stale_domain_anywhere_fails_the_check(checker: ModuleType) -> None:
     """Mutating one file's domain must be caught — by absence and by the stale literal.
 
-    This is the guard's own regression test: it mutates readme.md's text in memory
+    This is the guard's own regression test: it mutates README.md's text in memory
     (never on disk) and asserts both detection paths fire, so the check cannot rot
     into one that passes whatever the tree says.
     """
     site_url = checker.read_site_url(ROOT)
     host = checker.site_host(site_url)
-    mutated = (ROOT / "readme.md").read_text(encoding="utf-8").replace(host, "stale.example")
+    mutated = (ROOT / "README.md").read_text(encoding="utf-8").replace(host, "stale.example")
 
     assert site_url not in mutated, "the mutation must remove every canonical mention"
 
@@ -124,7 +126,7 @@ def test_legitimate_neighbouring_hosts_are_not_flagged(checker: ModuleType) -> N
     """
     host = checker.site_host(checker.read_site_url(ROOT))
     text = (
-        "git clone https://github.com/navaneeshnagarajan/FlintTrade.git\n"
+        f"git clone https://github.com/{REPO_SLUG}.git\n"
         "open http://127.0.0.1:5100\n"
         f"curl -fsSL https://{host}/web-install.sh | bash\n"
         "Further reading: https://example.com/some-article\n"
@@ -210,7 +212,7 @@ def test_rewrite_target_list_covers_every_documented_surface(checker: ModuleType
 
     assert len(listed) == len(checker.SITE_URL_FILES), "SITE_URL_FILES has duplicates"
     for required in (
-        "readme.md",
+        "README.md",
         "docs/USER_GUIDE.md",
         "docs/DESKTOP.md",
         "docs/setup/windows.md",

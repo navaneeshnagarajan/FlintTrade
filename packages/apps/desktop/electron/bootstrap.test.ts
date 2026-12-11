@@ -19,6 +19,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import {
+  ACCEPTED_REPOSITORY_IDENTITIES,
+  REPO_ARCHIVE_ROOT,
+  REPO_GIT_URL,
+  repositoryGitUrl,
+} from "../../../core/design-system/src/repository";
 import { build } from "esbuild";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
@@ -154,7 +160,7 @@ async function writeRepositoryShape(
   root: string,
   git: boolean,
   platform: "darwin" | "win32" = "darwin",
-  origin = "https://github.com/navaneeshnagarajan/FlintTrade.git",
+  origin = REPO_GIT_URL,
 ): Promise<void> {
   await mkdir(path.join(root, "packages", "apps", "terminal"), { recursive: true });
   if (git) {
@@ -384,6 +390,7 @@ interface FixtureOptions {
   gitAvailable?: boolean;
   gitCloneFailure?: boolean;
   realGitInspection?: boolean;
+  remoteSetUrlFailure?: boolean;
   gitOrigin?: string;
   realGitSwapFilter?: boolean;
   holdPythonSync?: boolean;
@@ -413,6 +420,7 @@ interface FixtureOptions {
 }
 
 async function fixture(options: FixtureOptions = {}) {
+  const originState = { url: options.gitOrigin ?? REPO_GIT_URL };
   const root = await mkdtemp(path.join(tmpdir(), "flinttrade-bootstrap-test-"));
   scratchRoots.push(root);
   const sourceRoot = path.join(root, "source");
@@ -538,7 +546,7 @@ async function fixture(options: FixtureOptions = {}) {
             run(["init", "--initial-branch=main"]);
             run(["add", "--", "."]);
             run(["-c", "user.name=FlintTrade Test", "-c", "user.email=flinttrade@example.invalid", "commit", "-m", "fixture"]);
-            run(["remote", "add", "origin", options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git"]);
+            run(["remote", "add", "origin", originState.url]);
             run(["config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"]);
             run(["config", "remote.origin.tagOpt", "--no-tags"]);
             run(["config", "branch.main.remote", "origin"]);
@@ -552,9 +560,16 @@ async function fixture(options: FixtureOptions = {}) {
               candidate,
               true,
               platform,
-              options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git",
+              originState.url,
             );
           }
+          return { contained: true, exitCode: 0, stderr: "", stdout: "" };
+        }
+        if (invocation.command === "git" && invocation.args[0] === "remote" && invocation.args[1] === "set-url") {
+          if (options.remoteSetUrlFailure) {
+            return { contained: true, exitCode: 1, stderr: "could not set remote", stdout: "" };
+          }
+          originState.url = invocation.args[3]!;
           return { contained: true, exitCode: 0, stderr: "", stdout: "" };
         }
         const gitOperationIndex = path.basename(invocation.command) === "git"
@@ -600,7 +615,7 @@ async function fixture(options: FixtureOptions = {}) {
             ["core.filemode", String(platform !== "win32")],
             ["core.bare", "false"],
             ["core.logallrefupdates", "true"],
-            ["remote.origin.url", options.gitOrigin ?? "https://github.com/navaneeshnagarajan/FlintTrade.git"],
+            ["remote.origin.url", originState.url],
             ["remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"],
             ["remote.origin.tagopt", "--no-tags"],
             ["branch.main.remote", "origin"],
@@ -988,6 +1003,7 @@ async function fixture(options: FixtureOptions = {}) {
     downloads,
     extractionDestinations,
     gitExploitCanary,
+    originState,
     releaseLockCleanup,
     releasePythonSync: releasePythonSync!,
     root,
@@ -1162,7 +1178,7 @@ describe("first-run source bootstrap", () => {
     const result = await test.controller.start();
 
     expect(result).toMatchObject({ ok: true, provenance: "github-archive", revision });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
     expect(test.downloads.some((url) => url.endsWith("/main.zip"))).toBe(false);
     const marker = JSON.parse(await readFile(path.join(test.activeSource, BOOTSTRAP_MARKER), "utf8"));
     expect(marker).toMatchObject({ provenance: "github-archive", revision });
@@ -1209,7 +1225,7 @@ describe("first-run source bootstrap", () => {
       provenance: "github-archive",
       revision,
     });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
   });
 
   it("falls back to archive acquisition on Windows when Git is unavailable", async () => {
@@ -1220,7 +1236,7 @@ describe("first-run source bootstrap", () => {
       provenance: "github-archive",
       revision,
     });
-    expect(test.downloads).toContain(`https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip/${revision}`);
+    expect(test.downloads).toContain(`${REPO_ARCHIVE_ROOT}/${revision}`);
     expect(await exists(test.activeSource)).toBe(true);
   });
 
@@ -1719,6 +1735,27 @@ describe("first-run source bootstrap", () => {
     await writeFile(packagePath, JSON.stringify(packageMetadata));
 
     await expect(test.controller.start()).resolves.toMatchObject({ ok: true, revision });
+  });
+
+  it("keeps the previous-origin marker when moving the git remote fails", async () => {
+    const previous = ACCEPTED_REPOSITORY_IDENTITIES.find((entry) => repositoryGitUrl(entry) !== REPO_GIT_URL);
+    if (!previous) throw new Error("previous repository owner is missing");
+    const previousGit = repositoryGitUrl(previous);
+    const test = await fixture({ remoteSetUrlFailure: true });
+    await expect(test.controller.start()).resolves.toMatchObject({ ok: true });
+    const markerFile = path.join(test.activeSource, ".git", BOOTSTRAP_MARKER);
+    const marker = JSON.parse(await readFile(markerFile, "utf8"));
+    marker.repository = previousGit;
+    await writeFile(markerFile, JSON.stringify(marker));
+    test.originState.url = previousGit;
+    const before = await readFile(markerFile, "utf8");
+
+    await expect(test.controller.start()).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining("could not be moved to the current repository"),
+    });
+
+    expect(await readFile(markerFile, "utf8")).toBe(before);
   });
 
   it("boots a valid legacy marker so the source updater can rebuild it", async () => {

@@ -1,5 +1,5 @@
 /**
- * ChangelogViewer — In-app modal that renders the project changelog.md.
+ * ChangelogViewer — In-app modal that renders the project CHANGELOG.md.
  *
  * Parses the markdown into navigable sections keyed by version heading.
  * Highlights the latest version with a "New in v0.x" banner.
@@ -26,6 +26,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { REPO_URL } from "@flinttrade/design-system/repository";
 import {
   Dialog,
   DialogContent,
@@ -72,7 +73,7 @@ export interface ChangelogSection {
 }
 
 /**
- * Splits changelog.md content into per-version sections.
+ * Splits CHANGELOG.md content into per-version sections.
  * Recognises "## [Version]" and "## [Unreleased]" headings.
  */
 export function parseChangelog(content: string): ChangelogSection[] {
@@ -300,7 +301,7 @@ function SectionAccordion({ section, defaultOpen }: SectionAccordionProps) {
 
 async function fetchChangelog(): Promise<string> {
   // In development, Vite serves files from publicDir or via the dev server.
-  // changelog.md is at the repo root — we expose it via a custom endpoint.
+  // CHANGELOG.md is at the repo root — we expose it via a custom endpoint.
   const res = await fetch("/ft-api/v1/changelog");
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.text();
@@ -452,12 +453,12 @@ export default function ChangelogViewer({
           <p className="text-xs text-text-muted">
             Full history at{" "}
             <a
-              href="https://github.com/navaneeshnagarajan/FlintTrade/blob/main/changelog.md"
+              href={`${REPO_URL}/blob/main/CHANGELOG.md`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-accent hover:underline"
             >
-              changelog.md
+              CHANGELOG.md
             </a>
           </p>
           <Button

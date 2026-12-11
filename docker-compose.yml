@@ -114,7 +114,7 @@ services:
     command: >
       sh -c "if command -v corepack >/dev/null 2>&1; then corepack enable; fi;
              if command -v pnpm >/dev/null 2>&1; then PNPM='pnpm';
-             else PNPM='npx --yes pnpm@10.34.5'; fi;
+             else PNPM='npx --yes pnpm@'$$(sed -n 's/.*packageManager[^p]*pnpm@\([0-9][0-9.]*\).*/\1/p' package.json); fi;
              $$PNPM install --frozen-lockfile &&
              $$PNPM --dir packages/apps/terminal run build"
     environment:

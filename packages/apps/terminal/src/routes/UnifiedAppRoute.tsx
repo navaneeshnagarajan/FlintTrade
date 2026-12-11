@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
 import { executionScopeLine } from "@/lib/executionScopeLine";
 import { KillSwitchPill } from "./TerminalRoute";
+import { TicketCloseWatcher, ticketOpenerFrom } from "@/lib/ticketClosed";
 import { InstrumentLinks } from "@/chrome/InstrumentLinks";
 import { PracticeLaterSetup } from "./SetupAccountRoute";
 
@@ -58,6 +59,13 @@ export default function UnifiedAppRoute({ app, active = true }: { app: AppId; ac
   const [model, setModel] = useState(initial.model);
   const modelRef = useRef(model);
   modelRef.current = model;
+  const [ticketWatcher] = useState(() => new TicketCloseWatcher());
+  useEffect(() => {
+    const stopWatching = ticketWatcher.observe(model);
+    return () => {
+      stopWatching();
+    };
+  }, [model, ticketWatcher]);
   const [error, setError] = useState(initial.error);
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
@@ -118,7 +126,10 @@ export default function UnifiedAppRoute({ app, active = true }: { app: AppId; ac
     const current = modelRef.current;
     const api = createWorkspaceApi(() => current, setModel);
     const meta = APP_WIDGETS.find(w => w.id === id)!;
-    if (id === "orderpad" && api.retargetOrderPad(request.props ?? {}, request.title)) return;
+    if (id === "orderpad" && api.retargetOrderPad(request.props ?? {}, request.title)) {
+      ticketWatcher.opened(ticketOpenerFrom(request), current);
+      return;
+    }
     // Protect configuration/security and complete route forms from duplicate owners.
     const existing = panels(current).find(tab => tab.getComponent() === id);
     if (existing && ["preferences", "research", "investments", "learning", "run-control", "broker-roles", "ai-centre"].includes(id)) {
@@ -126,7 +137,8 @@ export default function UnifiedAppRoute({ app, active = true }: { app: AppId; ac
       return;
     }
     api.addPanel({ id: `${app}:${id}:${crypto.randomUUID()}`, component: id, title: request.title ?? meta.name, params: { channel: "none", ...request.props } });
-  }, [app]);
+    if (id === "orderpad") ticketWatcher.opened(ticketOpenerFrom(request), current);
+  }, [app, ticketWatcher]);
   useEffect(() => {
     if (!active) return;
     const request = (location.state as { openWidget?: WidgetRequest } | null)?.openWidget;

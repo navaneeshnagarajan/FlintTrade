@@ -52,6 +52,16 @@ const windowsSupervisor = path.resolve(
 );
 const electronBundler = path.resolve(import.meta.dirname, "..", "scripts", "bundle-electron.mjs");
 const desktopPackage = path.resolve(import.meta.dirname, "..", "package.json");
+const rootPackage = path.resolve(import.meta.dirname, "..", "..", "..", "..", "package.json");
+const pinnedPackageManager = (JSON.parse(readFileSync(rootPackage, "utf8")) as { packageManager: string })
+  .packageManager;
+const pinnedPnpmVersion = /^pnpm@(\d+\.\d+\.\d+)\+/.exec(pinnedPackageManager)?.[1] ?? "";
+
+function writeFixtureFile(target: string, required: string): void {
+  const contents =
+    required === "package.json" ? `${JSON.stringify({ packageManager: pinnedPackageManager })}\n` : "{}\n";
+  writeFileSync(target, contents);
+}
 
 describe("packaged bootstrap entrypoints", () => {
   const inheritedUmask = process.umask(0o077);
@@ -100,7 +110,7 @@ describe("packaged bootstrap entrypoints", () => {
         ]) {
           const target = path.join(candidate, required);
           mkdirSync(path.dirname(target), { recursive: true });
-          writeFileSync(target, "{}\n");
+          writeFixtureFile(target, required);
         }
         const staleEnvironmentFile = path.join(candidate, ".venv", "stale");
         mkdirSync(path.dirname(staleEnvironmentFile), { recursive: true });
@@ -335,7 +345,7 @@ exit 0
         ]) {
           const target = path.join(candidate, required);
           mkdirSync(path.dirname(target), { recursive: true });
-          writeFileSync(target, "{}\n");
+          writeFixtureFile(target, required);
         }
         const staleEnvironmentFile = path.join(candidate, ".venv", "stale");
         mkdirSync(path.dirname(staleEnvironmentFile), { recursive: true });
@@ -791,7 +801,7 @@ exit /b 0
         ]) {
           const target = path.join(candidate, required);
           mkdirSync(path.dirname(target), { recursive: true });
-          writeFileSync(target, "{}\n");
+          writeFixtureFile(target, required);
         }
         mkdirSync(outside, { recursive: true });
         const sentinel = path.join(outside, "sentinel");
@@ -1107,7 +1117,7 @@ exit /b 0
       ]) {
         const target = path.join(candidate, required);
         mkdirSync(path.dirname(target), { recursive: true });
-        writeFileSync(target, "{}\n");
+        writeFixtureFile(target, required);
       }
       mkdirSync(outside, { recursive: true });
 
@@ -1211,6 +1221,27 @@ exit 0
     }
   });
 
+  it.skipIf(process.platform === "win32")(
+    "refuses a candidate whose package.json has no packageManager pin",
+    () => {
+      const root = realpathSync(mkdtempSync(path.join(tmpdir(), "flinttrade-bootstrap-no-pnpm-pin-")));
+      try {
+        const candidate = path.join(root, "candidate");
+        mkdirSync(candidate, { recursive: true });
+        writeFileSync(path.join(candidate, "package.json"), "{}\n");
+        const result = spawnSync(
+          "/bin/sh",
+          [posixScript, candidate, "/usr/bin/uv", "/usr/bin/node", "/usr/bin/pnpm", path.join(root, "tools"), pinnedPnpmVersion],
+          { encoding: "utf8" },
+        );
+        expect(result.status, result.stderr).toBe(66);
+        expect(result.stderr).toContain("requires the pnpm pinned in package.json packageManager (), got");
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    },
+  );
+
   it("uses frozen locks, exact pnpm and no privileged or remote-script execution", () => {
     const posix = readFileSync(posixScript, "utf8");
     const powershell = readFileSync(powershellScript, "utf8");
@@ -1221,7 +1252,10 @@ exit 0
       expect(powershell).toContain(argument);
     }
     expect(powershell).toContain('"flinttrade-ticks",');
-    expect(combined).toContain("pnpm 12.11.2");
+    expect(pinnedPnpmVersion).not.toBe("");
+    expect(posix).toContain(`Installing pnpm %s dependencies\\n' "$pinned_pnpm_version"`);
+    expect(powershell).toContain("Installing pnpm $pinnedPnpmVersion dependencies");
+    expect(combined).toContain("package.json packageManager");
     expect(combined).toContain("--frozen-lockfile");
     expect(combined).not.toContain("CorepackJs");
     expect(combined).toContain("UV_CACHE_DIR");

@@ -1,6 +1,15 @@
 # FlintTrade on Linux (Ubuntu/Debian)
 
-## One-line install (recommended — no prerequisites)
+## Contents
+
+- [One-line install (recommended, no prerequisites)](#one-line-install-recommended-no-prerequisites)
+- [Uninstall](#uninstall)
+- [Electron installer status](#electron-installer-status)
+- [Manual `.AppImage` download](#manual-appimage-download)
+- [Source development](#source-development)
+- [Server services (advanced)](#server-services-advanced)
+
+## One-line install (recommended, no prerequisites)
 
 The web-app installer needs nothing pre-installed: no Python, no Node, no git
 and no make.
@@ -26,13 +35,13 @@ your shell as an error page. This form fetches the same script straight from
 GitHub and depends on no deployment:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 To read the script before running it, clone the repository and run the file:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 bash scripts/install/flinttrade-web-install.sh
 ```
@@ -57,7 +66,7 @@ If the site is unreachable, fetch the same uninstaller straight from GitHub —
 the hosted URL is only a redirect to it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-uninstall.sh | bash
 ```
 
 Or run the same script from a clone or from the managed source checkout
@@ -91,7 +100,7 @@ survives launch — the launch log is at
 [`scripts/install/`](../../scripts/install/) — read it before piping to a
 shell if that is your policy (it should be). If the site is unreachable, run it
 repo-direct with
-`curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
+`curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-install.sh | bash`.
 
 ## Manual `.AppImage` download
 
@@ -112,21 +121,21 @@ same two targets. Generated packages live under
 
 ## Source development
 
-Requires Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm 10.34.5, Git, and
+Requires Python `>=3.14`, Node.js `>=22.23.4`, `uv`, pnpm, Git, and
 optionally Rust for `core/ticks`. Those floors come from `[requirements]` in
 `flint.toml`, which is the single source of truth for them. Ubuntu releases
 before 26.04 do not ship Python 3.14 — use Ubuntu 26.04, or the one-line
 installer, which provisions its own interpreter.
 
-pnpm is pinned in the root `package.json` `packageManager` field, so install it
-directly (`npm install -g pnpm@10.34.5`) — Corepack still works if your Node
-bundles it, but Node dropped Corepack in 25.0.0, so it is an optional
-accelerator rather than a prerequisite.
+The pnpm version is the one in the `packageManager` field of the root
+`package.json`. Install that version directly with
+`npm install -g pnpm@<version>`. Corepack also works if your Node bundles it.
+Node dropped Corepack in 25.0.0, so it is optional.
 
 To run the built web app from source:
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install

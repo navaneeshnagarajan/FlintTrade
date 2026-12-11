@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { githubUrlForDocsSlug } from './repo-source-links';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 const REPO_ROOT = resolve(process.cwd(), '..', '..', '..');
 const SITE_ROOT = process.cwd();
 
@@ -24,22 +26,22 @@ describe('generated docs content', () => {
   it('rewrites DESKTOP.md source links to GitHub instead of /docs/... routes', () => {
     const generated = readFileSync(join(SITE_ROOT, 'content/docs/desktop.mdx'), 'utf8');
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     );
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
     );
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/electron',
+      `${REPO_URL}/tree/main/packages/apps/desktop/electron`,
     );
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/splash',
+      `${REPO_URL}/tree/main/packages/apps/desktop/splash`,
     );
     expect(generated).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/resources/bootstrap',
+      `${REPO_URL}/tree/main/packages/apps/desktop/resources/bootstrap`,
     );
     expect(generated).not.toContain('](../scripts/install/)');
     expect(generated).not.toContain('](/docs/scripts/install');
@@ -52,24 +54,24 @@ describe('generated docs content', () => {
       readFileSync(join(SITE_ROOT, 'src/generated/repo-source-links.json'), 'utf8'),
     ) as Record<string, string>;
     expect(recorded['scripts/install']).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
     expect(recorded['packaging/desktop_backend.py']).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     );
     expect(recorded['.github/workflows/desktop-release.yml']).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
     );
   });
 });
 
 describe('githubUrlForDocsSlug', () => {
   const links = {
-    'scripts/install': 'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+    'scripts/install': `${REPO_URL}/tree/main/scripts/install`,
     'packaging/desktop_backend.py':
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     '.github/workflows/desktop-release.yml':
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
   };
 
   it('redirects the leftover /docs/<repo-path> slugs to GitHub', () => {

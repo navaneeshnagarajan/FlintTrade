@@ -54,25 +54,26 @@ def test_github_workflows_do_not_reference_pre_restructure_paths() -> None:
     assert offenders == []
 
 
-def test_root_documents_use_restructure_lowercase_names() -> None:
-    """Commit 1 renames root documentation files to lowercase names."""
+def test_root_community_files_use_uppercase_names() -> None:
+    """Root community files use the uppercase names GitHub and most repos use."""
     tracked = set(
         subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).splitlines()
     )
     expected = {
-        "readme.md",
-        "changelog.md",
-        "contributing.md",
-        "code-of-conduct.md",
-        "security.md",
-        "notice",
-    }
-    forbidden = {
         "README.md",
         "CHANGELOG.md",
         "CONTRIBUTING.md",
         "CODE_OF_CONDUCT.md",
         "SECURITY.md",
+        "notice",
+    }
+    forbidden = {
+        "readme.md",
+        "changelog.md",
+        "contributing.md",
+        "code-of-conduct.md",
+        "security.md",
+        ".github/CODE_OF_CONDUCT.md",
         "NOTICE",
     }
 
@@ -112,10 +113,10 @@ def test_runtime_code_does_not_use_pre_restructure_repo_paths() -> None:
     forbidden = {
         "packages/terminal",
         "packages/backtest-engine",
-        "CHANGELOG.md",
-        "CONTRIBUTING.md",
-        "SECURITY.md",
-        "CODE_OF_CONDUCT.md",
+        "changelog.md",
+        "contributing.md",
+        "security.md",
+        "code-of-conduct.md",
     }
     offenders: list[str] = []
     for production_root in production_roots:
@@ -917,6 +918,10 @@ def test_version_scripts_enforce_strict_release_semver_and_truthful_channel_copy
         assert tag_pattern.fullmatch(tag) is None, tag
 
     disclaimer = apply_version["_release_disclaimer"]
+    pre_release = disclaimer("v0.7.0")
+    assert "use Example data and Practice mode" in pre_release
+    assert "use Example data and Practice mode" in disclaimer("v0.7.0-beta.1")
+    assert "use Explore and Practice modes" not in pre_release
     assert "beta prerelease" in disclaimer("v0.7.0-beta.1")
     # Pre-1.0 (0.x) is never labelled stable: SemVer treats 0.x as unstable and
     # FlintTrade marks every 0.x release as a GitHub pre-release.

@@ -1,7 +1,19 @@
 # FlintTrade Architecture
 
-Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
+Native adapter code exists for Dhan, Upstox, Kotak Neo, INDmoney, Groww, and Delta Exchange. The terminal broker list offers Dhan and Kotak Neo. Upstox adapter code exists but is not offered in the UI. A saved account for a broker that is not offered keeps its row, without Reconnect, and shows `<Broker> can't be reconnected. Disconnect to remove it.` Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Live order placement stays disabled unless it is explicitly unlocked and every safety layer passes.
 
+## Contents
+
+- [1. High-level component diagram](#1-high-level-component-diagram)
+- [2. Package dependency graph](#2-package-dependency-graph)
+- [3. Frontend architecture (terminal)](#3-frontend-architecture-terminal)
+- [4. Backend architecture](#4-backend-architecture)
+- [5. Data flow](#5-data-flow)
+- [6. WSGI prefix strip](#6-wsgi-prefix-strip)
+- [7. Configuration architecture](#7-configuration-architecture)
+- [8. Authentication](#8-authentication)
+- [9. Infrastructure and deployment](#9-infrastructure-and-deployment)
+- [10. Where to read more](#10-where-to-read-more)
 
 > Reflects `v0.0.1`. 18 package surfaces (13 Python + 3 apps: React
 > terminal, Electron desktop shell, Next.js site + 1 shared TypeScript
@@ -389,9 +401,7 @@ not go through the write router.
 
 The native account foundation provides immutable transaction contracts, an
 encrypted vault participant, a workspace commit witness and one app-lifetime
-runtime owner. Its coordinator is exercised with synthetic drivers. Production
-native account mutations still return `503` and native HTTP reads still return
-`409`; this foundation does not install a provider driver or complete broker sessions in the terminal.
+runtime owner. Its coordinator is exercised with synthetic drivers. This foundation does not install a provider driver or complete broker sessions in the terminal.
 
 Vault schema 4 retains credential incarnation and operation evidence while
 anchoring the current ledger and audit outbox in an authenticated head digest.
@@ -498,7 +508,7 @@ URL dispatch.
 
 A blueprint at `url_prefix="/v1"` answers `/ft-api/v1/…`:
 
-```
+```text
 External:  GET /ft-api/v1/auth/status
             │
             ▼  (Vite proxy or reverse proxy)
@@ -554,9 +564,14 @@ Lives in a platform-specific workspace directory:
 | Windows | `%APPDATA%/flinttrade/` |
 | Override | `FLINTTRADE_WORKSPACE_DIR`, then `FLINTTRADE_HOME` (in that precedence order) |
 
-`workspace.json` contains:
-
 ### Tier 2: `.env` — advanced dev/server fallback
+
+The backend loads a `.env` file from the source root for contributor dev
+servers and Docker or systemd deployments. Variables already set in the
+environment take precedence (`override=False`), and the desktop app
+(`FLINTTRADE_DESKTOP=1`) skips the file. Start from `.env.example`.
+FlintTrade's own secrets are never read from the environment; they live as
+ACL-hardened files in the workspace directory (see [Backup](setup/backup.md)).
 
 ### How packages read config
 

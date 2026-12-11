@@ -34,9 +34,10 @@ function stripComments(source: string): string {
 }
 
 describe("Slice 1 canonical vocabulary — rendered source guard", () => {
-  it("WelcomeRoute uses simulated testing (not sandbox testing)", () => {
+  it("WelcomeRoute uses the core value and modes lines (not sandbox testing)", () => {
     const src = stripComments(read(welcomePath));
-    expect(src).toMatch(/simulated\s+testing/);
+    expect(src).toContain("BRAND_VALUE_LINE");
+    expect(src).toContain("BRAND_MODES_LINE");
     expect(src).not.toMatch(/sandbox\s+testing/i);
   });
 

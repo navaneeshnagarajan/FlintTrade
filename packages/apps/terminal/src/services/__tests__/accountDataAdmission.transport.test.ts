@@ -68,8 +68,8 @@ const PRACTICE_BOOKS = [
   },
   {
     field: "positions", read: getPositionbook,
-    row: { symbol: "SYNTHETIC", exchange: "NSE", product: "CNC", net_qty: "2", avg_price: "100", realised_pnl: "0", unrealised_pnl: "10", restored: true, price_source: "ltp", price_age_s: "0" },
-    expected: { symbol: "SYNTHETIC", exchange: "NSE", product: "CNC", quantity: 2, averagePrice: 100, ltp: 105, pnl: 10, pnlPercent: 5, restored: true, priceSource: "ltp", priceAgeS: 0 },
+    row: { symbol: "SYNTHETIC", exchange: "NSE", product: "CNC", net_qty: "2", avg_price: "100", realised_pnl: "0", unrealised_pnl: "10", restored: true, price_source: "ltp" },
+    expected: { symbol: "SYNTHETIC", exchange: "NSE", product: "CNC", quantity: 2, averagePrice: 100, ltp: 105, pnl: 10, pnlPercent: 5, restored: true, priceSource: "ltp" },
   },
 ];
 

@@ -2,7 +2,7 @@
 
 > Single-page terminal: FlexLayout workspace with home widgets, tools, routes, and workspace presets.
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** TypeScript + React 19
 
@@ -48,7 +48,7 @@ This package's role in the wider FlintTrade architecture is documented in
 
 ## Contributing
 
-Contributions are welcome. Read [`contributing.md`](../../../contributing.md) at the repo root before opening a pull request.
+Contributions are welcome. Read [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) at the repo root before opening a pull request.
 
 ## License
 

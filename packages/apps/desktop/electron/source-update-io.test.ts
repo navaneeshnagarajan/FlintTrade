@@ -24,6 +24,7 @@ import {
   createSourceUpdaterProvenance,
   createSourceUpdaterRevisionResolver,
 } from "./source-update-io";
+import { REPO_GIT_URL } from "../../../core/design-system/src/repository";
 import type { ActiveSourceIdentity, ExactSourceRevision } from "./source-provenance";
 import type { SourceUpdateEvent } from "./source-updater";
 
@@ -1968,7 +1969,7 @@ describe("source update production I/O", () => {
       expected: {
         archiveOrigin: "https://codeload.github.com",
         branch: "main",
-        gitOrigin: "https://github.com/navaneeshnagarajan/FlintTrade.git",
+        gitOrigin: REPO_GIT_URL,
         packageManager: "pnpm@10.34.5",
         packageName: "flinttrade-monorepo",
         toolchain: { node: "22.23.1", pnpm: "10.34.5", uv: "0.11.16" },
@@ -2025,7 +2026,7 @@ describe("source update production I/O", () => {
       expected: {
         archiveOrigin: "https://codeload.github.com",
         branch: "main",
-        gitOrigin: "https://github.com/navaneeshnagarajan/FlintTrade.git",
+        gitOrigin: REPO_GIT_URL,
         packageManager: "pnpm@10.34.5",
         packageName: "flinttrade-monorepo",
         toolchain: { node: "22.23.1", pnpm: "10.34.5", uv: "0.11.16" },
@@ -2054,7 +2055,7 @@ describe("source update production I/O", () => {
     expect(FLINTTRADE_SOURCE_REPOSITORY).toMatchObject({
       archiveAllowedHosts: ["codeload.github.com"],
       branch: "main",
-      gitOrigin: "https://github.com/navaneeshnagarajan/FlintTrade.git",
+      gitOrigin: REPO_GIT_URL,
       metadataAllowedHosts: ["api.github.com"],
     });
     expect(layout.root).toBeTruthy();

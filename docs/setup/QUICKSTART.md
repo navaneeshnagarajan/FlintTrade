@@ -24,7 +24,7 @@ It provisions a pinned, checksum-verified toolchain (`uv`, Python 3.14, Node
 and pnpm) under `~/.flinttrade/tools`, builds FlintTrade from a managed source
 checkout at `~/.flinttrade/web-src/FlintTrade`, and installs a `flinttrade-web`
 launcher. Open http://127.0.0.1:5100 and complete Setup — no `.env` file is
-required.
+required. To update an existing install, see [Upgrade](upgrade.md).
 
 Uninstalling keeps your workspace and data. Run **one** of these:
 
@@ -53,13 +53,13 @@ the script. Fetch the same files straight from GitHub — swap
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 ```powershell
 # Windows 10/11
 # Run in a normal (non-Administrator) PowerShell window
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
 ```
 
 Or run `scripts/install/flinttrade-web-install.sh` /
@@ -77,7 +77,7 @@ To build and verify the Electron shell locally (these lines run unchanged in
 bash, zsh and Windows PowerShell):
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 pnpm install --frozen-lockfile
 python scripts/ft.py desktop-test
@@ -106,7 +106,7 @@ python scripts/ft.py dev
 
 ## 3. Configure Broker Access
 
-A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Start with
+Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Start with
 Practice. Credentials belong in the encrypted gateway vault.
 
 ## 4. Start and Verify
@@ -114,8 +114,24 @@ Practice. Credentials belong in the encrypted gateway vault.
 Native app users can skip this section. Contributors running from source can
 use:
 
+```bash
+python scripts/ft.py start    # starts the backend on http://127.0.0.1:5100
+python scripts/ft.py status   # run in a second terminal while start is running
+python scripts/ft.py test     # runs the Python tests, then the Rust tick tests if cargo is installed
+```
+
 The same three lines run unchanged in Windows PowerShell. On POSIX,
 `make start`, `make status` and `make test` are aliases for the same targets.
+
+`status` prints the backend address, ports 5100, 5173 and 3000, the workspace
+path and size, and the version. A running backend shows
+`API: responding on http://127.0.0.1:5100`. A stopped one shows
+`API: not responding on port 5100`. `python scripts/ft.py stop` stops the
+backend, or prints why the stop was refused. `python scripts/ft.py test tests/test_public_repo_policy_surface.py`
+runs one test file.
+
+A one-line install has the same targets through its launcher:
+`flinttrade-web start`, `flinttrade-web status`, `flinttrade-web stop`.
 
 ## 5. Run Terminal
 
@@ -155,7 +171,7 @@ python scripts/ft.py start
 
 ## 6. Start Building
 
-Read [`contributing.md`](../../contributing.md) for the contribution flow, then check the [issue tracker](https://github.com/navaneeshnagarajan/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
+Read [`CONTRIBUTING.md`](../../CONTRIBUTING.md) for the contribution flow, then check the [issue tracker](https://github.com/ChurtLabs/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
 
 ---
 

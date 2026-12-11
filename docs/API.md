@@ -1,6 +1,8 @@
 # FlintTrade API Reference
 
-FlintTrade owns the terminal’s authenticated HTTP transport. A broker session cannot be started from the terminal today. Practice mode uses the local sandbox. Broker writes return 503 and broker reads return 409.
+FlintTrade owns the terminal’s authenticated HTTP transport. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
+
+## 1. Base URLs
 
 | Surface | Base URL (production) | Base URL (Vite dev proxy) | Purpose |
 |---|---|---|---|
@@ -76,7 +78,7 @@ body refuses the same way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when `lot_size` is set, and
 the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`.
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the same way when the body has no `freeze_qty`. They are compared with the quantity in units.
 
 When the request sends `X-FlintTrade-Mode` and that value differs from the
 JWT `mode` claim, place, the broker place route, and the extended gated
@@ -530,7 +532,7 @@ The terminal has two development proxy namespaces:
 | Endpoint | Purpose |
 |---|---|
 | `errors` | Front-end error reporting sink. The terminal posts unhandled errors here. |
-| `changelog` | Read the bundled changelog.md programmatically (used by the "What's new" widget). |
+| `changelog` | Read the bundled CHANGELOG.md programmatically (used by the "What's new" widget). |
 
 ### Support diagnostics (`/ft-api/v1/support/*`)
 
@@ -548,7 +550,7 @@ appears in `packages/core/core/src/flinttrade_core/app.py` — search for `regis
 
 ---
 
-## 4. Authentication
+## 3. Authentication
 
 ### JWT (FlintTrade backend)
 
@@ -594,13 +596,12 @@ The public allowlist, method and rule, is exactly:
 | GET | `/v1/docs/search` |
 | GET | `/v1/docs/document` |
 | GET | `/v1/docs/changelog` |
-| POST | `/v1/test-connection` |
 | POST | `/v1/webhook/<source>` |
 | POST | `/v1/webhook/<source>/<path:webhook_id>` |
 | POST | `/csp-report` |
-| GET | `/v1/auth/oauth/callback` |
 | GET | `/api/v1/native/oauth/callback` |
 | POST | `/api/v1/native/postbacks/<adapter_id>` |
+| GET | `/api/v1/instrument-lots` |
 
 `POST /v1/auth/setup/resume` is on that list. A reload mid-setup proves
 the password (and the authenticator code once one is enrolled) and
@@ -648,9 +649,25 @@ in `packages/core/core/src/flinttrade_core/auth_state.py`.
 
 ### Backend API Keys
 
+Set `FLINTTRADE_API_KEY` in the backend environment to accept an API key. Send
+the key as `X-API-Key: <key>` or as `Authorization: Bearer <key>`. The backend
+checks a session token first and the key second.
+
+| Request carries | Result |
+|---|---|
+| A session JWT | Authenticated. A narrowed token still needs the route's scope, or the route returns HTTP 403. |
+| The correct key and no session token | Authenticated with every scope. |
+| A wrong key | HTTP 401 `{"status":"error","message":"Unauthorized"}`. When a key is configured, the failure is recorded for brute-force detection. |
+| No credential and no key configured | HTTP 401. Only a session token authenticates. |
+
+Order routes read the Mode from the JWT `mode` claim. A request that carries
+only an API key gets HTTP 401 `Authentication required — provide a valid JWT
+with a mode claim` on `POST /api/v1/orders/place`. A `POST`, `PUT` or `PATCH`
+with a body must send a JSON content type.
+
 ---
 
-## 5. Rate limits
+## 4. Rate limits
 
 Native broker throttles are applied by `BrokerRouter` using each adapter's
 capabilities and workspace overrides. Place, modify and cancel share a cap of
@@ -677,7 +694,7 @@ Every Live write still needs a one-shot
 
 ---
 
-## 6. Mode system
+## 5. Mode system
 
 `explore | practice | live` — server-side JWT-claim enforcement. These strings are the claim, not the visible labels. The Mode chip is taken from this claim when the session token has one. An opaque sample session has no claim to apply and stays **Example**.
 
@@ -718,14 +735,16 @@ behaviour. Engine routes that bypass the core order proxy use
 
 ---
 
-## 7. Example request / response
+## 6. Example request / response
 
-The five most-used endpoints, each shown twice: a `curl` command for
-bash/zsh, and an `Invoke-RestMethod` equivalent for Windows PowerShell
-(where `curl` is an alias for `Invoke-WebRequest`, `\` is not a line
-continuation, and environment variables are read as `$env:NAME`).
+Five endpoints. 6.1 is the Practice order path. It is shown as a `curl` command
+for bash/zsh, an `Invoke-RestMethod` equivalent for Windows PowerShell (where
+`curl` is an alias for `Invoke-WebRequest`, `\` is not a line continuation, and
+environment variables are read as `$env:NAME`), and a Python `requests` version.
+6.2, 6.3 and 6.4 need a PIN-unlocked Live session, so they list the request and
+response without a runnable command. 6.5 computes Gamma Exposure.
 
-### 7.1 Exercise the practice order path
+### 6.1 Exercise the practice order path
 
 This example is for a locally issued **Practice-mode** FlintTrade session JWT.
 
@@ -734,10 +753,10 @@ curl -X POST http://127.0.0.1:5100/api/v1/orders/place \
   -H "Authorization: Bearer $FLINTTRADE_PRACTICE_JWT" \
   -H "Content-Type: application/json" \
   -d '{
-    "symbol": "NIFTY",
+    "symbol": "RELIANCE",
     "exchange": "NSE",
     "action": "BUY",
-    "quantity": 50,
+    "quantity": 1,
     "price": 0,
     "product": "MIS",
     "order_type": "MARKET"
@@ -751,10 +770,10 @@ $params = @{
   Headers     = @{ Authorization = "Bearer $env:FLINTTRADE_PRACTICE_JWT" }
   ContentType = "application/json"
   Body        = '{
-    "symbol": "NIFTY",
+    "symbol": "RELIANCE",
     "exchange": "NSE",
     "action": "BUY",
-    "quantity": 50,
+    "quantity": 1,
     "price": 0,
     "product": "MIS",
     "order_type": "MARKET"
@@ -763,19 +782,258 @@ $params = @{
 Invoke-RestMethod @params
 ```
 
-Sandbox response shape — the handler returns the sandbox dict as-is
-(`COMPLETE` / `PENDING`). A `REJECTED` sandbox result is HTTP 400 with
-`status: "error"`. There is no `status: "success"` envelope on this path.
+Request fields:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `symbol` | string | yes | Instrument symbol, uppercased by the server. See [Symbol format](SYMBOLS.md). |
+| `exchange` | string | yes | Exchange code, for example `NSE`, `BSE`, `NFO` or `BFO`. |
+| `action` | string | no | `BUY` (default) or `SELL`. |
+| `quantity` | integer | yes | A positive multiple of the contract's lot size. |
+| `order_type` | string | no | `MARKET` (default), `LIMIT`, `SL` or `SL-M`. `pricetype` is an alias. When both are sent they must match, or the route returns HTTP 400 `order_type and pricetype must agree`. |
+| `price` | number | no | Default 0. The limit price for `LIMIT` and `SL`. A `MARKET` order ignores it unless `price_basis` is `ltp`. |
+| `price_basis` | string | no | `ltp` marks `price` as a live price, and a `MARKET` order fills at it. |
+| `trigger_price` | number | for `SL` and `SL-M` | Must be above 0. |
+| `product` | string | no | `MIS` (default), `NRML` or `CNC`. |
+| `strategy` | string | no | Label stored with the order. |
+| `variety` | string | no | `gtt` is refused with HTTP 422 `gtt_unsupported`. |
+
+A `MARKET` order with no live price is refused with HTTP 400. `LIMIT`, `SL` and
+`SL-M` orders rest in Practice until a live tick matches them.
+
+Responses.
+
+| Outcome | HTTP | Body |
+|---|---|---|
+| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: {side} {quantity} {symbol} @ {price}`. |
+| Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
+| Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
+| No price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
+| `price_basis` `ltp`, no broker connected | 400 | `status` `error`, `message` `No live price for {symbol}. Connect a broker.` |
+| Option outside market hours | 400 | `message` `Option prices go stale outside market hours. Try again when the market opens.` |
+| LIMIT or stop order, tick capture off | 503 | `message` `Practice LIMIT and stop orders require tick capture to be running`. |
+| No JWT with a `mode` claim | 401 | `message` `Authentication required — provide a valid JWT with a mode claim`. |
+| Example session | 403 | `code` `mode_blocked`. See [Error responses](#7-error-responses). |
+
+An order that passes Practice can carry `rule_results` (warnings and notes).
+A refusal by the decision model is described under [Order submission](#order-submission).
+
+The no-price refusals are HTTP 400 bodies of `status` `error` and `message`, with no `status: "success"` envelope.
+
+#### Python (`requests`)
+
+This example signs in, then places a Practice order. Sign-in returns a Practice
+session token (`data.mode` is `practice`). Add `totp_code` to the sign-in body
+after the authenticator is enrolled. Sign-in is limited to 5 requests per
+minute, and the token expires at the next 08:00 IST.
+
+```python
+import os
+
+import requests
+
+BASE_URL = "http://127.0.0.1:5100"
+
+login = requests.post(
+    f"{BASE_URL}/v1/auth/login",
+    json={"password": os.environ["FLINTTRADE_PASSWORD"]},
+    timeout=10,
+)
+login.raise_for_status()
+token = login.json()["data"]["token"]
+
+order = requests.post(
+    f"{BASE_URL}/api/v1/orders/place",
+    headers={"Authorization": f"Bearer {token}"},
+    json={
+        "symbol": "RELIANCE",
+        "exchange": "NSE",
+        "action": "BUY",
+        "quantity": 1,
+        "product": "MIS",
+        "order_type": "MARKET",
+    },
+    timeout=10,
+)
+print(order.status_code, order.json())
+```
+
+The symbol and quantity are illustrative. A filled order prints HTTP 200 with
+`status` `COMPLETE`. A refused order prints HTTP 400 or 403 with `status`
+`error` and a `message`.
+
+### 6.2 Place a bracket order
+
+`POST /api/v1/orders/bracket` places an entry and exactly one protective exit
+leg. It needs a PIN-unlocked Live session, so this section has no runnable
+command. The route is limited per signed-in user.
+
+Request body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `entry` | object | yes | The entry order. `symbol`, `exchange`, `action` (`BUY` or `SELL`) and `quantity` are required. `price` is optional. With no `order_type`, 0 sends `MARKET` and any other value sends `LIMIT`. `product`, `strategy`, `order_type` and `variety` are optional. |
+| `stoploss` | number | one of `stoploss` or `target` | Absolute price above 0. The exit leg is an `SL` order on the opposite side, with this value as its trigger. |
+| `target` | number | one of `stoploss` or `target` | Absolute price above 0. The exit leg is a `LIMIT` order on the opposite side. |
+| `trailing_sl` | number | no | Refused with HTTP 422 `trailing_unsupported`. |
+| `variety` | string | no | Read from the body, else from `entry`. `gtt` is refused with HTTP 422 `gtt_unsupported`. `super` and `forever` are refused with HTTP 422 `broker_held_unsupported`. |
+| `broker` | string | no | Adapter id. Without it, the configured `brokers.execution.default` selector is used. |
+| `account_id` | string | no | Defaults to `default` when `broker` is set. |
 
 ```json
 {
-  "order_id": "sandbox-...",
-  "status": "COMPLETE",
-  "message": "Practice order executed: BUY 50 NIFTY @ 0.00"
+  "entry": {
+    "symbol": "<symbol>",
+    "exchange": "NFO",
+    "action": "BUY",
+    "quantity": 50,
+    "price": 0,
+    "product": "MIS"
+  },
+  "stoploss": 22000.0
 }
 ```
 
-### 7.5 Compute Gamma Exposure (FlintTrade-side)
+Each leg is admitted through the decision model, then placed through
+SafetySystem, `gate_order` and `BrokerRouter`. The exit leg is on the opposite side, with the same
+quantity and product as the entry.
+
+Success is HTTP 201:
+
+```json
+{
+  "status": "success",
+  "message": "Bracket placed: entry + stoploss exit leg",
+  "data": {
+    "bracket_id": "<bracket-id>",
+    "entry_order_id": "<order-id>",
+    "sl_order_id": "<order-id>",
+    "target_order_id": null,
+    "symbol": "<symbol>",
+    "exchange": "NFO",
+    "action": "BUY",
+    "quantity": 50,
+    "entry_price": 0.0,
+    "stoploss": 22000.0,
+    "target": null,
+    "trailing_sl": null,
+    "strategy": "",
+    "product": "MIS",
+    "broker": "<adapter-id>",
+    "status": "active",
+    "cancel_warnings": [],
+    "created_at": "<timestamp>",
+    "updated_at": "<timestamp>"
+  },
+  "leg_outcomes": { "entry": "confirmed", "stop_loss": "confirmed" }
+}
+```
+
+A target bracket reports `target_order_id` and `leg_outcomes` `target` instead.
+`GET /api/v1/orders/brackets` lists active brackets. `DELETE /api/v1/orders/bracket/<bracket_id>`
+cancels one and also needs a PIN-unlocked Live session.
+
+Errors:
+
+| HTTP | `code` | Meaning |
+|---|---|---|
+| 400 | none | `'entry' object is required`, `'<key>' must be a number`, `Entry price must be a number`, `order_type and pricetype must agree`, or `Provide exactly one of 'stoploss' or 'target' — a bracket needs one protective exit leg.` |
+| 400 | `mode_invalid` | The JWT `mode` claim is not `explore` (Example), `practice` or `live`. |
+| 401 | `auth_required` | No valid JWT with a `mode` claim. |
+| 403 | `mode_blocked` | Example session. `Order placement disabled for Example.` |
+| 403 | `practice_unsupported` | Practice session. `Advanced orders (basket, split, options-strategy, bracket) are not yet available in Practice mode. Switch to Live with PIN verified, or use single-leg orders which support practice.` |
+| 403 | `live_locked` | Live session without the PIN unlock. `Live mode not unlocked — verify PIN first.` |
+| 422 | `oco_unsupported` | `stoploss` and `target` were both sent. Send one. |
+| 422 | `trailing_unsupported` | `trailing_sl` was sent. |
+| 422 | `gtt_unsupported` or `broker_held_unsupported` | See the `variety` field. |
+| 422 | none | `Bracket parameter validation failed` with the reasons in `error`, or a leg failed. When the entry fills and the exit leg fails, `message` says the position is unprotected and `data` holds the bracket. |
+| 502 | none | A leg's reply was lost. `order_outcome` is `unknown`, `retry_safe` is `false` and `message` is `Order status unknown. Check Orders before trying again.` Do not send the request again. |
+| 503 | none | `Bracket service not configured` or `Native execution account not configured`. |
+
+A refusal by the decision model uses the codes under [Order submission](#order-submission).
+
+### 6.3 Validate an options strategy
+
+`POST /api/v1/orders/options-strategy` builds the legs of a named strategy and
+checks them. It never places an order. After the checks pass it returns HTTP 501
+with `Orders are placed through /api/v1/orders/place.`. Post each leg to
+`/api/v1/orders/place`. The route needs a PIN-unlocked Live session, so this
+section has no runnable command. Practice and Example sessions get the same
+403 responses as the bracket route.
+
+Request body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `strategy_name` | string | yes | `short_straddle`, `long_strangle`, `iron_condor`, `iron_butterfly`, `bull_call_spread` or `bear_put_spread`. |
+| `underlying` | string | yes | For example `NIFTY`. |
+| `expiry` | string | yes | Expiry of every leg. |
+| `lots` | integer | no | Default 1. |
+| `lot_size` | integer | no | Must equal the lot size in the instrument master, or the route returns 422 `lot_size_mismatch`. |
+| `exchange` | string | no | Default `NFO`. |
+| `product` | string | no | Default `NRML`. |
+| `strategy` | string | no | Label for the legs. Defaults to `strategy_name`. |
+| `broker`, `account_id` | string | no | Execution target. Without them, the configured default is used. |
+
+Strike fields by strategy. Each is a number.
+
+| `strategy_name` | Strike fields |
+|---|---|
+| `short_straddle` | `strike` |
+| `long_strangle` | `call_strike`, `put_strike` |
+| `iron_condor` | `put_short`, `put_long`, `call_short`, `call_long` |
+| `iron_butterfly` | `atm`, `wing` |
+| `bull_call_spread` | `long_strike`, `short_strike` |
+| `bear_put_spread` | `long_strike`, `short_strike` |
+
+Responses:
+
+| HTTP | Meaning |
+|---|---|
+| 501 | The strategy is valid. `message` is `Orders are placed through /api/v1/orders/place.` No order was sent. |
+| 400 | `Unknown strategy_name '<name>'. Must be one of: [...]`, `'underlying' is required`, `'expiry' is required`, `Parameter parse error`, `Strategy build error` (a strike field is missing or invalid) or `Strategy validation failed`. |
+| 422 | `lot_size_unknown` or `lot_size_mismatch`. See [Error responses](#7-error-responses). |
+| 503 | `Basket executor not configured` or `Choose a native execution account`. |
+| other | A SafetySystem refusal of a leg returns before the 501, with its own status and `message`. |
+
+### 6.4 Exit all positions
+
+`POST /api/v1/positions/exit-all` squares off every open position at market. It
+needs a PIN-unlocked Live session, so this section has no runnable command.
+
+Request body:
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `confirm` | boolean | yes | Must be `true`. Any other value returns HTTP 400. |
+| `tag` | string | no | Narrows the exit. A broker that does not take it never receives it. |
+| `segment` | string | no | Narrows the exit. A broker that does not take it never receives it. |
+| `broker`, `account_id` | string | no | Execution target. Without them, the configured default is used. |
+| `variety` | string | no | `gtt` is refused with HTTP 422 `gtt_unsupported` before any other check. |
+
+```json
+{ "confirm": true }
+```
+
+The server reads the position book and the order book, proves each close is
+reduce-only, then sends the gated `exit_all_positions` request. On success the
+route returns HTTP 200 with `status` `success` and the broker summary in `data`.
+
+Errors:
+
+| HTTP | `message` |
+|---|---|
+| 400 | `Exit-all requires explicit operator confirmation — send {"confirm": true}. This squares off EVERY open position at market.` |
+| 401 | `Authentication required — provide a valid JWT` |
+| 403 | `This endpoint serves live mode only — forever (GTT), super orders, conditional triggers, and position writes are live-broker constructs. Switch to Live mode first.` for a Practice or Example session. `Live mode not unlocked — verify PIN first` without the PIN unlock. `Order blocked by safety system [<layer>]: <reason>` when SafetySystem blocks the write. |
+| 409 | `Position evidence is ambiguous; no square-off was sent.` or `Square-off stopped because a position is not a reduce-only exit.` |
+| 422 | `gtt_unsupported` |
+| 503 | `Position evidence unavailable; no square-off was sent.` or `Order routing unavailable — choose a native execution account`. While a broker session cannot be started from the terminal, a Live write returns 503. |
+
+The route has no `code` field on these refusals. A second exit while one is
+still pending is described under [Order submission](#order-submission).
+
+### 6.5 Compute Gamma Exposure (FlintTrade-side)
 
 ```bash
 curl -X POST http://127.0.0.1:5100/api/v1/gex \
@@ -805,7 +1063,7 @@ computed). Via the Vite proxy the same route is
 
 ---
 
-## 8. Error responses
+## 7. Error responses
 
 Every endpoint returns one of two shapes.
 
@@ -846,7 +1104,7 @@ Not every endpoint emits `code`:
 
 | Code or status | Meaning |
 |---|---|
-| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
+| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the same way when the body has no `freeze_qty`, in units. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
 | `lot_size_unknown` | `POST /api/v1/orders/options-strategy`, after the Live unlock check, when the instrument master has no lot for the underlying. HTTP 422. `message` is `Not placed. The lot size for <name> isn't verified.` |
 | `lot_size_mismatch` | `POST /api/v1/orders/options-strategy`, when the body's `lot_size` differs from the instrument master. HTTP 422. `message` is `Lot size <N> doesn't match <UNDERLYING>. Use <lot>.`, for example `Lot size 50 doesn't match NIFTY. Use 65.` |
 | Mode header mismatch | `X-FlintTrade-Mode` is present and differs from the JWT `mode` claim — HTTP 403. Body is `{"status":"error","message":"X-FlintTrade-Mode does not match the authenticated mode"}` and has no `code` field. |
@@ -883,7 +1141,7 @@ Details of the place path are in [ORDER_SAFETY.md](ORDER_SAFETY.md).
 
 ---
 
-## 9. Versioning
+## 8. Versioning
 
 The HTTP surface uses URL-segment versioning (`/api/v1/`, `/ft-api/v1/`).
 Breaking changes go to `/v2/` and the `/v1/` surface stays alive for at

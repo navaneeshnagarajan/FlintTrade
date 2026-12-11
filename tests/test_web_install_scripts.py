@@ -38,6 +38,8 @@ from pathlib import Path
 
 import pytest
 
+from flinttrade_core.repository import REPO_SLUG as _REPO_SLUG
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
 SH = _REPO_ROOT / "scripts" / "install" / "flinttrade-web-install.sh"
@@ -438,7 +440,6 @@ def test_web_installers_only_reach_expected_hosts_over_https(script: Path) -> No
 # clean checkout and nothing more; the recursive replacement needs the receipt.
 # ---------------------------------------------------------------------------
 
-_REPO_SLUG = "navaneeshnagarajan/FlintTrade"
 NOT_POSIX_REASON = "the POSIX installer requires POSIX absolute paths for its --src guard"
 # Linux runners ship pwsh, so a PowerShell-available check is not enough on its own:
 # these cases drive -SrcDir with a Windows absolute path and rely on

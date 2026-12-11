@@ -1,3 +1,4 @@
+import { BRAND_VALUE_LINE } from '@flinttrade/design-system/brand';
 import type { Metadata } from 'next';
 import { GeistMono, GeistSans } from 'geist/font';
 import { RootProvider } from 'fumadocs-ui/provider/next';
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     default: 'FlintTrade',
     template: '%s | FlintTrade',
   },
-  description: 'Open-source self-hosted trading software built with Python, React, TypeScript, and Rust.',
+  description: BRAND_VALUE_LINE,
   metadataBase: new URL(siteMetadataOrigin()),
   icons: {
     icon: '/flinttrade/logo.svg',

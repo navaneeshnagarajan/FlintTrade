@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behaviour may be
 reported to the maintainers privately by
-[opening a GitHub Security Advisory](https://github.com/navaneeshnagarajan/FlintTrade/security/advisories/new)
+[opening a GitHub Security Advisory](https://github.com/ChurtLabs/FlintTrade/security/advisories/new)
 (the same confidential channel used for security reports) or, if you cannot use
 that, by opening a regular issue titled `[CONDUCT]` with no personal detail and
 asking a maintainer to contact you privately.

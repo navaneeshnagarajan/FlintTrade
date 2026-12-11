@@ -293,9 +293,22 @@ def _operation_snapshot(body: dict) -> AccountOperationSnapshot:
     )
 
 
+class _VerifiedRows:
+    """Rows already proven sound, keyed by their exact stored contents.
+
+    A row is reused only while every stored column still matches what was
+    checked, so any edit to a row or its source operation is checked again.
+    Checks that span rows are never cached.
+    """
+
+    def __init__(self) -> None:
+        self.operations: dict[str, tuple[tuple, AccountOperationSnapshot]] = {}
+        self.events: dict[str, tuple[tuple, AccountMutationAudit]] = {}
+
+
 def _validate_ledger(
     conn: sqlite3.Connection, *, key_storage: tuple[bytes, bytes], incarnation: UUID,
-    mac: Callable[..., str], legacy: bool = False,
+    mac: Callable[..., str], legacy: bool = False, verified: _VerifiedRows | None = None,
 ) -> None:
     try:
         key = conn.execute("SELECT salt,encrypted_creds FROM account_store_key").fetchone()
@@ -335,7 +348,15 @@ def _validate_ledger(
         ):
             raise AccountTransactionError
         snapshots = {}
+        scope = (intent.workspace_instance, intent.vault_incarnation)
+        retained_operations: dict[str, tuple[tuple, AccountOperationSnapshot]] = {}
         for row in rows:
+            fingerprint = (scope, *tuple(row))
+            known = None if verified is None else verified.operations.get(row["operation_id"])
+            if known is not None and known[0] == fingerprint:
+                snapshots[row["operation_id"]] = known[1]
+                retained_operations[row["operation_id"]] = known
+                continue
             if not hmac.compare_digest(
                 row["mac"],
                 mac(
@@ -395,12 +416,21 @@ def _validate_ledger(
             elif snapshot.witness is not None:
                 raise AccountTransactionError
             snapshots[row["operation_id"]] = snapshot
+            retained_operations[row["operation_id"]] = (fingerprint, snapshot)
+        retained_events: dict[str, tuple[tuple, AccountMutationAudit]] = {}
         if not legacy:
             events = {}
             for row in outbox:
+                if row["operation_id"] not in snapshots:
+                    raise AccountTransactionError
+                fingerprint = (scope, *tuple(row), retained_operations[row["operation_id"]][0])
+                known = None if verified is None else verified.events.get(row["operation_id"])
+                if known is not None and known[0] == fingerprint:
+                    events[row["operation_id"]] = known[1]
+                    retained_events[row["operation_id"]] = known
+                    continue
                 if (
                     type(row["delivered"]) is not int or row["delivered"] not in (0, 1)
-                    or row["operation_id"] not in snapshots
                     or not hmac.compare_digest(row["mac"], _audit_row_mac(row, mac))
                 ):
                     raise AccountTransactionError
@@ -411,6 +441,7 @@ def _validate_ledger(
                 if str(event.event_id) != row["event_id"] or event != _audit_event(parse_account_json(source[0]), mac):
                     raise AccountTransactionError
                 events[row["operation_id"]] = event
+                retained_events[row["operation_id"]] = (fingerprint, event)
             if set(events) != {key for key, snapshot in snapshots.items() if snapshot.state in _TERMINAL}:
                 raise AccountTransactionError
         if head["claim"] is not None:
@@ -427,6 +458,9 @@ def _validate_ledger(
                 or snapshots[str(witness.operation_id)].witness != witness
             ):
                 raise AccountTransactionError
+        if verified is not None and not legacy:
+            verified.operations = retained_operations
+            verified.events = retained_events
     except Exception:
         raise AccountTransactionError from None
 
@@ -443,6 +477,8 @@ class AccountTransactionStore:
             raise AccountTransactionError
         self._credentials = credentials
         self._capability = credentials._issue_account_capability(self._proof)
+        self._unknown_release: UUID | None = None
+        self._verified = _VerifiedRows()
         try:
             with credentials._transaction(_account_capability=self._capability) as conn:
                 row = conn.execute("SELECT * FROM account_store_key").fetchone()
@@ -580,6 +616,7 @@ class AccountTransactionStore:
     def _validate(self, conn: sqlite3.Connection) -> None:
         _validate_ledger(
             conn, key_storage=self._key_storage, incarnation=self._credentials._incarnation, mac=self._mac,
+            verified=self._verified,
         )
 
     def prepare_enrolment(self, workspace: WorkspaceSnapshot) -> AccountEnrolmentIntent:
@@ -684,6 +721,13 @@ class AccountTransactionStore:
                 or request.expected_workspace.instance_id != witness.workspace_instance
                 or request.expected_workspace.generation < witness.commit_workspace.generation
                 or request.expected_broker_workspace != witness.commit_broker_workspace
+            ):
+                raise AccountOperationConflict
+            latest = self._latest_operation(conn, request.selector)
+            if (
+                request.kind is not AccountMutationKind.RECONNECT
+                and latest is not None
+                and latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN
             ):
                 raise AccountOperationConflict
             self._credentials._expected(conn, request.selector, request.expected_credential)
@@ -1090,16 +1134,74 @@ class AccountTransactionStore:
             self._save(conn, row, body)
             return receipt
 
+    def _latest_operation(self, conn: sqlite3.Connection, selector: BrokerSelector) -> AccountOperationSnapshot | None:
+        """The newest operation on one account, whatever its stage."""
+        for row in conn.execute("SELECT * FROM account_operations ORDER BY rowid DESC"):
+            known = self._verified.operations.get(row["operation_id"])
+            if known is not None and known[0][1:] == tuple(row):
+                snapshot = known[1]
+            else:
+                snapshot = _operation_snapshot(parse_account_json(row["body"]))
+            if snapshot.selector == selector:
+                return snapshot
+        return None
+
+    def sign_in_outcome(self, selector: BrokerSelector) -> str | None:
+        """Report the latest durable sign-in result for one account, for display only.
+
+        Returns "unconfirmed" while an unknown outcome is the latest operation,
+        "rejected" after a definite broker rejection, and None otherwise.
+        """
+        self._require_owner()
+        with self._transaction() as conn:
+            latest = self._latest_operation(conn, selector)
+        if latest is None:
+            return None
+        if latest.state is AccountOperationStage.AUTHENTICATION_UNKNOWN:
+            return "unconfirmed"
+        if latest.state is AccountOperationStage.REJECTED and latest.receipt.reason == "authentication_rejected":
+            return "rejected"
+        return None
+
+    def permit_unknown_release(self, operation_id: UUID) -> None:
+        """Allow the next release of one unconfirmed sign-in claim.
+
+        Only the claim holder, in the unknown stage and with a sign-in kind, can be
+        released. The permit covers one release and is revoked by the caller. The
+        account keeps its unconfirmed hold: only a reconnect can be admitted for it.
+        """
+        with self._transaction() as conn:
+            body = parse_account_json(self._row(conn, operation_id)["body"])
+            head = self._read_head(conn)
+            if (
+                head is None
+                or head["claim"] != str(operation_id)
+                or body["stage"] != AccountOperationStage.AUTHENTICATION_UNKNOWN.value
+                or body["identity"]["kind"] == AccountMutationKind.REMOVE.value
+            ):
+                raise AccountOperationConflict
+        self._unknown_release = operation_id
+
+    def revoke_unknown_release(self) -> None:
+        self._unknown_release = None
+
     def release_claim(self, operation_id: UUID) -> None:
         """Coordinator calls only after its real worker and cleanup have settled.
 
-        Unknown/blocked outcomes retain custody even when the worker has exited;
-        their resolution policy deliberately remains outside this foundation.
+        Other unknown and blocked outcomes retain custody even when the worker
+        has exited. An unconfirmed reconnect releases only under its own permit.
         """
         with self._transaction(write=True) as conn:
             row = self._row(conn, operation_id)
             body = parse_account_json(row["body"])
-            if body["stage"] not in (AccountOperationStage.COMMITTED.value, AccountOperationStage.REJECTED.value):
+            permitted = (
+                self._unknown_release == operation_id
+                and body["stage"] == AccountOperationStage.AUTHENTICATION_UNKNOWN.value
+            )
+            if not permitted and body["stage"] not in (
+                AccountOperationStage.COMMITTED.value,
+                AccountOperationStage.REJECTED.value,
+            ):
                 raise AccountOperationConflict
             head = self._read_head(conn)
             if head["claim"] is None:

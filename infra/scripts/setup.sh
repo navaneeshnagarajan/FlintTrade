@@ -22,8 +22,9 @@ if [ "${1:-}" = "--verify-only" ]; then
     exit $?
 fi
 
-# Keep in step with package.json packageManager and scripts/install/*.
-PINNED_PNPM_VERSION="10.34.5"
+# shellcheck source=production-contract.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/production-contract.sh"
+PINNED_PNPM_VERSION="$(flinttrade_pinned_pnpm_version "$FLINTTRADE_DIR")"
 
 GREEN='\033[32m'
 RED='\033[31m'

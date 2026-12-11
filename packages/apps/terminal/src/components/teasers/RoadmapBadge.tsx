@@ -17,6 +17,7 @@
  * disabled when the OS setting is active.
  */
 
+import { REPO_URL } from "@flinttrade/design-system/repository";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { motionConfig, EASE_ENTER, DURATION } from "@/lib/motion";
@@ -27,8 +28,7 @@ import {
 } from "./types";
 
 /** Public product roadmap. The badge stages are feature status; this link is the roadmap. */
-export const PRODUCT_ROADMAP_HREF =
-  "https://github.com/navaneeshnagarajan/FlintTrade/blob/main/ROADMAP.md";
+export const PRODUCT_ROADMAP_HREF = `${REPO_URL}/blob/main/ROADMAP.md`;
 
 // ---------------------------------------------------------------------------
 // Stage index helpers

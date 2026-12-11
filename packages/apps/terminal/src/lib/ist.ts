@@ -166,11 +166,10 @@ export function fromIstParts(
 /**
  * The last occurrence of a given weekday in an IST calendar month.
  *
- * Pure calendar arithmetic — the caller says which weekday it wants, so no
- * exchange rule is encoded here. Contract calendars ("the monthly F&O expiry is
- * the last Thursday") are built on top of this by passing their own weekday
- * constant; that keeps the rule in one reviewable place and the date maths in
- * one tested place.
+ * Pure calendar arithmetic: the caller says which weekday it wants, so no
+ * exchange rule is encoded here. Contract calendars (for example, BSE monthly
+ * expiry is the last Thursday) pass their own weekday constant, which keeps the
+ * rule in one reviewable place and the date maths in one tested place.
  *
  * Month indices outside 0–11 roll over exactly as ``Date.UTC`` does, so
  * ``month + 1`` is a safe way to step into January of the next year.

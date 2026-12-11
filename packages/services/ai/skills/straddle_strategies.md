@@ -47,9 +47,9 @@ Alert thresholds:
 
 ## Weekly vs Monthly
 
-| | Weekly (Thursday expiry) | Monthly (last Thursday) |
+| | Weekly | Monthly |
 |---|---|---|
-| Theta decay | Fast — accelerates Wednesday/Thursday | Slower |
+| Theta decay | Fast, accelerates in the last two sessions before expiry | Slower |
 | Liquidity | High for Nifty/BankNifty | High |
 | Event risk | Lower | Higher (RBI, results season) |
 

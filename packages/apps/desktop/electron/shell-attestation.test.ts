@@ -4,15 +4,27 @@ import type { Bundle, VerifyOptions } from "sigstore";
 import { compress } from "snappyjs";
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  ACCEPTED_REPOSITORY_IDENTITIES,
+  REPO_API_ROOT,
+  REPO_NAME,
+  repositoryOwnerUrl,
+  repositorySlug,
+  repositoryUrl,
+} from "../../../core/design-system/src/repository";
 import { createGithubShellAttestationVerifier, sigstorePolicyForRelease } from "./shell-attestation";
+
+const previousIdentity = ACCEPTED_REPOSITORY_IDENTITIES.find((entry) => entry.ownerId === 259_833_042)!;
+const currentIdentity = ACCEPTED_REPOSITORY_IDENTITIES.find((entry) => entry.ownerId === 367_113_466)!;
+const previousUrl = repositoryUrl(previousIdentity);
 
 const TAG = "v0.6.0-beta.14";
 const NAME = "FlintTrade-0.6.0-beta.14-mac-universal.dmg";
 const HASH = "0123456789abcdef".repeat(4);
 const DIGEST = `sha256:${HASH}`;
-const INVOCATION = "https://github.com/navaneeshnagarajan/FlintTrade/actions/runs/123/attempts/1";
+const INVOCATION = `${previousUrl}/actions/runs/123/attempts/1`;
 const API_URL =
-  `https://api.github.com/repos/navaneeshnagarajan/FlintTrade/attestations/${encodeURIComponent(DIGEST)}` +
+  `${REPO_API_ROOT}/attestations/${encodeURIComponent(DIGEST)}` +
   "?per_page=100&predicate_type=provenance";
 const BUNDLE_URL =
   "https://tmaproduction.blob.core.windows.net/attestations/1182820588/2026/07/22/12345.json.sn" +
@@ -28,8 +40,19 @@ function der(value: string): string {
   return String.fromCharCode(0x0c, value.length) + value;
 }
 
-function statement(overrides: Partial<{ commit: string; name: string; repositoryId: string; ref: string }> = {}) {
+function statement(overrides: Partial<{
+  commit: string;
+  name: string;
+  owner: string;
+  ownerId: string;
+  repositoryId: string;
+  ref: string;
+}> = {}) {
   const ref = overrides.ref ?? `refs/tags/${TAG}`;
+  const owner = overrides.owner ?? previousIdentity.owner;
+  const releaseUrl = `https://github.com/${owner}/${REPO_NAME}`;
+  const ownerId = overrides.ownerId ?? String(previousIdentity.ownerId);
+  const invocation = `${releaseUrl}/actions/runs/123/attempts/1`;
   const names = [
     overrides.name ?? NAME,
     "FlintTrade-0.6.0-beta.14-win-x64.exe",
@@ -50,7 +73,7 @@ function statement(overrides: Partial<{ commit: string; name: string; repository
         externalParameters: {
           workflow: {
             ref,
-            repository: "https://github.com/navaneeshnagarajan/FlintTrade",
+            repository: releaseUrl,
             path: ".github/workflows/desktop-release.yml",
           },
         },
@@ -58,22 +81,22 @@ function statement(overrides: Partial<{ commit: string; name: string; repository
           github: {
             event_name: "workflow_dispatch",
             repository_id: overrides.repositoryId ?? "1182820588",
-            repository_owner_id: "259833042",
+            repository_owner_id: ownerId,
             runner_environment: "github-hosted",
           },
         },
         resolvedDependencies: [{
-          uri: `git+https://github.com/navaneeshnagarajan/FlintTrade@${ref}`,
+          uri: `git+${releaseUrl}@${ref}`,
           digest: { gitCommit: overrides.commit ?? "a".repeat(40) },
         }],
       },
       runDetails: {
         builder: {
           id:
-            "https://github.com/navaneeshnagarajan/FlintTrade/.github/workflows/desktop-release.yml@" + ref,
+            `${releaseUrl}/.github/workflows/desktop-release.yml@` + ref,
         },
         metadata: {
-          invocationId: INVOCATION,
+          invocationId: invocation,
         },
       },
     },
@@ -177,7 +200,7 @@ describe("GitHub shell artifact attestation", () => {
       mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
     }), expect.objectContaining({
       certificateIdentityURI:
-        "^https://github\\.com/navaneeshnagarajan/FlintTrade/\\.github/workflows/desktop-release\\.yml@refs/tags/v0\\.6\\.0-beta\\.14$",
+        `^${previousUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/\\.github/workflows/desktop-release\\.yml@refs/tags/v0\\.6\\.0-beta\\.14$`,
       certificateIssuer: "https://token.actions.githubusercontent.com",
       ctLogThreshold: 1,
       tlogThreshold: 1,
@@ -185,7 +208,7 @@ describe("GitHub shell artifact attestation", () => {
     expect(test.verifyBundle.mock.calls[0]?.[1]?.certificateOIDs).toMatchObject({
       "1.3.6.1.4.1.57264.1.2": "workflow_dispatch",
       "1.3.6.1.4.1.57264.1.3": "a".repeat(40),
-      "1.3.6.1.4.1.57264.1.5": "navaneeshnagarajan/FlintTrade",
+      "1.3.6.1.4.1.57264.1.5": repositorySlug(previousIdentity),
       "1.3.6.1.4.1.57264.1.6": "refs/tags/v0.6.0-beta.14",
       "1.3.6.1.4.1.57264.1.10": der("a".repeat(40)),
       "1.3.6.1.4.1.57264.1.13": der("a".repeat(40)),
@@ -393,5 +416,34 @@ describe("GitHub shell artifact attestation", () => {
       /installer identity/i,
     );
     await expect(test.subject.verify({ ...input(), assetName: `../${NAME}` })).rejects.toThrow(/installer identity/i);
+  });
+
+  it("accepts the current owner pair", async () => {
+    const fetcher = vi.fn<Fetcher>()
+      .mockResolvedValueOnce(metadata())
+      .mockResolvedValueOnce(compressedBundle(statement({
+        owner: currentIdentity.owner,
+        ownerId: String(currentIdentity.ownerId),
+      })));
+    await expect(verifier(fetcher).subject.verify(input())).resolves.toMatchObject({
+      assetName: NAME,
+      releaseTag: TAG,
+    });
+  });
+
+  it.each([
+    ["churtlabs", String(currentIdentity.ownerId)],
+    [`${currentIdentity.owner}-evil`, String(currentIdentity.ownerId)],
+    [`x${currentIdentity.owner}`, String(currentIdentity.ownerId)],
+    ["ChurtLab", String(currentIdentity.ownerId)],
+    ["Churt-Labs", String(currentIdentity.ownerId)],
+    [`${previousIdentity.owner}2`, String(previousIdentity.ownerId)],
+    [currentIdentity.owner, String(previousIdentity.ownerId)],
+    [previousIdentity.owner, String(currentIdentity.ownerId)],
+  ])("refuses attestation owner %s with owner id %s", async (owner, ownerId) => {
+    const fetcher = vi.fn<Fetcher>()
+      .mockResolvedValueOnce(metadata())
+      .mockResolvedValueOnce(compressedBundle(statement({ owner, ownerId })));
+    await expect(verifier(fetcher).subject.verify(input())).rejects.toThrow(/attestation|identity|workflow/i);
   });
 });
