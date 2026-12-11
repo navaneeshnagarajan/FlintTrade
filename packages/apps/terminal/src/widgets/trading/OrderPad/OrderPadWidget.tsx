@@ -54,6 +54,9 @@ import { capturedOrderOriginDisclosure } from "@/lib/orderErrorPresentation";
 import { useMargin } from "@/hooks/useMargin";
 import { useOrders } from "@/hooks/useOrders";
 import { usePositions } from "@/hooks/usePositions";
+import { usePracticeExits } from "@/hooks/usePracticeExits";
+import { describeExit, legExitFor } from "@/lib/practiceExits";
+import { PracticeExitDialog } from "@/widgets/trading/Positions/PracticeExitDialog";
 import { useAccountReadContext } from "@/hooks/useAccountReadsEnabled";
 import {
   contractHasOpenExit,
@@ -747,6 +750,12 @@ function OrderPadWidget(props: WidgetProps) {
     && row.quantity !== 0
   );
   const openQty = openPosition ? Math.abs(openPosition.quantity) : 0;
+  const practiceExitLeg = appMode === "practice" && openPosition
+    ? { symbol: openPosition.symbol, exchange: openPosition.exchange, product: openPosition.product || "MIS" }
+    : null;
+  const { exits: practiceExits, refetch: refetchPracticeExits } = usePracticeExits(practiceExitLeg !== null);
+  const practiceExit = practiceExitLeg ? legExitFor(practiceExits, practiceExitLeg) : undefined;
+  const [practiceExitOpen, setPracticeExitOpen] = useState(false);
   const exitSide = openPosition ? exitSideForQuantity(openPosition.quantity) : null;
   const exitAlreadyPending = openPosition != null && contractHasOpenExit(openPosition, openOrders ?? []);
   const exitActive = exitTicket != null
@@ -1841,6 +1850,36 @@ function OrderPadWidget(props: WidgetProps) {
             </TooltipProvider>
           </div>
         </div>
+
+        {/* Practice server-side exits on the open position for this contract */}
+        {practiceExitLeg && openPosition && (
+          <div className="flex items-center justify-between gap-2" data-testid="orderpad-practice-exits">
+            <span className="text-xxs text-text-muted">
+              <span className="uppercase tracking-wider">Exits</span>{" "}
+              <span className="text-text-primary tabular-nums">
+                {practiceExit ? describeExit(practiceExit) : "None on this position"}
+              </span>
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-5 px-1.5 text-xxs"
+              onClick={() => setPracticeExitOpen(true)}
+              aria-label={practiceExit ? `Edit exits for ${openPosition.symbol}` : `Set exits for ${openPosition.symbol}`}
+            >
+              {practiceExit ? "Edit" : "Set exits"}
+            </Button>
+          </div>
+        )}
+        {practiceExitOpen && practiceExitLeg && openPosition && (
+          <PracticeExitDialog
+            target={{ scope: "leg", leg: practiceExitLeg, quantity: openPosition.quantity }}
+            existing={practiceExit}
+            onClose={() => setPracticeExitOpen(false)}
+            onChanged={() => void refetchPracticeExits()}
+          />
+        )}
 
         {/* Options premium hint — shown for options exchanges (NFO/BFO) */}
         {isOptionsExchange && (

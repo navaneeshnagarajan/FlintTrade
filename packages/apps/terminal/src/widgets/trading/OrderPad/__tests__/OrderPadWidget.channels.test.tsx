@@ -35,6 +35,10 @@ vi.mock("@/hooks/useBrokerCapabilities", () => ({
   useBrokerCapabilities: () => ({ data: null }),
 }));
 
+const mockOrderPadPracticeExits = vi.hoisted(() => ({ exits: [] as unknown[] }));
+vi.mock("@/hooks/usePracticeExits", () => ({
+  usePracticeExits: () => ({ exits: mockOrderPadPracticeExits.exits, refetch: () => Promise.resolve() }),
+}));
 vi.mock("@/hooks/usePositions", () => ({
   usePositions: () => ({ data: [], isFetching: false }),
 }));

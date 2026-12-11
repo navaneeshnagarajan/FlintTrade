@@ -5,7 +5,7 @@
  * Verifies rendering, form elements, buy/sell toggle, and capital calculator.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within, act, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { setInstrumentLotRows } from "@/lib/instrumentLots";
@@ -56,6 +56,10 @@ const mockOpenPositions = vi.hoisted(() => ({
   }>,
 }));
 
+const mockOrderPadPracticeExits = vi.hoisted(() => ({ exits: [] as unknown[] }));
+vi.mock("@/hooks/usePracticeExits", () => ({
+  usePracticeExits: () => ({ exits: mockOrderPadPracticeExits.exits, refetch: () => Promise.resolve() }),
+}));
 vi.mock("@/hooks/usePositions", () => ({
   usePositions: () => ({ data: mockOpenPositions.rows, isFetching: false }),
 }));
@@ -725,6 +729,36 @@ describe("OrderPadWidget", () => {
       "Exit requested. Check Positions and Orders for the result.",
     );
     expect(acknowledgement).not.toHaveTextContent(/closed|filled/i);
+  });
+
+  describe("Practice exits", () => {
+    const held = { symbol: "NIFTY", exchange: "NSE", product: "MIS", quantity: 4, averagePrice: 100, ltp: 101, pnl: 0, pnlPercent: 0 };
+
+    afterEach(() => {
+      mockOrderPadPracticeExits.exits = [];
+      mockOpenPositions.rows = [];
+    });
+
+    it("shows the exit on the open Practice position and offers to edit it", () => {
+      act(() => useModeStore.setState({ mode: "practice" }));
+      mockOpenPositions.rows = [held];
+      mockOrderPadPracticeExits.exits = [{
+        exit_id: "E1", scope: "leg", legs: [{ symbol: "NIFTY", exchange: "NSE", product: "MIS" }],
+        stop: 95, target: null, trail: 2, status: "ACTIVE", reason: null, trigger_value: null,
+        exit_order_ids: [], created_at: "", updated_at: "", side: "LONG", effective_stop: 99, best_price: 101,
+      }];
+      render(<OrderPadWidget {...makeWidgetPanelProps({ params: { symbol: "NIFTY", exchange: "NSE", product: "MIS" } })} />);
+      const row = screen.getByTestId("orderpad-practice-exits");
+      expect(row).toHaveTextContent("SL 95.00 · Trail 2.00 (stop now 99.00)");
+      expect(within(row).getByRole("button", { name: "Edit exits for NIFTY" })).toBeInTheDocument();
+    });
+
+    it("has no exits row in Live", () => {
+      act(() => useModeStore.setState({ mode: "live" }));
+      mockOpenPositions.rows = [held];
+      render(<OrderPadWidget {...makeWidgetPanelProps({ params: { symbol: "NIFTY", exchange: "NSE", product: "MIS" } })} />);
+      expect(screen.queryByTestId("orderpad-practice-exits")).not.toBeInTheDocument();
+    });
   });
 
   describe("Exit now ticket", () => {

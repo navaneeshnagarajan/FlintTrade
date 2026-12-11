@@ -295,6 +295,10 @@ Practice simulated fills. The session claim for this book is `practice`. Source:
 | `sandbox/order/<order_id>` (**DELETE** / **PATCH**) | Cancel or modify one pending Practice order. |
 | `sandbox/orders/cancel-all` (**POST**) | Cancel every pending Practice order. Does not place. |
 | `sandbox/reset` (**POST**) | Clear all paper data (returns a backup). |
+| `sandbox/exits` (**GET**) | Active Practice exits. `?all=1` adds triggered, closed and removed ones, newest first. |
+| `sandbox/exits` (**POST**) | Set or edit a server-side exit. One position: `{"scope": "leg", "symbol", "exchange", "product", "stop", "target", "trail", "ltp"}`. Stop and target are prices; trail is a distance in points from the best price since it was set. Several positions together: `{"scope": "position", "legs": [{"symbol", "exchange", "product"}], "stop", "target", "trail", "marks": {"NSE:INFY": 100.5}}`, in rupees of combined open P&L. Set at least one. Levels are checked against the live price (`ltp` / `marks`, else the last recorded mark). A refusal is HTTP 400 `exit_refused` with one sentence, for example `Stop loss must be below the live price 100.00 for a long position.` The same position or leg set edits its one active exit in place. When tick capture runs, the instruments are subscribed. |
+| `sandbox/exits/<exit_id>` (**DELETE**) | Remove one active exit. A triggered exit is HTTP 400 `Only an active exit can be removed.` |
+| `sandbox/exits/marks` (**POST**) | `{"marks": {"EXCHANGE:SYMBOL": price}}` from the open terminal. Only instruments an active exit watches are used: they are marked and checked. Pending orders are not filled here. Returns `exit_order_ids`. |
 | `sandbox/export` (**GET**) · `sandbox/import` (**POST**) | Export sandbox state, or restore it. Restore requires a Practice session JWT. Any other session, including an API key, is HTTP 403 `Restore is available in Practice Mode only.` Restored fills are stored with strategy `Restored from backup`. They are not sent to a broker and do not re-enter the order path. The desk shows a **Restored** tag whose tooltip is `Restored from backup. Not sent to a broker or checked by the decision model.` the decision model, strategy, benchmark, and training readers omit them. P&L still counts them. Performance shows `Excludes 1 restored fill` or `Excludes N restored fills`, and hides that line when the count is 0. |
 
 ### Strategies (`/api/v1/strategies/*`; Vite proxy `/ft-api/api/v1/strategies/*`)
@@ -460,6 +464,30 @@ Loopback operator session, with both `admin.accounts.read` and
 An invalid body is HTTP 400 `protection_request_invalid`. An operator error
 is HTTP 403. Custody that cannot be read is HTTP 503
 `protection_custody_unavailable`.
+
+### Practice exit price feed (`/api/v1/practice/exit-feed`)
+
+Lets the server read live prices for Practice exits while no terminal is open.
+Same operator check as protection grants: a loopback full operator session
+with `admin.accounts.read` and `admin.accounts.write`. Responses use
+`Cache-Control: no-store`. The grant is reads only and never places a broker
+order.
+
+| Route | What it does |
+|---|---|
+| `GET /api/v1/practice/exit-feed` | Read the grant: `revision`, `active`, `policy`, `reads`, `revoked`, `last_read_at`, `last_error`. |
+| `POST /api/v1/practice/exit-feed` | Body is exactly `expected_revision` and `policy`. `policy` is exactly `selector` (`adapter:account`), `valid_until` (epoch seconds, at most 24 hours ahead), `max_reads` (1 to 100,000) and `interval_seconds` (1 to 60). HTTP 201. |
+| `POST /api/v1/practice/exit-feed/revoke` | Body is exactly `expected_revision`. HTTP 200. |
+
+While the grant is current, the server reads the quote of every instrument an
+active Practice exit watches through an exact read port on that account, during
+market hours only. Each read spends one of `max_reads`, is audited as
+`PRACTICE_EXIT_QUOTE`, and is revoked before the price is used. The grant ends
+at `valid_until`, when the reads run out, when it is revoked, or when the
+account's session or credentials change. Errors carry `code` and a `message`
+sentence: HTTP 403 `exit_feed_operator_required`, HTTP 400
+`exit_feed_policy_invalid` or `exit_feed_revision_changed`, HTTP 503
+`exit_feed_unavailable`.
 
 ### Diagnostics, incidents, and datasets
 

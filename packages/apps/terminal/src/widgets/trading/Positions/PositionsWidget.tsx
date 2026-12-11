@@ -60,6 +60,7 @@ import {
   SquareX,
   AlertTriangle,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,6 +170,9 @@ import {
   optionExitConfirmLine,
   optionExitLimitPrice,
 } from "@/lib/orderRules";
+import { PracticeExitDialog, type PracticeExitTarget } from "./PracticeExitDialog";
+import { PracticeExitPriceRelay, useFiredExitNotices, usePracticeExits } from "@/hooks/usePracticeExits";
+import { describeExit, legExitFor, positionExitFor } from "@/lib/practiceExits";
 import NetPositionView from "./NetPositionView";
 import HeatMapView, {
   GROUP_LABELS,
@@ -1107,6 +1111,14 @@ function PositionsWidget(props: WidgetProps) {
   const [convertIntent, setConvertIntent] = useState<PositionActionIntent | null>(null);
   const [squareOffIntent, setSquareOffIntent] = useState<PositionActionIntent | null>(null);
   const [exitAllIntent, setExitAllIntent] = useState<ExitAllActionIntent | null>(null);
+  const practiceExitsEnabled = appMode === "practice" && accountReadsEnabled;
+  const { exits: practiceExits, refetch: refetchPracticeExits } = usePracticeExits(practiceExitsEnabled);
+  const [exitTarget, setExitTarget] = useState<PracticeExitTarget | null>(null);
+  const onPracticeExitsChanged = useCallback(() => {
+    void refetchPracticeExits();
+    void refetch();
+  }, [refetchPracticeExits, refetch]);
+  useFiredExitNotices(practiceExitsEnabled, onPracticeExitsChanged);
   const [unexpectedKeys, setUnexpectedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [flipToast, setFlipToast] = useState<string | null>(null);
   const heldSignsRef = useRef<Map<string, 1 | -1>>(new Map());
@@ -1448,6 +1460,26 @@ function PositionsWidget(props: WidgetProps) {
             Close
           </Button>
         )}
+        {canSquareOff && appMode === "practice" && position.quantity !== 0 && (() => {
+          const leg = { symbol: position.symbol, exchange: position.exchange, product: position.product || "MIS" };
+          const current = legExitFor(practiceExits, leg);
+          return (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setExitTarget({ scope: "leg", leg, quantity: position.quantity })}
+              aria-label={current ? `Edit exits for ${position.symbol}` : `Set exits for ${position.symbol}`}
+              title={current ? describeExit(current) : "Set a stop loss, target or trailing stop"}
+              data-testid="practice-exit-button"
+              className={cn(
+                "h-5 px-1.5 text-xxs gap-1 hover:bg-surface-hover",
+                current ? "text-accent" : "text-text-muted hover:text-text-primary",
+              )}
+            >
+              <ShieldCheck size={10} aria-hidden="true" /> {current ? "Exits on" : "Exits"}
+            </Button>
+          );
+        })()}
         {canSquareOff && position.quantity !== 0 && (
           <Button
             size="sm"
@@ -1491,6 +1523,7 @@ function PositionsWidget(props: WidgetProps) {
     closeReduced,
     isExplore,
     pendingExitKeys,
+    practiceExits,
     readIdentity,
     submitGuard,
     unexpectedKeys,
@@ -1762,6 +1795,28 @@ function PositionsWidget(props: WidgetProps) {
               </SelectContent>
             </Select>
           )}
+          {canSquareOff && appMode === "practice" && rows.some((row) => row.quantity !== 0) && (() => {
+            const legs = rows
+              .filter((row) => row.quantity !== 0)
+              .map((row) => ({ symbol: row.symbol, exchange: row.exchange, product: row.product || "MIS" }));
+            const current = positionExitFor(practiceExits, legs);
+            return (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setExitTarget({ scope: "position", legs })}
+                aria-label={current ? "Edit exit on combined P&L" : "Set exit on combined P&L"}
+                title={current ? describeExit(current) : "Close every open position on a combined P&L level"}
+                data-testid="practice-position-exit-button"
+                className={cn(
+                  "h-5 px-1.5 text-xxs gap-1 hover:bg-surface-hover",
+                  current ? "text-accent" : "text-text-muted hover:text-text-primary",
+                )}
+              >
+                <ShieldCheck size={10} aria-hidden="true" /> {current ? "P&L exit on" : "P&L exit…"}
+              </Button>
+            );
+          })()}
           {canExitAll && rows.some((row) => row.quantity !== 0) && (
             <Button
               size="sm"
@@ -2012,6 +2067,20 @@ function PositionsWidget(props: WidgetProps) {
           onClose={() => setSquareOffIntent(null)}
           onSquaredOff={(identity) => refreshPositions(identity, getCurrentReadIdentity)}
           submitGuard={submitGuard}
+        />
+      )}
+
+      {practiceExitsEnabled && (
+        <PracticeExitPriceRelay exits={practiceExits} onFired={onPracticeExitsChanged} />
+      )}
+      {exitTarget && (
+        <PracticeExitDialog
+          target={exitTarget}
+          existing={exitTarget.scope === "leg"
+            ? legExitFor(practiceExits, exitTarget.leg)
+            : positionExitFor(practiceExits, exitTarget.legs)}
+          onClose={() => setExitTarget(null)}
+          onChanged={onPracticeExitsChanged}
         />
       )}
 

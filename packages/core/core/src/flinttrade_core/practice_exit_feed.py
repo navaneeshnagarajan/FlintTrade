@@ -361,9 +361,22 @@ def _operator() -> tuple[Any, str]:
         raise ExitFeedError("exit_feed_operator_required") from None
 
 
+_MESSAGES = {
+    "exit_feed_operator_required": "Sign in again on this computer to change the price feed.",
+    "exit_feed_policy_required": "Choose an account, how long and how often.",
+    "exit_feed_policy_invalid": "Choose a connected account, up to 24 hours, every 1 to 60 seconds.",
+    "exit_feed_revision_changed": "The price feed changed in another window. Reload and try again.",
+    "exit_feed_revision_invalid": "The price feed changed in another window. Reload and try again.",
+    "exit_feed_not_granted": "The price feed is already off.",
+    "exit_feed_request_invalid": "The request was not understood.",
+    "exit_feed_unavailable": "The price feed is unavailable. Restart FlintTrade and try again.",
+}
+
+
 def _error(exc: ExitFeedError) -> Any:
     status = 503 if exc.code.endswith("_unavailable") else 403 if exc.code.endswith("_required") else 400
-    return jsonify(status="error", code=exc.code), status
+    message = _MESSAGES.get(exc.code, "The price feed could not be changed.")
+    return jsonify(status="error", code=exc.code, message=message), status
 
 
 @practice_exit_feed_bp.get("")
@@ -389,7 +402,7 @@ def feed_configure() -> Any:
     except ExitFeedError as exc:
         return _error(exc)
     except (ValueError, TypeError):
-        return jsonify(status="error", code="exit_feed_request_invalid"), 400
+        return _error(ExitFeedError("exit_feed_request_invalid"))
 
 
 @practice_exit_feed_bp.post("/revoke")
@@ -405,7 +418,7 @@ def feed_revoke() -> Any:
     except ExitFeedError as exc:
         return _error(exc)
     except (ValueError, TypeError):
-        return jsonify(status="error", code="exit_feed_request_invalid"), 400
+        return _error(ExitFeedError("exit_feed_request_invalid"))
 
 
 @practice_exit_feed_bp.after_request
