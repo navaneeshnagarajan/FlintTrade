@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from typing import Any
+
+from flinttrade_core.market_timezone import IST as _IST
 
 logger = logging.getLogger("flinttrade.historical.normaliser")
 
 # Indian Standard Time offset — UTC+5:30
-_IST = timezone(timedelta(hours=5, minutes=30))
 
 # Intraday market cutoff (inclusive) — adapted from openchart utils.py
 _INTRADAY_CUTOFF_HH = 15

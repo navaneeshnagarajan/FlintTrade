@@ -26,14 +26,15 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
+
+from flinttrade_core.market_timezone import IST as _IST
 
 logger = logging.getLogger("flinttrade.health_monitor")
 
 # IST = UTC+5:30
-_IST = timezone(timedelta(hours=5, minutes=30))
 
 # Warn when fewer than this many GB are free on any watched directory
 _DISK_WARN_GB: float = 2.0

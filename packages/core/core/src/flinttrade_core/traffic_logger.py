@@ -31,14 +31,15 @@ import io
 import logging
 import secrets
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from flinttrade_core.market_timezone import IST
 
 logger = logging.getLogger("flinttrade.core.traffic_logger")
 
 # IST as a fixed-offset timezone — no pytz dependency required.
-IST = timezone(timedelta(hours=5, minutes=30))
 
 # Retention defaults — every HTTP request is one row, so an always-on logger
 # grows without bound unless pruned. 30 days / 200k rows keeps weeks of

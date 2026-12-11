@@ -17,15 +17,16 @@ GET /api/v1/latency/recent     — recent latency records
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 
 from flask import Blueprint, current_app, jsonify, request
 
+from flinttrade_core.market_timezone import IST as _IST
+
 from .monitoring import LatencyTracker, TrafficCounter
 
 # TrafficLogger stamps rows in IST — window cutoffs must match.
-_IST = timezone(timedelta(hours=5, minutes=30))
 
 logger = logging.getLogger("flinttrade.monitoring_routes")
 

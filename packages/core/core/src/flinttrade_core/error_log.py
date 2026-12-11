@@ -33,9 +33,11 @@ import secrets
 import threading
 import traceback as _traceback
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from flinttrade_core.market_timezone import IST
 
 from .request_observability import SafeRequestSummary
 from .workspace import workspace_dir
@@ -43,7 +45,6 @@ from .workspace import workspace_dir
 logger = logging.getLogger("flinttrade.core.error_log")
 
 # IST as a fixed-offset timezone — no pytz dependency required.
-IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _monotonic_timestamp(previous: datetime | None) -> datetime:

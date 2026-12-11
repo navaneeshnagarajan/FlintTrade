@@ -21,13 +21,12 @@ import os
 import sys
 import time
 from contextlib import closing, contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterator
 
 from flinttrade_core.db import open_sqlite
-
-IST = timezone(timedelta(hours=5, minutes=30))
+from flinttrade_core.market_timezone import IST
 
 # data-layer §9.2 canonical DDL. Timestamps are unix-epoch REAL throughout.
 _SCHEMA_DDL = """

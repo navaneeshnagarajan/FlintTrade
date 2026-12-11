@@ -23,12 +23,13 @@ import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from flinttrade_core.market_timezone import IST as _IST
 from flinttrade_core.symbol_utils import parse_option_symbol
 
 _TABLE_PATH = Path(__file__).parent / "data" / "order_rules.json"
@@ -86,7 +87,6 @@ _ORDER_TYPE_ALIASES = {
     "STOP_LOSS_MARKET": "SL-M",
 }
 _PAISA = Decimal("0.05")
-_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def ist_now() -> datetime:

@@ -27,13 +27,14 @@ import logging
 import threading
 import time
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
 import duckdb
 
 from flinttrade_core.broker_client import BrokerClient
+from flinttrade_core.market_timezone import IST
 
 logger = logging.getLogger("flinttrade.historical.expiry_tracker")
 
@@ -107,7 +108,6 @@ def _default_db_path() -> Path:
 # Any object exposing one of these is treated as a client, not a provider.
 _CHAIN_METHOD_NAMES = ("get_option_chain", "option_chain", "optionchain")
 
-IST = timezone(timedelta(hours=5, minutes=30))
 _CAPTURE_WRITE_LOCK = threading.Lock()
 
 
