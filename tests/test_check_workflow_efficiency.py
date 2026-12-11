@@ -207,3 +207,19 @@ def test_dependabot_version_updates_are_staggered_without_disabling_security_upd
         assert 0 < entry["open-pull-requests-limit"] <= 2
         assert entry.get("groups"), "Version update grouping must remain enabled"
         assert not entry.get("ignore"), "Queue reduction must not suppress dependency or security updates"
+
+
+def test_supply_chain_required_context_aggregates_every_audit() -> None:
+    """Branch protection requires ``supply-chain``; a skipped or failed audit must fail it."""
+    jobs = _workflow("supply-chain.yml")["jobs"]
+    gate = jobs["supply-chain"]
+    assert set(gate["needs"]) == set(AUDIT_JOBS)
+    assert gate["if"].startswith("always() && ")
+    assert "github.event.pull_request.draft != true" in gate["if"]
+    assert not gate.get("continue-on-error", False)
+    script = "\n".join(step.get("run", "") for step in gate["steps"])
+    env = {key: value for step in gate["steps"] for key, value in step.get("env", {}).items()}
+    for name in AUDIT_JOBS:
+        assert f"${{{{ needs.{name}.result }}}}" in env.values()
+    assert 'result != "success"' in script and "sys.exit(1)" in script
+    assert "merge_group" in _triggers(_workflow("supply-chain.yml"))
