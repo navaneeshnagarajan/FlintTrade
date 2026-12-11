@@ -164,6 +164,7 @@ def test_route_settles_and_refuses_a_bad_body(engine: SandboxEngine, monkeypatch
     assert bad.status_code == 400
     invalid = client.post("/v1/sandbox/positions/settle-expired", json={"settlement_prices": {"NIFTY": -5}})
     assert invalid.status_code == 400
+    assert invalid.get_json()["message"] == "Each settlement price must be a positive number"
     assert len(engine.get_positions()) == 1
 
     response = client.post("/v1/sandbox/positions/settle-expired", json={"settlement_prices": {"nifty": 24650}})

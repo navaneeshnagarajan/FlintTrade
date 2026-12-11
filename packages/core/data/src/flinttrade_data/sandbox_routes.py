@@ -322,8 +322,8 @@ def settle_expired_positions() -> Response:
         return jsonify({"status": "error", "message": "'settlement_prices' must be an object"}), 400
     try:
         result = engine.settle_expired_options(prices)
-    except ValueError as exc:
-        return jsonify({"status": "error", "message": str(exc)}), 400
+    except ValueError:
+        return jsonify({"status": "error", "message": "Each settlement price must be a positive number"}), 400
     return jsonify({"status": "success", "data": result})
 
 
