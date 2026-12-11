@@ -23,6 +23,29 @@ CARGO_MANIFESTS = [
     "packages/core/ticks/Cargo.toml",
 ]
 
+# Every version surface is listed here once. scripts/apply-version.py writes
+# exactly these files and this checker reads them back.
+VERSION_FILE = "VERSION"
+FLINT_TOML = "flint.toml"
+PYPROJECT_GLOB = "packages/*/*/pyproject.toml"
+# (lockfile, crate) pairs kept in step with CARGO_MANIFESTS for --locked builds.
+CARGO_LOCKS = [
+    ("packages/core/ticks/Cargo.lock", "tick-engine"),
+]
+TICK_ENGINE_INIT = "packages/core/ticks/python/tick_engine/__init__.py"
+SITE_GENERATOR = "packages/apps/site/scripts/generate-content.mjs"
+RELEASE_NOTES_DIR = "docs/releases"
+
+
+def pyproject_paths() -> list[Path]:
+    """Return every package pyproject.toml that carries the release version."""
+    return sorted(ROOT.glob(PYPROJECT_GLOB))
+
+
+def release_note_path(version_tag: str) -> str:
+    """Return the repository-relative release note path for *version_tag*."""
+    return f"{RELEASE_NOTES_DIR}/{version_tag}.md"
+
 CURRENT_TAG_FILES = [
     "README.md",
     "DISCLAIMER.md",
@@ -106,7 +129,7 @@ def _fail(failures: list[str], label: str, actual: object, expected: object) -> 
 def main() -> int:
     failures: list[str] = []
 
-    version_tag = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    version_tag = (ROOT / VERSION_FILE).read_text(encoding="utf-8").strip()
     if not SEMVER_WITH_PRERELEASE.match(version_tag):
         failures.append(f"VERSION is not SemVer-like: {version_tag!r}")
 
@@ -114,9 +137,9 @@ def main() -> int:
         failures.append(f"VERSION must be a git tag with leading v: {version_tag!r}")
 
     bare_version = version_tag.removeprefix("v")
-    release_note = f"docs/releases/{version_tag}.md"
+    release_note = release_note_path(version_tag)
 
-    _fail(failures, "flint.toml project.version", _read_toml("flint.toml")["project"]["version"], version_tag)
+    _fail(failures, f"{FLINT_TOML} project.version", _read_toml(FLINT_TOML)["project"]["version"], version_tag)
 
     for path in PACKAGE_JSONS:
         package = _read_json(path)
@@ -142,7 +165,7 @@ def main() -> int:
             electron_version,
         )
 
-    for path in sorted((ROOT / "packages").glob("*/*/pyproject.toml")):
+    for path in pyproject_paths():
         data = _read_toml(str(path.relative_to(ROOT)))
         project = data.get("project")
         if isinstance(project, dict):
@@ -154,14 +177,19 @@ def main() -> int:
         if isinstance(package, dict):
             _fail(failures, f"{path} package.version", package.get("version"), bare_version)
 
-    tick_init = (ROOT / "packages/core/ticks/python/tick_engine/__init__.py").read_text(encoding="utf-8")
+    for lock, crate in CARGO_LOCKS:
+        lock_text = (ROOT / lock).read_text(encoding="utf-8")
+        locked = re.search(rf'^name = "{re.escape(crate)}"\nversion = "([^"]+)"$', lock_text, re.MULTILINE)
+        _fail(failures, f"{lock} {crate} version", locked.group(1) if locked else None, bare_version)
+
+    tick_init = (ROOT / TICK_ENGINE_INIT).read_text(encoding="utf-8")
     match = re.search(r'^__version__ = "([^"]+)"$', tick_init, re.MULTILINE)
     _fail(failures, "tick_engine __version__", match.group(1) if match else None, bare_version)
 
     if not (ROOT / release_note).exists():
         failures.append(f"missing current release note: {release_note}")
 
-    site_generator = (ROOT / "packages/apps/site/scripts/generate-content.mjs").read_text(encoding="utf-8")
+    site_generator = (ROOT / SITE_GENERATOR).read_text(encoding="utf-8")
     if release_note not in site_generator:
         failures.append(f"site docs generator does not include {release_note}")
     if "const releasePages = releaseDocs.map" not in site_generator:

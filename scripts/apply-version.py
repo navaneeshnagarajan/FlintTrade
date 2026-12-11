@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Propagate a new release version across every publishable surface.
 
-The repository's release contract spans ~25 files (see
-``scripts/check-version-consistency.py``). release-please bumps the canonical
+The repository's release contract spans ~25 files. They are listed once, in
+``scripts/check-version-consistency.py``, and this script writes those files. release-please bumps the canonical
 root ``package.json`` and ``CHANGELOG.md``; this script propagates that version
 everywhere else so the release PR lands consistent. Each edit is
 already-applied tolerant and ``VERSION`` is written last, so an interrupted run
@@ -30,11 +30,6 @@ _checker = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_checker)
 
 TAG_RE = re.compile(rf"^v{_checker.RELEASE_VERSION_PATTERN}$")
-
-CARGO_LOCKS = (
-    ("packages/core/ticks/Cargo.lock", "tick-engine"),
-)
-
 
 def _replace_once(path: Path, pattern: str, replacement: str, already: str) -> None:
     """Apply one anchored substitution; tolerate an edit that already happened."""
@@ -94,12 +89,12 @@ def main() -> int:
         return 2
     new_tag = sys.argv[1]
     new_bare = new_tag.removeprefix("v")
-    old_tag = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    old_tag = (ROOT / _checker.VERSION_FILE).read_text(encoding="utf-8").strip()
     old_bare = old_tag.removeprefix("v")
 
     if old_tag != new_tag:
         _replace_once(
-            ROOT / "flint.toml",
+            ROOT / _checker.FLINT_TOML,
             rf'^version = "{re.escape(old_tag)}"$',
             f'version = "{new_tag}"',
             already=f'version = "{new_tag}"',
@@ -113,7 +108,7 @@ def main() -> int:
                 already=f'"version": "{new_bare}"',
             )
 
-        for path in sorted((ROOT / "packages").glob("*/*/pyproject.toml")):
+        for path in _checker.pyproject_paths():
             _replace_once(
                 path,
                 rf'^version = "{re.escape(old_bare)}"$',
@@ -129,7 +124,7 @@ def main() -> int:
                 already=f'version = "{new_bare}"',
             )
         # Keep the committed lockfiles in step so --locked builds stay green.
-        for lock, crate in CARGO_LOCKS:
+        for lock, crate in _checker.CARGO_LOCKS:
             _replace_once(
                 ROOT / lock,
                 rf'^(name = "{crate}"\n)version = "{re.escape(old_bare)}"$',
@@ -138,7 +133,7 @@ def main() -> int:
             )
 
         _replace_once(
-            ROOT / "packages/core/ticks/python/tick_engine/__init__.py",
+            ROOT / _checker.TICK_ENGINE_INIT,
             rf'^__version__ = "{re.escape(old_bare)}"$',
             f'__version__ = "{new_bare}"',
             already=f'__version__ = "{new_bare}"',
@@ -148,11 +143,12 @@ def main() -> int:
             _replace_all_tags(ROOT / rel, old_tag, new_tag)
 
         # Last, so an interrupted run keeps the old tag and can be re-run.
-        (ROOT / "VERSION").write_text(f"{new_tag}\n", encoding="utf-8")
+        (ROOT / _checker.VERSION_FILE).write_text(f"{new_tag}\n", encoding="utf-8")
 
     # Release note: create from the changelog section (release-please writes it
     # before this script runs in the release PR), or a stub the maintainer edits.
-    note = ROOT / f"docs/releases/{new_tag}.md"
+    release_note = _checker.release_note_path(new_tag)
+    note = ROOT / release_note
     if not note.exists():
         body = _changelog_section(new_bare) or "_Release notes pending._"
         # The stability disclaimer is part of the release contract:
@@ -161,11 +157,11 @@ def main() -> int:
         disclaimer = _release_disclaimer(new_tag)
         note.write_text(f"# FlintTrade {new_tag}\n\n{disclaimer}\n{body}\n", encoding="utf-8")
 
-    generator = ROOT / "packages/apps/site/scripts/generate-content.mjs"
+    generator = ROOT / _checker.SITE_GENERATOR
     gen_text = generator.read_text(encoding="utf-8")
-    if f"docs/releases/{new_tag}.md" not in gen_text:
+    if release_note not in gen_text:
         entry = (
-            f"  ['docs/releases/{new_tag}.md', 'releases/{new_tag}', 'Releases', "
+            f"  ['{release_note}', 'releases/{new_tag}', 'Releases', "
             f"'FlintTrade {new_tag} release notes'],\n"
         )
         gen_text, count = re.subn(
