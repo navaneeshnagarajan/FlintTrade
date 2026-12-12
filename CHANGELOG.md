@@ -4,6 +4,30 @@ All notable changes to FlintTrade will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/).
 Versioning: [Semantic Versioning](https://semver.org/).
 
+## 0.0.1 (2026-12-12)
+
+
+### Added
+
+* **chart:** trade from the chart ([#483](https://github.com/ChurtLabs/FlintTrade/issues/483)) ([7220d33](https://github.com/ChurtLabs/FlintTrade/commit/7220d33c9ac43a047088eb3a200d8576ef4887f6))
+* **orders:** server-side stops, targets and trailing exits ([#484](https://github.com/ChurtLabs/FlintTrade/issues/484)) ([07ba2dd](https://github.com/ChurtLabs/FlintTrade/commit/07ba2ddee0d47012f15f333b1ef6f5adc1222c49))
+* **terminal:** one design token set ([#488](https://github.com/ChurtLabs/FlintTrade/issues/488)) ([373422c](https://github.com/ChurtLabs/FlintTrade/commit/373422caf2622490cc4d858adf95a7c98673a749))
+
+
+### Fixed
+
+* chart Live refusal and Practice limit exits ([#495](https://github.com/ChurtLabs/FlintTrade/issues/495)) ([ee8292c](https://github.com/ChurtLabs/FlintTrade/commit/ee8292c87e207018eec8d45d4efef1eb1650cac5))
+* **ci:** keep the existing desktop release channel when publishing ([#457](https://github.com/ChurtLabs/FlintTrade/issues/457)) ([cace4cb](https://github.com/ChurtLabs/FlintTrade/commit/cace4cbc9c837d1e7e0a5aa24cf856a36d4d48dd))
+* **data:** make QuestDB read-only by default ([#442](https://github.com/ChurtLabs/FlintTrade/issues/442)) ([3c5379a](https://github.com/ChurtLabs/FlintTrade/commit/3c5379a48194880f358031cf3d52370771ab775d))
+* **deps:** patch cross-spawn, tar and ws audit advisories ([#478](https://github.com/ChurtLabs/FlintTrade/issues/478)) ([f65742a](https://github.com/ChurtLabs/FlintTrade/commit/f65742af3743aa24d56e223b3256864c30bda2ab))
+* **gateway:** cap the order rate at 10 per second per exchange ([#439](https://github.com/ChurtLabs/FlintTrade/issues/439)) ([efb1bc1](https://github.com/ChurtLabs/FlintTrade/commit/efb1bc129c09a290f5ed6e284635f60da6e4685c))
+* keep a sign-in in the hour before 08:00 IST until the next morning ([#465](https://github.com/ChurtLabs/FlintTrade/issues/465)) ([ad73471](https://github.com/ChurtLabs/FlintTrade/commit/ad73471898b01a2b62eaa1304239d5ad152173bb))
+* **orders:** apply broker and exchange rules on the ticket and acknowledge Live once ([#458](https://github.com/ChurtLabs/FlintTrade/issues/458)) ([45d1de0](https://github.com/ChurtLabs/FlintTrade/commit/45d1de0170bd143a34ba0d544949595e49eaa392))
+* **orders:** keep a lost submit locked and reserve space for the unknown outcome ([#459](https://github.com/ChurtLabs/FlintTrade/issues/459)) ([5abb999](https://github.com/ChurtLabs/FlintTrade/commit/5abb999578856e26bb14b38b1c77de540a884a78))
+* **orders:** send Cancel All once and give every disabled action a reason ([#466](https://github.com/ChurtLabs/FlintTrade/issues/466)) ([5a9fdaa](https://github.com/ChurtLabs/FlintTrade/commit/5a9fdaa7102e712946ce0f43fd8da23fa5d160a6))
+* **orders:** update index freeze limits to NSE/FAOP/77683 ([#482](https://github.com/ChurtLabs/FlintTrade/issues/482)) ([421a62e](https://github.com/ChurtLabs/FlintTrade/commit/421a62e5bba6cc79f1315825f8bd9e5259cfcb48))
+* remove copy that promises unavailable features ([#468](https://github.com/ChurtLabs/FlintTrade/issues/468)) ([c8c6f53](https://github.com/ChurtLabs/FlintTrade/commit/c8c6f5311d47eebc72c8773f655a671e53cc52fd))
+
 ## [Unreleased]
 
 ### Changed
