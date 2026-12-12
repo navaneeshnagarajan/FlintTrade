@@ -29,8 +29,19 @@ def test_user_guide_quotes_both_no_live_price_refusals() -> None:
 def test_user_guide_says_a_market_order_needs_a_live_price() -> None:
     guide = USER_GUIDE.read_text(encoding="utf-8")
     assert "fills at once when a live price is available" in guide
-    assert re.search(r"A market exit\s+with no live price is refused too\.", guide)
-    for stale in ("fills at once at the last price", "Refused with no live price."):
+    assert (
+        "A market order that carries the last price while no broker is connected is refused with "
+        "`No live price for {symbol}. Connect a broker.`"
+    ) in guide
+    assert (
+        "If that order is a market exit, or any market exit has no live price, it is refused with "
+        "`practice_exit_no_live_price` and `No live price for {symbol}. Use a limit exit.`"
+    ) in guide
+    for stale in (
+        "fills at once at the last price",
+        "Refused with no live price.",
+        "A market exit with no live price is refused too.",
+    ):
         assert stale not in guide
 
 
