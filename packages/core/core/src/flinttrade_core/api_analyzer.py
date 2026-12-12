@@ -34,9 +34,11 @@ from __future__ import annotations
 import json
 import logging
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from flinttrade_core.market_timezone import IST
 
 from .request_observability import SafeRequestSummary
 from .workspace import workspace_dir
@@ -44,7 +46,6 @@ from .workspace import workspace_dir
 logger = logging.getLogger("flinttrade.core.api_analyzer")
 
 # IST as a fixed-offset timezone.
-IST = timezone(timedelta(hours=5, minutes=30))
 
 # Keys whose values must never be persisted (same set as error_log).
 # Substring needles, not exact keys: field names like ``bot_token``,

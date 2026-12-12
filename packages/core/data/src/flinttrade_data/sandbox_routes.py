@@ -12,6 +12,7 @@ Endpoint summary::
     POST /v1/sandbox/config           — update sandbox policy
     POST /v1/sandbox/capital/adjust   — add or remove capital {amount}
     GET  /v1/sandbox/positions        — open positions
+    POST /v1/sandbox/positions/settle-expired — settle options past expiry {settlement_prices}
     GET  /v1/sandbox/orders           — today's orders
     GET  /v1/sandbox/trades           — executed trades
     GET  /v1/sandbox/pnl              — aggregate P&L
@@ -296,6 +297,34 @@ def get_positions() -> Response:
         return err
 
     return jsonify({"status": "success", "data": {"positions": engine.get_positions()}})
+
+
+@data_sandbox_bp.route("/positions/settle-expired", methods=["POST"])
+def settle_expired_positions() -> Response:
+    """Settle Practice options whose expiry day has passed.
+
+    Request body::
+
+        {"settlement_prices": {"NIFTY": 24510.5}}
+
+    Each key is an underlying and each value its settlement price. Options
+    whose underlying is not given stay open and are listed in ``needs_price``.
+
+    Returns:
+        JSON ``{status, data: {settled: [...], needs_price: [...]}}``.
+    """
+    engine, err = _engine_required()
+    if err:
+        return err
+    body = json_object_body()
+    prices = body.get("settlement_prices", {})
+    if not isinstance(prices, dict):
+        return jsonify({"status": "error", "message": "'settlement_prices' must be an object"}), 400
+    try:
+        result = engine.settle_expired_options(prices)
+    except ValueError:
+        return jsonify({"status": "error", "message": "Each settlement price must be a positive number"}), 400
+    return jsonify({"status": "success", "data": result})
 
 
 # ---------------------------------------------------------------------------

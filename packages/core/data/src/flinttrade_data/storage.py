@@ -13,16 +13,16 @@ import logging
 import threading
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta, timezone, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
+from flinttrade_core.market_timezone import IST
 from flinttrade_core.workspace import duckdb_path
 
 logger = logging.getLogger("flinttrade.data.storage")
-IST = timezone(timedelta(hours=5, minutes=30))
 _SCHEMA_INITIALISE_LOCK = threading.RLock()
 MAX_TICK_REPLAY_QUERY_ROWS = 100_001
 _TICK_STORE_ID_KEY = "tick_store_id"

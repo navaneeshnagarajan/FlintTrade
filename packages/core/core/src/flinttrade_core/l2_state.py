@@ -8,12 +8,13 @@ from collections.abc import Callable, Collection, Iterator, Mapping, MutableMapp
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 from typing import Any
 
-_IST = timezone(timedelta(hours=5, minutes=30))
+from flinttrade_core.market_timezone import IST as _IST
+
 _CASH_EXCHANGES = frozenset({"BSE", "NSE"})
 _DERIVATIVE_EXCHANGES = frozenset({"BCD", "BFO", "CDS", "MCX", "NFO"})
 _SNAPSHOT_ATTEMPTS = 3

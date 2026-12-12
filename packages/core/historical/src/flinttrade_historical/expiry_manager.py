@@ -1,11 +1,12 @@
 """Derivative expiry tracking and continuous futures construction.
 
 Tracks expiry dates for all derivative segments:
-- NFO: NIFTY, BANKNIFTY weekly; monthly stock options
-- BFO: SENSEX, BANKEX weekly
+- NFO: NIFTY weekly (Tuesday); other index and stock contracts monthly
+- BFO: SENSEX weekly (Thursday); other index contracts monthly
 - CDS: USDINR, EURINR monthly
 - MCX: commodity-specific expiries
 
+The weekly expiry days are defined once in ``flinttrade_core.index_expiry``.
 Uses native broker /api/v1/expiry to fetch available expiry dates.
 """
 
@@ -43,7 +44,7 @@ class ExpiryInfo:
         return None
 
     def weekly(self) -> list[str]:
-        """Filter to weekly expiries (within 7 days of each other)."""
+        """Filter to weekly expiries (at most 8 days after the previous one)."""
         dated = _dated_expiries(self.expiry_dates)
         if len(dated) < 2:
             return [exp_str for _, exp_str in dated]

@@ -23,13 +23,15 @@ import re
 import threading
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 from flinttrade_core.db import open_sqlite
+from flinttrade_core.index_expiry import contract_expiry_date
 from flinttrade_core.indian_charges import estimate_practice_fill
 from flinttrade_core.instrument_lots import contract_quantity_message
 from flinttrade_core.order_rules import blocking, evaluate_order, exit_admission, headline, results_payload
@@ -282,6 +284,26 @@ def _is_future_position(symbol: str, exchange: str) -> bool:
         "NSE_CURRENCY",
         "BSE_CURRENCY",
     }
+
+
+def _option_expiry(symbol: str, exchange: str) -> date | None:
+    """Expiry date of an option position, or ``None`` when it cannot be read."""
+    parts = parse_option_symbol(symbol)
+    if parts is None:
+        return None
+    return contract_expiry_date(parts.expiry, exchange)
+
+
+def _intrinsic_value(option_type: str, strike: float, settlement: float) -> float:
+    """Per-unit value of an option at expiry, to the paisa."""
+    spot = Decimal(str(settlement))
+    strike_value = Decimal(str(strike))
+    value = spot - strike_value if option_type == "CE" else strike_value - spot
+    return float(max(value, Decimal(0)).quantize(Decimal("0.01")))
+
+
+def _practice_today() -> date:
+    return datetime.now(tz=IST).date()
 
 
 # ---------------------------------------------------------------------------
@@ -1159,6 +1181,7 @@ class SandboxEngine:
         ).fetchall()
 
         restored_contracts = self._restored_contracts()
+        today = _practice_today()
         positions: list[dict[str, Any]] = []
         for r in rows:
             row = {
@@ -1179,6 +1202,10 @@ class SandboxEngine:
                 "updated_at": _format_ts(r[11]),
                 "restored": (r[0], r[1], r[2]) in restored_contracts,
             }
+            expiry = _option_expiry(str(r[0]), str(r[1]))
+            if expiry is not None:
+                row["expiry_date"] = expiry.isoformat()
+                row["expired"] = expiry < today
             if r[12]:
                 row["price_source"] = r[12]
             if r[13] is not None:
@@ -1428,6 +1455,116 @@ class SandboxEngine:
                 self._conn.execute("ROLLBACK")
                 raise
             return len(positions)
+
+    def settle_expired_options(
+        self,
+        settlement_prices: Mapping[str, float],
+        *,
+        today: date | None = None,
+    ) -> dict[str, list[Any]]:
+        """Close every Practice option whose expiry day has passed.
+
+        Each option settles at its intrinsic value from the underlying's
+        settlement price: ``max(0, price - strike)`` for a call and
+        ``max(0, strike - price)`` for a put, so an out-of-the-money option
+        closes at zero. ``settlement_prices`` maps an underlying (for example
+        ``NIFTY``) to that price. Settlement is cash only, including stock
+        options, and no charges are estimated on it.
+
+        An option is settled only after its expiry day (IST). One whose
+        underlying has no settlement price stays open and is listed under
+        ``needs_price``. Pending orders on a settled contract are cancelled.
+        Every change is made in one transaction.
+
+        Returns ``{"settled": [...], "needs_price": [...]}``. Each settled entry
+        has the symbol, exchange, product, quantity, expiry date, settlement
+        price and the per-unit value it closed at.
+        """
+        on = today or _practice_today()
+        prices: dict[str, float] = {}
+        for name, raw in dict(settlement_prices or {}).items():
+            try:
+                price = float(raw)
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError(f"Settlement price for {name} must be a number") from None
+            if not math.isfinite(price) or price <= 0:
+                raise ValueError(f"Settlement price for {name} must be positive")
+            prices[str(name).strip().upper()] = price
+
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT symbol, exchange, product, net_qty
+                   FROM positions WHERE net_qty != 0
+                   ORDER BY exchange, symbol, product"""
+            ).fetchall()
+            due: list[tuple[str, str, str, int, date, float, float]] = []
+            needs_price: set[str] = set()
+            for symbol, exchange, product, net_qty in rows:
+                parts = parse_option_symbol(str(symbol))
+                expiry = _option_expiry(str(symbol), str(exchange))
+                if parts is None or expiry is None or expiry >= on:
+                    continue
+                settlement = prices.get(parts.underlying)
+                if settlement is None:
+                    needs_price.add(parts.underlying)
+                    continue
+                value = _intrinsic_value(parts.option_type, parts.strike, settlement)
+                due.append((str(symbol), str(exchange), str(product), int(net_qty), expiry, settlement, value))
+
+            settled: list[dict[str, Any]] = []
+            if due:
+                now = time.time()
+                self._conn.execute("BEGIN IMMEDIATE")
+                try:
+                    for symbol, exchange, product, net_qty, expiry, settlement, value in due:
+                        self._conn.execute(
+                            """UPDATE orders SET status = 'CANCELLED', updated_at = ?
+                               WHERE status = 'PENDING' AND symbol = ? AND exchange = ?""",
+                            (now, symbol, exchange),
+                        )
+                        action = "SELL" if net_qty > 0 else "BUY"
+                        quantity = abs(net_qty)
+                        order_id = str(uuid.uuid4())
+                        self._conn.execute(
+                            """INSERT INTO orders
+                               (order_id, symbol, exchange, action, quantity, price,
+                                trigger_price, pricetype, product, strategy, status,
+                                filled_qty, avg_fill_px, fill_time, created_at, updated_at)
+                               VALUES (?, ?, ?, ?, ?, ?, 0.0, 'MARKET', ?, 'EXPIRY',
+                                       'COMPLETE', ?, ?, ?, ?, ?)""",
+                            (order_id, symbol, exchange, action, quantity, value, product,
+                             quantity, value, now, now, now),
+                        )
+                        self._record_trade(
+                            order_id=order_id,
+                            symbol=symbol,
+                            exchange=exchange,
+                            action=action,
+                            quantity=quantity,
+                            price=value,
+                            product=product,
+                            strategy="EXPIRY",
+                            traded_at=now,
+                            estimate_charges=False,
+                        )
+                        settled.append(
+                            {
+                                "symbol": symbol,
+                                "exchange": exchange,
+                                "product": product,
+                                "quantity": net_qty,
+                                "expiry_date": expiry.isoformat(),
+                                "settlement_price": settlement,
+                                "value": value,
+                            }
+                        )
+                    self._update_used_margin(now)
+                    self._record_daily_pnl(now)
+                    self._conn.execute("COMMIT")
+                except BaseException:
+                    self._conn.execute("ROLLBACK")
+                    raise
+            return {"settled": settled, "needs_price": sorted(needs_price)}
 
     # ------------------------------------------------------------------
     # Reset
@@ -1922,16 +2059,20 @@ class SandboxEngine:
         strategy: str,
         traded_at: float,
         price_source: str | None = None,
+        estimate_charges: bool = True,
     ) -> None:
-        charges, charges_json = _charges_for_fill(
-            symbol=symbol,
-            exchange=exchange,
-            product=product,
-            action=action,
-            quantity=quantity,
-            price=price,
-            traded_at=traded_at,
-        )
+        if estimate_charges:
+            charges, charges_json = _charges_for_fill(
+                symbol=symbol,
+                exchange=exchange,
+                product=product,
+                action=action,
+                quantity=quantity,
+                price=price,
+                traded_at=traded_at,
+            )
+        else:
+            charges, charges_json = 0.0, json.dumps({})
         source = _fill_provenance(price_source)
         self._conn.execute(
             """INSERT INTO trades

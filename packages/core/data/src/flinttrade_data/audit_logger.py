@@ -50,11 +50,12 @@ import os
 import shutil
 import threading
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import RFC_4122, UUID
 
+from flinttrade_core.market_timezone import IST
 from flinttrade_core.owner_file_lock import OwnerSafeFileLock
 
 logger = logging.getLogger("flinttrade.data.audit")
@@ -72,7 +73,6 @@ def _default_audit_dir() -> str:
     return str(audit_log_dir())
 
 
-IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class AuditLogger:

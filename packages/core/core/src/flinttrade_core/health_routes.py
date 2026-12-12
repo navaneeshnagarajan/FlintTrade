@@ -25,12 +25,13 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from flask import Blueprint, current_app, jsonify
 
 from flinttrade_core.auth_scopes import require_scope
+from flinttrade_core.market_timezone import IST as _IST
 from flinttrade_core.version_inventory import build_version_inventory
 
 from .health_monitor import HealthMonitor
@@ -58,7 +59,6 @@ def system_diagnostics() -> tuple[Any, int]:
     return scoped_read({"status": "success", "data": diagnostics_snapshot(current_app, get_health_aggregator())})
 
 # IST timezone offset
-_IST = timezone(timedelta(hours=5, minutes=30))
 
 # Module-level singletons — shared across all requests, built on first use.
 #

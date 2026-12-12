@@ -18,14 +18,14 @@ import logging
 import secrets
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 
 from flinttrade_core.db import open_sqlite
+from flinttrade_core.market_timezone import IST
 
 logger = logging.getLogger("flinttrade.data.activity_log")
 
-IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _monotonic_timestamp(previous: datetime | None) -> datetime:

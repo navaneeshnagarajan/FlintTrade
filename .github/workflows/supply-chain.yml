@@ -207,6 +207,33 @@ jobs:
         if: always()
         with: { name: transitive-licences-report, path: supply-chain/transitive-licences.json }
 
+  # Branch protection requires this exact name. It runs on every non-draft
+  # pull request and merge group, so a failed or cancelled audit cannot be
+  # reported as a skipped, passing check. The transitive licence sweep stays
+  # informational and is not part of this gate.
+  supply-chain:
+    needs: [python-audit, rust-audit, node-audit]
+    if: always() && github.event.pull_request.draft != true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every advisory audit
+        env:
+          PYTHON_AUDIT: ${{ needs.python-audit.result }}
+          RUST_AUDIT: ${{ needs.rust-audit.result }}
+          NODE_AUDIT: ${{ needs.node-audit.result }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          import sys
+          results = {name: os.environ[name] for name in ("PYTHON_AUDIT", "RUST_AUDIT", "NODE_AUDIT")}
+          failed = {name: result for name, result in results.items() if result != "success"}
+          if failed:
+              print(f"Supply chain audits did not pass: {failed}")
+              sys.exit(1)
+          print("Python, Rust and Node audits passed.")
+          PYTHON
+
   # Cross-platform jobs are expensive (macOS billed 10x, Windows 2x). They run ONLY on the
   # weekly cron + manual dispatch — never on push/pull_request — to keep the per-push CI
   # footprint Linux-only.
