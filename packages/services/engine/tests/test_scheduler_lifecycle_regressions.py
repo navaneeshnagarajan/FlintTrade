@@ -166,7 +166,11 @@ async def test_stop_interrupts_inflight_start_without_post_stop_resurrection() -
         original_start()
 
     strategy.start = AsyncMock(side_effect=delayed_start)
-    strategy.stop = MagicMock(side_effect=original_stop)
+    # An async stop hook keeps this start/stop race off the default thread
+    # pool. A synchronous hook goes through ``asyncio.to_thread``, and a busy
+    # CI worker can take longer than the 1s budget below to run it.
+    # Synchronous-hook offloading has its own focused coverage.
+    strategy.stop = AsyncMock(side_effect=original_stop)
     runner = _runner(strategy)
 
     start_task = asyncio.create_task(runner.start())
@@ -176,7 +180,7 @@ async def test_stop_interrupts_inflight_start_without_post_stop_resurrection() -
     release_start.set()
     await asyncio.gather(start_task, return_exceptions=True)
 
-    strategy.stop.assert_called_once_with()
+    strategy.stop.assert_awaited_once_with()
     assert runner.cleanup_required is False
     assert runner.is_running is False
     assert runner._task is None
