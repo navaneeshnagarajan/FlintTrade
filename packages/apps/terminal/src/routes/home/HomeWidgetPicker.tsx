@@ -44,6 +44,7 @@ export function HomeWidgetPicker({
                   key={widget.componentId}
                   type="button"
                   disabled={alreadyPresent}
+                  aria-disabled={alreadyPresent}
                   onClick={() => {
                     if (alreadyPresent) return;
                     onAdd(widget.componentId);
@@ -57,7 +58,7 @@ export function HomeWidgetPicker({
                   className={cn(
                     "group flex min-h-28 flex-col items-start gap-2 rounded border border-border-default bg-surface-base/70 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     alreadyPresent
-                      ? "cursor-not-allowed opacity-50"
+                      ? "cursor-not-allowed border-border-default bg-surface-card text-text-disabled hover:border-border-default hover:bg-surface-card hover:text-text-disabled"
                       : "hover:border-accent/50 hover:bg-surface-hover",
                   )}
                 >
@@ -65,14 +66,21 @@ export function HomeWidgetPicker({
                     size={18}
                     aria-hidden="true"
                     className={cn(
-                      "text-text-secondary transition-colors",
+                      "transition-colors",
+                      alreadyPresent ? "text-text-disabled" : "text-text-secondary",
                       !alreadyPresent && "group-hover:text-accent",
                     )}
                   />
-                  <span className="text-sm font-medium leading-tight text-text-primary">
+                  <span className={cn(
+                    "text-sm font-medium leading-tight",
+                    alreadyPresent ? "text-text-disabled" : "text-text-primary",
+                  )}>
                     {widget.name}
                   </span>
-                  <span className="text-[11px] leading-snug text-text-muted">
+                  <span className={cn(
+                    "text-xs leading-snug",
+                    alreadyPresent ? "text-text-disabled" : "text-text-muted",
+                  )}>
                     {alreadyPresent ? "Already on the dashboard" : widget.description}
                   </span>
                 </button>

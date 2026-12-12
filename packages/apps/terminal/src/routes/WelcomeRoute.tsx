@@ -11,7 +11,7 @@ import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "framer-motion";
 import { Monitor, Moon, Sun } from "lucide-react";
 
-import { BRAND_REVEAL_TIMELINE, BRAND_SLOGAN_WORDS, BRAND_WORDMARK } from "@flinttrade/design-system/brand";
+import { BRAND_MODES_LINE, BRAND_REVEAL_TIMELINE, BRAND_SLOGAN_WORDS, BRAND_VALUE_LINE, BRAND_WORDMARK } from "@flinttrade/design-system/brand";
 
 import { Meteors } from "@/components/aceternity/meteors";
 import { LogoIcon } from "@/components/brand/Logo";
@@ -705,9 +705,7 @@ export default function WelcomeRoute() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.26, ease: silkyEase, delay: 0.04 }}
                 >
-                  Open-source self-hosted trading software for local research, simulated
-                  testing, manual orders, automation, and AI-assisted workflows. One
-                  native app for macOS, Windows, and Linux.
+                  {BRAND_VALUE_LINE} {BRAND_MODES_LINE}
                 </motion.p>
                 <div className="mx-auto grid max-w-xl gap-2 text-left sm:grid-cols-2">
                   {WELCOME_FEATURES.map((item, index) => (

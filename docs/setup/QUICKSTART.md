@@ -53,13 +53,13 @@ the script. Fetch the same files straight from GitHub — swap
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.sh | bash
 ```
 
 ```powershell
 # Windows 10/11
 # Run in a normal (non-Administrator) PowerShell window
-irm https://raw.githubusercontent.com/navaneeshnagarajan/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
+irm https://raw.githubusercontent.com/ChurtLabs/FlintTrade/main/scripts/install/flinttrade-web-install.ps1 | iex
 ```
 
 Or run `scripts/install/flinttrade-web-install.sh` /
@@ -77,7 +77,7 @@ To build and verify the Electron shell locally (these lines run unchanged in
 bash, zsh and Windows PowerShell):
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 pnpm install --frozen-lockfile
 python scripts/ft.py desktop-test
@@ -106,7 +106,7 @@ python scripts/ft.py dev
 
 ## 3. Configure Broker Access
 
-A broker session cannot be started from the terminal today. Practice mode and example data work without a broker. Broker writes return 503 and broker reads return 409. Start with
+Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. Start with
 Practice. Credentials belong in the encrypted gateway vault.
 
 ## 4. Start and Verify
@@ -171,7 +171,7 @@ python scripts/ft.py start
 
 ## 6. Start Building
 
-Read [`CONTRIBUTING.md`](../../CONTRIBUTING.md) for the contribution flow, then check the [issue tracker](https://github.com/navaneeshnagarajan/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
+Read [`CONTRIBUTING.md`](../../CONTRIBUTING.md) for the contribution flow, then check the [issue tracker](https://github.com/ChurtLabs/FlintTrade/issues). Issues labelled `good first issue` are a good place to start.
 
 ---
 

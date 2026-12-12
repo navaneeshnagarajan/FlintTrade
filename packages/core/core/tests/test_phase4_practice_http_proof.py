@@ -22,6 +22,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -96,6 +97,7 @@ def _minimal_practice_app(db_path: Path) -> Flask:
     app.config["BROKER_CLIENT"] = _LivePathSentinel()
     app.config["TICK_RECORDER"] = None
     app.register_blueprint(orders_bp)
+    app.config["REGISTRY"] = _connected_broker_registry()
     return app
 
 
@@ -328,3 +330,7 @@ def test_missing_jwt_forged_x_user_id_cannot_rotate_order_buckets(tmp_path: Path
     assert set(statuses) <= {401, 429}
     assert app.config["DATA_SANDBOX_ENGINE"].get_orders() == []
     assert app.config["BROKER_ROUTER"].accesses == []
+
+
+def _connected_broker_registry() -> SimpleNamespace:
+    return SimpleNamespace(list_exact_states=lambda: (SimpleNamespace(status="connected"),))

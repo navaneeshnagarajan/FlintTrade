@@ -409,6 +409,15 @@ describe("ChartWidget", () => {
     expect(container.firstChild).toBeInTheDocument();
   });
 
+  it("keeps chart order chips visible and disabled on an index", () => {
+    render(<ChartWidget />);
+    expect(screen.getByRole("button", { name: "NIFTY is an index. Chart a contract to trade." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "SELL" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "BUY" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Add order at price" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Chart orders" })).toBeInTheDocument();
+  });
+
   it("aborts and reloads interval capabilities when the data authority changes", async () => {
     let resolveFirst!: (value: string[]) => void;
     apiMocks.getIntervals
@@ -712,12 +721,12 @@ describe("ChartWidget", () => {
   });
 
   it("switches drawing tools to a horizontal rail when the chart workspace narrows", async () => {
-    let resizeCallback: ResizeObserverCallback | null = null;
+    const resizeCallbacks: ResizeObserverCallback[] = [];
     vi.stubGlobal(
       "ResizeObserver",
       class ResizeObserver {
         constructor(callback: ResizeObserverCallback) {
-          resizeCallback = callback;
+          resizeCallbacks.push(callback);
         }
         observe = vi.fn();
         disconnect = vi.fn();
@@ -732,9 +741,11 @@ describe("ChartWidget", () => {
       .toHaveAttribute("aria-orientation", "vertical");
 
     act(() => {
-      resizeCallback?.([
-        { contentRect: { width: 420, height: 700 } } as ResizeObserverEntry,
-      ], {} as ResizeObserver);
+      for (const callback of resizeCallbacks) {
+        callback([
+          { contentRect: { width: 420, height: 700 } } as ResizeObserverEntry,
+        ], {} as ResizeObserver);
+      }
     });
 
     await waitFor(() => {
@@ -742,6 +753,36 @@ describe("ChartWidget", () => {
       expect(screen.getByRole("toolbar", { name: "Drawing tools" }))
         .toHaveAttribute("aria-orientation", "horizontal");
     });
+  });
+
+  it.each([1600, 2560])("shows no unbuilt studies in the chart menus at %ipx", async (width) => {
+    const user = userEvent.setup();
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class ResizeObserver {
+        constructor(callback: ResizeObserverCallback) {
+          resizeCallbacks.push(callback);
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+        unobserve = vi.fn();
+      },
+    );
+    render(<ChartWidget />);
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback([
+          { contentRect: { width, height: 900 } } as ResizeObserverEntry,
+        ], {} as ResizeObserver);
+      }
+    });
+
+    await user.click(await screen.findByRole("button", { name: /^(Studies|Indicators)/ }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Overlays")).toBeInTheDocument();
+    expect(within(menu).queryByText(/Combined premium/)).not.toBeInTheDocument();
+    expect(within(menu).queryByText(/Market profile/)).not.toBeInTheDocument();
   });
 
   it("has a symbol search input", () => {

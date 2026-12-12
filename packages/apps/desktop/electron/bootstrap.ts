@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
+import { REPO_API_ROOT, REPO_ARCHIVE_ROOT, REPO_GIT_URL, isAcceptedGitUrl } from "../../../core/design-system/src/repository";
 import type { DesktopPaths } from "./paths";
 import { inspectHardenedGitCheckout } from "./git-source-inspection";
 import {
@@ -14,9 +15,9 @@ import type { BootstrapPhase, createBootstrapState } from "./state";
 
 export const BOOTSTRAP_MARKER = ".flinttrade-bootstrap-complete.json";
 export const SOURCE_INPUTS_RECORD = ".flinttrade-source-inputs.json";
-const REPOSITORY_URL = "https://github.com/navaneeshnagarajan/FlintTrade.git";
-const MAIN_COMMIT_URL = "https://api.github.com/repos/navaneeshnagarajan/FlintTrade/commits/main";
-const ARCHIVE_BASE_URL = "https://codeload.github.com/navaneeshnagarajan/FlintTrade/zip";
+const REPOSITORY_URL = REPO_GIT_URL;
+const MAIN_COMMIT_URL = `${REPO_API_ROOT}/commits/main`;
+const ARCHIVE_BASE_URL = REPO_ARCHIVE_ROOT;
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 const TOOL_VERSION_PATTERN = /^(?!0\.0\.0(?:$|-))(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
@@ -812,13 +813,34 @@ export function createFirstRunBootstrap(options: BootstrapOptions) {
       if (
         (parsed.schemaVersion !== 2 && parsed.schemaVersion !== 3) ||
         parsed.provenance !== provenance ||
-        parsed.repository !== repository.gitUrl ||
+        typeof parsed.repository !== "string" ||
+        !isAcceptedGitUrl(parsed.repository) ||
         typeof parsed.completedAt !== "string" ||
         Number.isNaN(Date.parse(parsed.completedAt)) ||
         new Date(parsed.completedAt).toISOString() !== parsed.completedAt ||
         !parsed.revision
       ) {
         break;
+      }
+      if (parsed.repository !== repository.gitUrl) {
+        const raw = await dependencies.fileSystem.readTextNoFollow(candidate);
+        const from = JSON.stringify(parsed.repository);
+        const to = JSON.stringify(repository.gitUrl);
+        if (!raw.includes(from)) break;
+        if (provenance === "git") {
+          const remote = await dependencies.command.run({
+            args: ["remote", "set-url", "origin", repository.gitUrl],
+            command: "git",
+            cwd: desktopPaths.activeSource,
+            env: { GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" },
+            timeoutMs: 15_000,
+          });
+          if (!remote.contained || remote.exitCode !== 0) {
+            throw new Error("The recorded source origin could not be moved to the current repository.");
+          }
+        }
+        await dependencies.fileSystem.writeTextAtomic(candidate, raw.replace(from, to));
+        parsed.repository = repository.gitUrl;
       }
       requireToolVersion(parsed.node, "The recorded Node version");
       const recordedPnpm = requireToolVersion(parsed.pnpm, "The recorded pnpm version");

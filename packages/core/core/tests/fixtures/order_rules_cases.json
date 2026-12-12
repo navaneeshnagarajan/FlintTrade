@@ -860,5 +860,27 @@
       "on": "2026-11-20",
       "limit": "0.05"
     }
+  ],
+  "practice_refusals": [
+    {
+      "key": "practice_exit_no_live_price",
+      "symbol": " nifty ",
+      "message": "No live price for NIFTY. Use a limit exit."
+    },
+    {
+      "key": "practice_exit_no_live_price",
+      "symbol": "",
+      "message": "No live price for this symbol. Use a limit exit."
+    },
+    {
+      "key": "practice_no_live_price",
+      "symbol": "sbin",
+      "message": "No live price for SBIN. Connect a broker."
+    },
+    {
+      "key": "practice_price_unavailable",
+      "symbol": "NIFTY",
+      "message": "No live price for NIFTY. Market orders need a live price from a connected broker."
+    }
   ]
 }

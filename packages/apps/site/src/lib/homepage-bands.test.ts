@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { BRAND_SLOGAN_SENTENCE, BRAND_VALUE_LINE } from '@flinttrade/design-system/brand';
 import { describe, expect, it } from 'vitest';
 
 function readSite(relativePath: string): string {
@@ -57,6 +58,8 @@ describe('product-led homepage with the preserved signature', () => {
     expect(pageSource).toContain('WEB_INSTALL_COMMANDS');
     expect(pageSource).toContain('className="install-commands"');
     expect(pageSource).toContain('Electron installer pending');
+    expect(pageSource).toContain('{BRAND_VALUE_LINE}');
+    expect(pageSource).not.toContain('manual orders, automation, and AI-assisted workflows');
     expect(pageSource).toContain('href="/docs/desktop"');
     expect(pageSource).toContain('hostedMcpUrl');
     expect(pageSource).toContain('resolveSiteOrigin');
@@ -66,9 +69,16 @@ describe('product-led homepage with the preserved signature', () => {
     expect(pageSource).not.toContain('desktopInstallOptions');
   });
 
-  it('keeps truthful copy and Practice / example-data vocabulary', () => {
+  it('renders the hero slogan and value line from core', () => {
+    expect(pageSource).toContain("from '@flinttrade/design-system/brand'");
+    expect(pageSource).toContain('{BRAND_SLOGAN_SENTENCE}');
+    expect(pageSource).toContain('<p>{BRAND_VALUE_LINE}</p>');
+    expect(pageSource).not.toContain(`'${BRAND_SLOGAN_SENTENCE}'`);
+    expect(pageSource).not.toContain(`"${BRAND_SLOGAN_SENTENCE}"`);
+    expect(pageSource).not.toContain(`'${BRAND_VALUE_LINE}'`);
+    expect(pageSource).not.toContain(`"${BRAND_VALUE_LINE}"`);
+    expect(pageSource).not.toContain('Use Practice and example data first');
     expect(pageSource).toContain('v0.0.1 is not production ready');
-    expect(pageSource).toContain('Use Practice and example data first');
     expect(pageSource).toContain('/demo-app/welcome');
   });
 

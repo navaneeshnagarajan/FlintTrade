@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom";
 import { PracticeOrderReviewStage } from "./PracticeOrderReviewStage";
@@ -123,5 +123,48 @@ describe("PracticeOrderReviewStage", () => {
     expect(screen.queryByText(/Explore records a sample fill/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: /practice/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Live/i)).not.toBeInTheDocument();
+  });
+
+  it("adds a Source row when the order came from the chart", () => {
+    render(
+      <PracticeOrderReviewStage
+        mode="practice"
+        review={review}
+        confirming={false}
+        source="Chart"
+        onBack={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Source")).toBeInTheDocument();
+    expect(screen.getByText("Chart")).toBeInTheDocument();
+  });
+
+  it("shows a refusal inside the dialog and keeps the buttons usable", async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    render(
+      <PracticeOrderReviewStage
+        mode="practice"
+        review={review}
+        confirming={false}
+        refusal="No live price for RELIANCE. Use a limit exit."
+        onBack={onBack}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Review Practice order" });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("No live price for RELIANCE. Use a limit exit.");
+    await user.click(screen.getByRole("button", { name: "Back to edit" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders no alert without a refusal", () => {
+    render(
+      <PracticeOrderReviewStage mode="practice" review={review} confirming={false} onBack={vi.fn()} onConfirm={vi.fn()} />,
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

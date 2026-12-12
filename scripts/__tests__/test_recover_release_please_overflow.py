@@ -13,13 +13,15 @@ from pathlib import Path
 import pytest
 import yaml
 
+from flinttrade_core.repository import REPO_URL
+
 REPO = Path(__file__).resolve().parents[2]
 HEAD = "release-please--branches--main--components--flinttrade-monorepo"
 NOTES = f"{HEAD}--release-notes"
 OVERFLOW = (
     "This release is too large to preview in the pull request body. "
     "View the full release notes here: "
-    f"https://github.com/navaneeshnagarajan/FlintTrade/blob/{NOTES}/release-notes.md"
+    f"{REPO_URL}/blob/{NOTES}/release-notes.md"
 )
 
 
@@ -127,7 +129,7 @@ def test_overflow_link_without_a_notes_branch_is_not_a_missing_file():
     module = _load()
     body = (
         "This release is too large to preview in the pull request body. "
-        "View the full release notes here: https://github.com/navaneeshnagarajan/FlintTrade/releases"
+        f"View the full release notes here: {REPO_URL}/releases"
     )
     github = FakeGitHub([_pull(module, body=body)], {})
 

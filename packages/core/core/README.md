@@ -2,7 +2,7 @@
 
 > Flask backend, authentication and workspace management with a frozen native broker read facade. Native broker HTTP reads remain unavailable.
 
-**Part of [FlintTrade](https://github.com/navaneeshnagarajan/FlintTrade):** the open-source self-hosted trading software monorepo built with Python, React, TypeScript, and Rust.
+**Part of [FlintTrade](https://github.com/ChurtLabs/FlintTrade):** Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
 
 **Language:** Python
 

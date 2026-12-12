@@ -46,12 +46,14 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$RepoSlug = "navaneeshnagarajan/FlintTrade"
+$RepoOwner = "ChurtLabs"
+$RepoName = "FlintTrade"
+$RepoSlug = "$RepoOwner/$RepoName"
 $RepoUrl = "https://github.com/$RepoSlug.git"
 $GitHubApiBase = "https://api.github.com/repos/$RepoSlug"
 $ReleaseDownloadBase = "https://github.com/$RepoSlug/releases/download"
 $ReleaseApiOverride = $env:FLINTTRADE_GITHUB_RELEASES_API
-$PinnedPnpmVersion = "10.34.5"
+$PinnedPnpmVersion = ""
 $LocalAppDataRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
 $LegacyShellInstallDir = if ($LocalAppDataRoot) { Join-Path $LocalAppDataRoot "FlintTrade" } else { "" }
 $DefaultElectronInstallDir = if ($LocalAppDataRoot) { Join-Path $LocalAppDataRoot "Programs\FlintTrade" } else { "" }
@@ -68,6 +70,19 @@ function Fail([string]$Message) {
     throw "[flinttrade] $Message"
 }
 function Have([string]$Command) { $null -ne (Get-Command $Command -ErrorAction SilentlyContinue) }
+
+function Get-PinnedPnpmVersion([string]$Repo) {
+    $packagePath = Join-Path $Repo "package.json"
+    if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+        Fail "$packagePath is missing; cannot resolve the pinned pnpm."
+    }
+    $packageManager = [string](Get-Content -LiteralPath $packagePath -Raw -Encoding UTF8 | ConvertFrom-Json).packageManager
+    $pin = ($packageManager -split '\+')[0]
+    if (-not $pin.StartsWith("pnpm@")) {
+        Fail "root package.json must pin pnpm in its packageManager field."
+    }
+    return $pin.Substring(5)
+}
 
 function Invoke-Pnpm {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Args)
@@ -698,10 +713,8 @@ function Assert-SourcePrerequisites {
     } else {
         $missing += "Node.js >= 22.12"
     }
-    $hasPinnedPnpm = $false
-    if (Have pnpm) { $hasPinnedPnpm = ((pnpm --version 2>$null).Trim() -eq $PinnedPnpmVersion) }
-    if (-not (Have corepack) -and -not (Have npx) -and -not $hasPinnedPnpm) {
-        $missing += "pnpm $PinnedPnpmVersion through Corepack, npx, or a matching binary"
+    if (-not (Have corepack) -and -not (Have npx) -and -not (Have pnpm)) {
+        $missing += "pnpm through Corepack, npx, or a pnpm binary"
     }
     $compiler = if ($env:WINDIR) {
         Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -728,7 +741,7 @@ function Build-FromSource {
     if ($DryRun) {
         $target = if ($Ref) { $Ref } else { "the newest release tag" }
         Say "DRY-RUN: would clone or update the pinned repository at $target"
-        Say "DRY-RUN: would install the frozen JavaScript workspace and package only @flinttrade/desktop with pnpm $PinnedPnpmVersion"
+        Say "DRY-RUN: would install the frozen JavaScript workspace and package only @flinttrade/desktop with the pnpm version pinned in package.json"
         return
     }
 
@@ -755,6 +768,7 @@ function Build-FromSource {
     }
     Push-Location $SrcDir
     try {
+        $script:PinnedPnpmVersion = Get-PinnedPnpmVersion $SrcDir
         Say "Installing the frozen JavaScript workspace with pnpm $PinnedPnpmVersion..."
         Invoke-Pnpm install --frozen-lockfile
         if ($LASTEXITCODE -ne 0) { Fail "pnpm install failed." }

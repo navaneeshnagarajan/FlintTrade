@@ -297,33 +297,55 @@ def test_backup_codes_persist_across_db_reopen(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _seed_legacy_pair(legacy_db: Path, legacy_key: Path, key_material: str, monkeypatch) -> str:
+def _seed_legacy_pair(legacy_db: Path, legacy_key: Path, key_material: str) -> str:
     """Create a legacy TOTP store enrolled under *key_material*.
 
-    Enrolment runs with ``FLINTTRADE_TOTP_KEY`` pinned to *key_material* so the
-    resulting ciphertext is byte-for-byte what the install-key branch produces
-    once the key file has travelled across — that is exactly the pairing the
-    migration must preserve.
+    The key file is written beside the store before enrolment, so the
+    resulting ciphertext is exactly what the install-key path produces once
+    the key file has travelled across. That is the pairing the migration must
+    preserve.
 
     Args:
         legacy_db: Path the legacy DuckDB store is created at.
-        legacy_key: Path the legacy install key is written to.
+        legacy_key: Path the legacy install key is written to. It must sit in
+            the same directory as *legacy_db*.
         key_material: Secret written to the key file and used for enrolment.
-        monkeypatch: Pytest monkeypatch fixture.
 
     Returns:
         The base32 TOTP secret enrolled for user ``legacy_user``.
     """
     legacy_db.parent.mkdir(parents=True, exist_ok=True)
     legacy_key.write_text(key_material, encoding="utf-8")
-    monkeypatch.setenv("FLINTTRADE_TOTP_KEY", key_material)
     seeder = TOTPAuth(db_path=legacy_db)
     try:
         secret, _ = seeder.generate_secret("legacy_user")
     finally:
         seeder.close()
-    monkeypatch.delenv("FLINTTRADE_TOTP_KEY", raising=False)
     return secret
+
+
+@pytest.mark.unit
+class TestInstallKeyIsTheOnlySource:
+    """The per-install key file is the only input to the encryption passphrase."""
+
+    def test_environment_variable_does_not_change_the_passphrase(self, monkeypatch, tmp_path: Path) -> None:
+        """Setting ``FLINTTRADE_TOTP_KEY`` leaves the passphrase on the install key."""
+        key_path = tmp_path / "totp_install_key"
+        key_path.write_text("on-disk-key", encoding="utf-8")
+        monkeypatch.setenv("FLINTTRADE_TOTP_KEY", "from-the-environment")
+
+        assert totp_auth._app_passphrase("user_a", key_path) == "on-disk-key:user_a"
+
+    def test_environment_variable_does_not_stop_the_key_file_being_written(self, monkeypatch, tmp_path: Path) -> None:
+        """Enrolment with the variable set still creates the install key beside the store."""
+        monkeypatch.setenv("FLINTTRADE_TOTP_KEY", "from-the-environment")
+        instance = TOTPAuth(db_path=tmp_path / "totp.duckdb")
+        try:
+            instance.generate_secret("key_user")
+        finally:
+            instance.close()
+
+        assert (tmp_path / "totp_install_key").exists()
 
 
 @pytest.mark.unit
@@ -350,7 +372,6 @@ class TestWorkspaceResolution:
 
         monkeypatch.delenv("FLINTTRADE_WORKSPACE_DIR", raising=False)
         monkeypatch.delenv("FLINTTRADE_HOME", raising=False)
-        monkeypatch.delenv("FLINTTRADE_TOTP_KEY", raising=False)
         workspace = tmp_path / "workspace"
         monkeypatch.setattr(ws, "_default_home", lambda: workspace)
         return workspace
@@ -411,13 +432,7 @@ class TestWorkspaceResolution:
         The store and its key are one cryptographic unit, so the pair must not
         be split across two directories — and resolving the key beside the
         store is what keeps the legacy probe out of an explicit path.
-
-        ``FLINTTRADE_TOTP_KEY`` is cleared explicitly: it supersedes the install
-        key entirely, so with it set no key file is ever written and this
-        assertion would depend on which other modules an xdist worker happened
-        to import first.
         """
-        monkeypatch.delenv("FLINTTRADE_TOTP_KEY", raising=False)
         instance = TOTPAuth(db_path=tmp_path / "totp.duckdb")
         try:
             instance.generate_secret("key_user")
@@ -440,7 +455,7 @@ class TestWorkspaceResolution:
         """Both halves are copied across, and the legacy pair stays as a backup."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         resolved = totp_auth._default_db_path()
 
@@ -455,7 +470,7 @@ class TestWorkspaceResolution:
         """The whole point: an enrolled authenticator keeps working after upgrade."""
         self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        secret = _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        secret = _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         migrated = TOTPAuth()
         try:
@@ -467,7 +482,7 @@ class TestWorkspaceResolution:
         """A DuckDB ``.wal`` left by an unclean shutdown must not be stranded."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         legacy_db.with_name("totp_auth.duckdb.wal").write_bytes(b"legacy-wal")
 
         totp_auth._default_db_path()
@@ -498,7 +513,7 @@ class TestWorkspaceResolution:
         """Exactly one target present: never guess which key decrypts which store."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         workspace.mkdir(parents=True, exist_ok=True)
         (workspace / "totp_install_key").write_text("a-different-key", encoding="utf-8")
 
@@ -512,7 +527,7 @@ class TestWorkspaceResolution:
         """A legacy store with no legacy key is not migrated on a guess either."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         legacy_key.unlink()
 
         totp_auth._default_db_path()
@@ -524,7 +539,7 @@ class TestWorkspaceResolution:
         """Both halves already present: the workspace pair wins untouched."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         workspace.mkdir(parents=True, exist_ok=True)
         (workspace / "totp_auth.duckdb").write_bytes(b"already-here")
         (workspace / "totp_install_key").write_text("already-here-key", encoding="utf-8")
@@ -545,7 +560,7 @@ class TestWorkspaceResolution:
 
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "enrolled-under-this-key", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "enrolled-under-this-key")
         # The key file no longer matches the ciphertext in the store.
         legacy_key.write_text("a-completely-different-key", encoding="utf-8")
 
@@ -559,18 +574,21 @@ class TestWorkspaceResolution:
         assert legacy_db.exists()
         assert legacy_key.exists()
 
-    def test_explicit_app_key_skips_pair_verification(self, monkeypatch, tmp_path: Path) -> None:
-        """With ``FLINTTRADE_TOTP_KEY`` in force the install key decrypts nothing."""
+    def test_environment_variable_does_not_skip_pair_verification(self, monkeypatch, tmp_path: Path) -> None:
+        """A set ``FLINTTRADE_TOTP_KEY`` must not excuse a key that cannot open the store."""
+        from flinttrade_core.workspace import WorkspaceStateMigrationError
+
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "enrolled-under-this-key", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "enrolled-under-this-key")
         legacy_key.write_text("a-completely-different-key", encoding="utf-8")
         monkeypatch.setenv("FLINTTRADE_TOTP_KEY", "enrolled-under-this-key")
 
-        totp_auth._default_db_path()
+        with pytest.raises(WorkspaceStateMigrationError, match="does not decrypt"):
+            totp_auth._default_db_path()
 
-        assert (workspace / "totp_auth.duckdb").exists()
-        assert (workspace / "totp_install_key").exists()
+        assert not (workspace / "totp_auth.duckdb").exists()
+        assert not (workspace / "totp_install_key").exists()
 
     def test_migration_locks_land_inside_the_workspace(self, monkeypatch, tmp_path: Path) -> None:
         """Root-level targets must not drop locks in the parent of the workspace."""
@@ -578,7 +596,7 @@ class TestWorkspaceResolution:
 
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         seen: list[Path] = []
         real_lock = ws.FileLock
@@ -600,7 +618,7 @@ class TestWorkspaceResolution:
         monkeypatch.delenv("FLINTTRADE_HOME", raising=False)
         monkeypatch.setenv("FLINTTRADE_WORKSPACE_DIR", str(override))
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         assert totp_auth._default_db_path() == override.resolve() / "totp_auth.duckdb"
         assert not (override.resolve() / "totp_auth.duckdb").exists()
@@ -609,7 +627,7 @@ class TestWorkspaceResolution:
         """An explicit ``db_path`` opens exactly that file and never migrates."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         explicit = tmp_path / "explicit" / "totp.duckdb"
 
         instance = TOTPAuth(db_path=explicit)
@@ -630,7 +648,7 @@ class TestWorkspaceResolution:
         """
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         explicit = tmp_path / "explicit" / "totp.duckdb"
 
         instance = TOTPAuth(db_path=explicit)
@@ -651,7 +669,7 @@ class TestWorkspaceResolution:
         """``:memory:`` has no directory of its own, and still must not probe."""
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         instance = TOTPAuth(db_path=":memory:")
         try:
@@ -678,7 +696,7 @@ class TestWorkspaceResolution:
 
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        secret = _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        secret = _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
 
         genuine_copy = shutil.copy2
         failed: list[Path] = []
@@ -716,7 +734,7 @@ class TestWorkspaceResolution:
 
         workspace = self._default_workspace(monkeypatch, tmp_path)
         legacy_db, legacy_key = self._legacy_pair(monkeypatch, tmp_path)
-        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material", monkeypatch)
+        _seed_legacy_pair(legacy_db, legacy_key, "install-key-material")
         target_db = workspace / "totp_auth.duckdb"
 
         genuine_replace = Path.replace

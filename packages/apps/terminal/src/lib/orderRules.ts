@@ -511,6 +511,17 @@ function rulesBroker(broker: string | null | undefined): string {
   return PRACTICE_BROKERS.has(id) ? "practice" : id;
 }
 
+export type PracticeRefusalKey =
+  | "practice_exit_no_live_price"
+  | "practice_no_live_price"
+  | "practice_price_unavailable";
+
+/** Fill a Practice refusal from the table with the contract's display name. */
+export function practiceRefusal(key: PracticeRefusalKey, symbol: string): string {
+  const name = symbol.trim().toUpperCase() || table.messages.practice_symbol_fallback;
+  return table.messages[key].replace("{symbol}", name);
+}
+
 /** Name shown as the source of a broker rule. */
 export function brokerDisplayName(broker: string | null | undefined): string {
   const id = String(broker ?? "").trim().toLowerCase();

@@ -16,6 +16,9 @@ interface PracticeOrderReviewStageProps {
   review: PracticeOrderReviewSnapshot;
   confirming: boolean;
   admission?: LayaNotice | null;
+  /** A server or broker refusal of the last confirmation. */
+  refusal?: string | null;
+  source?: string;
   onBack: () => void;
   onConfirm: () => void;
   onPlaceClamped?: (quantity: number) => void;
@@ -40,12 +43,23 @@ function detailRow(label: string, value: string, emphasis = false) {
   );
 }
 
+function ReviewRefusal({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <p role="alert" data-testid="practice-review-refusal" className="mt-3 text-xs leading-4 text-loss">
+      {text}
+    </p>
+  );
+}
+
 /** Dedicated Practice-only review surface. It deliberately does not share a generic order dialog. */
 export function PracticeOrderReviewStage({
   mode,
   review,
   confirming,
   admission = null,
+  refusal = null,
+  source,
   onBack,
   onConfirm,
   onPlaceClamped,
@@ -122,6 +136,7 @@ export function PracticeOrderReviewStage({
             ? detailRow("Trigger", currency.format(params.triggerPrice))
             : null}
           {detailRow("Estimated exposure", exposureText, true)}
+          {source ? detailRow("Source", source) : null}
         </dl>
 
         <div className="mt-3">
@@ -131,6 +146,8 @@ export function PracticeOrderReviewStage({
             onCancelClamp={onCancelClamp}
           />
         </div>
+
+        <ReviewRefusal text={refusal} />
 
         <div className="mt-4 flex gap-2">
           <button

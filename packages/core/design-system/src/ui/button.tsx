@@ -19,6 +19,8 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-surface-hover hover:text-text-primary",
         link: "text-primary underline-offset-4 hover:underline",
+        sell: "bg-loss-action text-white hover:bg-loss-hover active:bg-loss-pressed",
+        buy: "bg-profit-action text-profit-foreground hover:bg-profit-hover active:bg-profit-pressed",
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",

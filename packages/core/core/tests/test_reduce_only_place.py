@@ -48,6 +48,7 @@ def _practice_app(engine: object) -> Flask:
     app.config["TESTING"] = True
     app.config["DATA_SANDBOX_ENGINE"] = engine
     app.register_blueprint(orders_bp)
+    app.config["REGISTRY"] = _connected_broker_registry()
     return app
 
 
@@ -519,3 +520,7 @@ def test_typed_dhan_position_rows_can_prove_a_reduce_only_exit(
     assert closed.get_json().get("code") != "decision_model_denied"
     assert "L1_ORDER" in closed.get_json()["message"]
     assert process_laya().decision_log()[-1].proof_kind == "reduce_only"
+
+
+def _connected_broker_registry() -> SimpleNamespace:
+    return SimpleNamespace(list_exact_states=lambda: (SimpleNamespace(status="connected"),))

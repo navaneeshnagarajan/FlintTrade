@@ -2,8 +2,10 @@
 // values from drifting against, or being mistaken for, a live release.
 import type { DesktopReleaseManifest, GitHubRelease } from './desktop-release';
 
+import { REPO_URL } from '@flinttrade/design-system/repository';
+
 const releaseBase =
-  'https://github.com/navaneeshnagarajan/FlintTrade/releases/download/v9.9.9-beta.test';
+  `${REPO_URL}/releases/download/v9.9.9-beta.test`;
 
 export const FIXTURE_DESKTOP_RELEASE: DesktopReleaseManifest = {
   tag: 'v9.9.9-beta.test',
@@ -11,7 +13,7 @@ export const FIXTURE_DESKTOP_RELEASE: DesktopReleaseManifest = {
   channel: 'beta',
   prerelease: true,
   published_at: '2026-01-01T00:00:00Z',
-  html_url: 'https://github.com/navaneeshnagarajan/FlintTrade/releases/tag/v9.9.9-beta.test',
+  html_url: `${REPO_URL}/releases/tag/v9.9.9-beta.test`,
   checksum_url: `${releaseBase}/SHA256SUMS.txt`,
   assets: [
     {

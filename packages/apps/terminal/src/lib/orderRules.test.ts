@@ -15,7 +15,9 @@ import {
   optionExitButtonLine,
   optionExitConfirmLine,
   optionExitLimitPrice,
+  practiceRefusal,
   type OrderRuleInput,
+  type PracticeRefusalKey,
 } from "./orderRules";
 
 interface Case {
@@ -65,6 +67,17 @@ describe("order rules mirror", () => {
   });
 
   const limits = (cases as unknown as { stop_loss_limits: Record<string, string>[] }).stop_loss_limits;
+
+  const refusals = (cases as unknown as {
+    practice_refusals: { key: PracticeRefusalKey; symbol: string; message: string }[];
+  }).practice_refusals;
+
+  it.each(refusals.map((item) => [`${item.key} "${item.symbol}"`, item] as const))(
+    "fills the Practice refusal the server sends for %s",
+    (_name, item) => {
+      expect(practiceRefusal(item.key, item.symbol)).toBe(item.message);
+    },
+  );
 
   it.each(limits.map((item) => [`${item.symbol} ${item.exit_action} ${item.trigger}`, item] as const))(
     "places the stop-loss limit where the server does for %s",

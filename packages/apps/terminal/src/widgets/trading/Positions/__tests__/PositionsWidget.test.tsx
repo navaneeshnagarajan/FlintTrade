@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { makeWidgetPanelProps } from "@/test-utils/widgetPanelProps";
+import { TICKET_CLOSED_EVENT } from "@/lib/ticketClosed";
 
 // Force DEV mode so ftApi.helpers' getBase() returns "/ft-api" — the convert
 // and exit-all actions go through the real helpers with a stubbed fetch.
@@ -216,6 +217,7 @@ vi.mock("@/stores/brokerStore", () => ({
 
 import PositionsWidget from "../PositionsWidget";
 import { OrderApiError } from "@/services/api";
+import { practiceRefusal } from "@/lib/orderRules";
 import { useOperatorSignalStore } from "@/stores/operatorSignalStore";
 import {
   netPositions,
@@ -675,6 +677,191 @@ describe("PositionsWidget", () => {
       price: 24010,
       priceBasis: "ltp",
     }), expect.objectContaining({ mode: "practice" }), { exit: true });
+  });
+
+  describe("Practice market exit without a live price", () => {
+    const refusal = practiceRefusal("practice_exit_no_live_price", "NIFTY25NOVFUT");
+    const refused = () => new OrderApiError(refusal, 400, {
+      status: "error",
+      code: "practice_exit_no_live_price",
+      message: refusal,
+    });
+    const futures = { symbol: "NIFTY25NOVFUT", pnl: 0, quantity: 65, ltp: 0, average_price: 23900, exchange: "NFO", product: "NRML" };
+    const ticket = {
+      widgetId: "orderpad",
+      props: {
+        symbol: "NIFTY25NOVFUT", exchange: "NFO", action: "SELL", orderType: "LIMIT", qty: 65, product: "NRML",
+        exitOnly: true, openQuantity: 65,
+      },
+    };
+
+    function captureTickets() {
+      const opened: unknown[] = [];
+      const listener = (event: Event) => opened.push((event as CustomEvent).detail);
+      window.addEventListener("flinttrade:addWidget", listener);
+      return { opened, stop: () => window.removeEventListener("flinttrade:addWidget", listener) };
+    }
+
+    it("shows the server refusal in the square-off dialog with a limit exit", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      const tickets = captureTickets();
+      try {
+        render(<PositionsWidget {...defaultProps} />);
+        fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY25NOVFUT" }));
+        fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" }));
+
+        const slot = await screen.findByTestId("square-off-outcome-slot");
+        await waitFor(() => expect(slot).toHaveTextContent(refusal));
+        expect(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" })).not.toHaveTextContent("Squaring off");
+        fireEvent.click(within(slot).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
+        expect(tickets.opened).toEqual([ticket]);
+        expect(mockPlaceOrder).toHaveBeenCalledTimes(1);
+      } finally {
+        tickets.stop();
+      }
+    });
+
+    it("shows the server refusal on the exit-all row with a limit exit", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      const tickets = captureTickets();
+      try {
+        render(<PositionsWidget {...defaultProps} />);
+        fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+        fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), {
+          target: { value: "EXIT" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+
+        const row = await screen.findByTestId("exit-all-row-NIFTY25NOVFUT");
+        expect(row).toHaveTextContent(refusal);
+        expect(screen.getByRole("button", { name: "Confirm exit all positions" })).toHaveTextContent("Exit all positions");
+        fireEvent.click(within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
+        const button = within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" });
+        expect(tickets.opened).toEqual([{ ...ticket, openerId: button.id }]);
+      } finally {
+        tickets.stop();
+      }
+    });
+
+    it("shows the refusal on an unexpected position's row with a limit exit and no notification", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      const held = { ...futures, quantity: 65 };
+      mockUsePositions.mockReturnValue(queryResult({ data: [held] }));
+      const tickets = captureTickets();
+      try {
+        const { rerender } = render(<PositionsWidget {...defaultProps} />);
+        mockUsePositions.mockReturnValue(queryResult({ data: [{ ...held, quantity: -65 }] }));
+        rerender(<PositionsWidget {...defaultProps} params={{ nonce: 1 }} />);
+        fireEvent.click(screen.getByRole("button", { name: "Close NIFTY25NOVFUT" }));
+
+        const inline = await screen.findByTestId("close-refusal-NIFTY25NOVFUT");
+        expect(inline).toHaveTextContent(refusal);
+        const refusalRow = inline.closest("tr");
+        const positionRow = screen.getByRole("button", { name: "Close NIFTY25NOVFUT" }).closest("tr");
+        expect(refusalRow).not.toBe(positionRow);
+        expect(positionRow?.nextElementSibling).toBe(refusalRow);
+        expect(refusalRow?.querySelector("td")).toHaveAttribute("colspan");
+        expect(mockEmitNotification).not.toHaveBeenCalled();
+        fireEvent.click(within(inline).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" }));
+        expect(tickets.opened).toEqual([{ ...ticket, props: { ...ticket.props, action: "BUY" } }]);
+        expect(screen.queryByTestId("close-refusal-NIFTY25NOVFUT")).not.toBeInTheDocument();
+      } finally {
+        tickets.stop();
+      }
+    });
+
+    it("shows the whole refusal in the square-off dialog without truncating it", async () => {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY25NOVFUT" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" }));
+
+      const slot = await screen.findByTestId("square-off-outcome-slot");
+      await waitFor(() => expect(slot).toHaveTextContent(refusal));
+      expect(within(slot).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" })).toBeInTheDocument();
+      const clipped = [slot, ...slot.querySelectorAll("*")].filter((element) =>
+        /(^|\s)(truncate|line-clamp-\d+|overflow-hidden|h-6)(\s|$)/.test(element.className.toString()),
+      );
+      expect(clipped).toEqual([]);
+      expect(slot.className).toContain("flex-wrap");
+    });
+
+    async function openExitAllWithRefusal() {
+      mockModeState.mode = "practice";
+      mockPlaceOrder.mockRejectedValueOnce(refused());
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Exit all positions" }));
+      fireEvent.change(screen.getByLabelText(/type EXIT \(in capitals\) to confirm/i), { target: { value: "EXIT" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirm exit all positions" }));
+      const row = await screen.findByTestId("exit-all-row-NIFTY25NOVFUT");
+      return within(row).getByRole("button", { name: "Limit exit NIFTY25NOVFUT" });
+    }
+
+    function closeTicket(openerId: string | undefined) {
+      act(() => {
+        window.dispatchEvent(new CustomEvent(TICKET_CLOSED_EVENT, { detail: { openerId } }));
+      });
+    }
+
+    it("names the Limit exit button that opened the ticket in the open request", async () => {
+      const button = await openExitAllWithRefusal();
+      const tickets = captureTickets();
+      try {
+        fireEvent.click(button);
+        expect(button.id).not.toBe("");
+        expect(tickets.opened).toEqual([{ ...ticket, openerId: button.id }]);
+      } finally {
+        tickets.stop();
+      }
+    });
+
+    it("returns focus to the row's Limit exit button when that ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      fireEvent.click(button);
+      button.blur();
+      closeTicket(button.id);
+      expect(button).toHaveFocus();
+    });
+
+    it("moves focus to the Exit all heading when the row is gone by the time the ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      const openerId = button.id;
+      fireEvent.click(button);
+      mockUsePositions.mockReturnValue(queryResult({ data: [] }));
+      button.remove();
+      closeTicket(openerId);
+      expect(screen.getByRole("heading", { name: "Exit all positions?" })).toHaveFocus();
+    });
+
+    it("leaves focus alone when another control's ticket closes", async () => {
+      const button = await openExitAllWithRefusal();
+      fireEvent.click(button);
+      button.blur();
+      closeTicket("some-other-control");
+      expect(button).not.toHaveFocus();
+    });
+
+    it("offers no limit exit for any other refusal", async () => {
+      mockModeState.mode = "practice";
+      const other = practiceRefusal("practice_price_unavailable", "NIFTY25NOVFUT");
+      mockPlaceOrder.mockRejectedValueOnce(new OrderApiError(other, 400, { status: "error", message: other }));
+      mockUsePositions.mockReturnValue(queryResult({ data: [futures] }));
+      render(<PositionsWidget {...defaultProps} />);
+      fireEvent.click(screen.getByRole("button", { name: "Square off NIFTY25NOVFUT" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm square off NIFTY25NOVFUT" }));
+
+      const slot = await screen.findByTestId("square-off-outcome-slot");
+      await waitFor(() => expect(slot).toHaveTextContent(other));
+      expect(within(slot).queryByRole("button", { name: /limit exit/i })).not.toBeInTheDocument();
+    });
   });
 
   it("squares off a Practice position while Laya is Down without an extra confirmation", async () => {

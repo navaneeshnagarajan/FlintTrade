@@ -16,7 +16,7 @@ const SIZE_ICON: Record<NonNullable<DataDirectionProps["size"]>, number> = {
 };
 
 const SIZE_TEXT: Record<NonNullable<DataDirectionProps["size"]>, string> = {
-  sm: "text-[11px]",
+  sm: "text-xs",
   md: "text-[13px]",
   lg: "text-sm",
 };

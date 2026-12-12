@@ -2,6 +2,7 @@
  * AboutSection — version info, links, and build details.
  */
 
+import { REPO_SLUG, REPO_URL } from "@flinttrade/design-system/repository";
 import { Settings, GitBranch, ExternalLink } from "lucide-react";
 import { APP_VERSION_TAG } from "@/lib/appVersion";
 import { VersionInventory } from "./VersionInventory";
@@ -35,13 +36,13 @@ export function AboutSection() {
         <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Links</p>
         <div className="space-y-1.5">
           <a
-            href="https://github.com/navaneeshnagarajan/FlintTrade"
+            href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-2 rounded border border-border-default bg-surface-card hover:bg-surface-hover text-xs text-text-secondary hover:text-text-primary transition-colors"
           >
             <GitBranch size={12} className="flex-none text-text-muted" />
-            <span>GitHub — navaneeshnagarajan/FlintTrade</span>
+            <span>GitHub: {REPO_SLUG}</span>
             <ExternalLink size={10} className="ml-auto text-text-muted flex-none" />
           </a>
           <a

@@ -67,6 +67,7 @@ export default defineConfig({
       "@flinttrade/design-system/glass.css": path.resolve(import.meta.dirname, "../../core/design-system/src/glass.css"),
       "@flinttrade/design-system/cinematic.css": path.resolve(import.meta.dirname, "../../core/design-system/src/cinematic.css"),
       "@flinttrade/design-system/brand": path.resolve(import.meta.dirname, "../../core/design-system/src/brand/index.ts"),
+      "@flinttrade/design-system/repository": path.resolve(import.meta.dirname, "../../core/design-system/src/repository.ts"),
       "@flinttrade/design-system": path.resolve(import.meta.dirname, "../../core/design-system/src/index.ts"),
       "@flinttrade/indian-charges": path.resolve(
         import.meta.dirname,
@@ -75,6 +76,10 @@ export default defineConfig({
       "@flinttrade/order-rules": path.resolve(
         import.meta.dirname,
         "../../core/core/src/flinttrade_core/data/order_rules.json",
+      ),
+      "@flinttrade/terminal-copy": path.resolve(
+        import.meta.dirname,
+        "../../core/core/src/flinttrade_core/data/terminal_copy.json",
       ),
       "@flinttrade/order-rules-cases": path.resolve(
         import.meta.dirname,

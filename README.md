@@ -4,17 +4,16 @@
 
 # FlintTrade
 
-FlintTrade is self-hosted trading software for Indian markets. It supports
-manual, automated, algorithmic, and AI-assisted workflows from a browser, with
-an optional desktop shell around the same backend. The FlintTrade backend
-serves the terminal and API from a single origin (port 5100).
+Open-source self-hosted trading software for manual, automated, algorithmic, and AI-assisted workflows.
+The FlintTrade backend serves the terminal and API from a single origin
+(port 5100), and an optional desktop shell wraps the same backend.
 
-Practice mode and example data work without a broker. The public roadmap is
+Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker. The public roadmap is
 [ROADMAP.md](ROADMAP.md).
 
 <p align="center">
-  <a href="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml"><img alt="CI: Test workflow on main" src="https://github.com/navaneeshnagarajan/FlintTrade/actions/workflows/test.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/navaneeshnagarajan/FlintTrade?style=flat"></a>
+  <a href="https://github.com/ChurtLabs/FlintTrade/actions/workflows/test.yml"><img alt="CI: Test workflow on main" src="https://github.com/ChurtLabs/FlintTrade/actions/workflows/test.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/ChurtLabs/FlintTrade?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Python 3.14" src="https://img.shields.io/badge/python-3.14-3776AB?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Node 22.23.4+" src="https://img.shields.io/badge/node-22.23.4%2B-339933?style=flat"></a>
   <a href="docs/COMPATIBILITY.md"><img alt="Platform: macOS, Linux, Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-555555?style=flat"></a>
@@ -49,7 +48,7 @@ Practice mode and example data work without a broker. The public roadmap is
    ```
 
 2. Open <http://127.0.0.1:5100> and finish Setup. No `.env` file is required.
-3. Pick Example or Practice. Both work without a broker.
+3. Pick Example for sample data without a broker, or Practice with a connected broker.
 
 Desktop, source, Docker, uninstall and the site-unreachable fallback: [Install options](docs/setup/install-options.md).
 
@@ -96,7 +95,7 @@ Every other page: [documentation index](docs/README.md).
 ## Build from source
 
 ```bash
-git clone https://github.com/navaneeshnagarajan/FlintTrade.git
+git clone https://github.com/ChurtLabs/FlintTrade.git
 cd FlintTrade
 uv sync
 pnpm install

@@ -100,7 +100,13 @@ DEV_LOG_DIR = REPO_ROOT / ".local" / "dev-logs"
 DESKTOP_PKG = "packages/apps/desktop"
 TERMINAL_PKG = "packages/apps/terminal"
 
-PINNED_PNPM_VERSION = "10.34.5"
+def pinned_pnpm_version() -> str:
+    """The pnpm version from the root package.json ``packageManager`` field."""
+    package_manager = str(json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8")).get("packageManager", ""))
+    pin = package_manager.split("+", 1)[0]
+    if not pin.startswith("pnpm@"):
+        raise SystemExit("root package.json must pin pnpm in its packageManager field")
+    return pin.removeprefix("pnpm@")
 
 PYTEST_TIMEOUT_SECONDS = 120
 """Per-test wall-clock bound for local runs.
@@ -666,11 +672,12 @@ def pnpm_argv() -> list[str] | None:
     if corepack:
         return [corepack, "pnpm"]
     pnpm = shutil.which("pnpm")
-    if pnpm and capture([pnpm, "--version"]) == PINNED_PNPM_VERSION:
+    pinned = pinned_pnpm_version()
+    if pnpm and capture([pnpm, "--version"]) == pinned:
         return [pnpm]
     npx = shutil.which("npx")
     if npx:
-        return [npx, "--yes", f"pnpm@{PINNED_PNPM_VERSION}"]
+        return [npx, "--yes", f"pnpm@{pinned}"]
     return None
 
 

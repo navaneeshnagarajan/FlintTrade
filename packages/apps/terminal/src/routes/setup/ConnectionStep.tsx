@@ -9,6 +9,7 @@
  */
 
 import { useState } from "react";
+import { BRAND_MODES_LINE } from "@flinttrade/design-system/brand";
 import { ArrowRight, CheckCheck, Info } from "lucide-react";
 
 import { BrokerConnect } from "@/components/account/BrokerConnect";
@@ -155,8 +156,7 @@ export function ConnectionStep({
     <div className="space-y-5">
       <div className="space-y-3">
         <p className="text-sm text-text-primary">
-          Practice. Simulated fills, no real money. You do not
-          need a broker for Practice.
+          {BRAND_MODES_LINE}
         </p>
         <Button
           type="button"

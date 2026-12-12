@@ -1295,7 +1295,7 @@ function OrderFlowWidget(props: WidgetProps) {
                 <span className="min-w-0">
                   <span className="block">{compactStatus}</span>
                   {isError && (
-                    <span className="mt-0.5 block whitespace-normal break-words text-[11px] leading-tight text-loss">
+                    <span className="mt-0.5 block whitespace-normal break-words text-xs leading-tight text-loss">
                       {errorMessage}
                     </span>
                   )}

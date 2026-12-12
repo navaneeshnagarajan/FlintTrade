@@ -14,6 +14,7 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "noEmit": true
   },
   "include": ["electron/**/*.ts", "vitest.electron.config.ts"]

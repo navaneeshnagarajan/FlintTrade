@@ -65,20 +65,20 @@ describe("live chart theme bridge", () => {
     try {
       switchSystem(true);
       expect(useThemeStore.getState().getResolvedMode()).toBe("dark");
-      expect(palettes).toEqual(["#0a0a0f"]);
+      expect(palettes).toEqual(["#0a0c0f"]);
     } finally { unsubscribe(); }
   });
 
   it("repaints the mounted real chart consumer in both directions without recreation or data reload", async () => {
     const { unmount } = render(<Chart />);
     await waitFor(() => expect(drawing.candle.setData).toHaveBeenCalledTimes(1));
-    expect(lastBackground()).toBe("#f5f5f7");
+    expect(lastBackground()).toBe("#f3f4f6");
     switchSystem(true);
     expect(document.documentElement.dataset.mode).toBe("dark");
-    expect(lastBackground()).toBe("#0a0a0f");
+    expect(lastBackground()).toBe("#0a0c0f");
     switchSystem(false);
     expect(document.documentElement.dataset.mode).toBe("light");
-    expect(lastBackground()).toBe("#f5f5f7");
+    expect(lastBackground()).toBe("#f3f4f6");
     expect(drawing.createChart).toHaveBeenCalledTimes(1);
     expect(drawing.chart.remove).not.toHaveBeenCalled();
     expect(history).toHaveBeenCalledTimes(1);
@@ -97,10 +97,10 @@ describe("live chart theme bridge", () => {
     const initial = result.current;
     switchSystem(true);
     expect(result.current).not.toBe(initial);
-    expect(result.current.layout?.background).toEqual({ color: "#0a0a0f" });
-    expect(result.current.candle.upColor).toBe("#22c55e");
+    expect(result.current.layout?.background).toEqual({ color: "#0a0c0f" });
+    expect(result.current.candle.upColor).toBe("#2fb57a");
     switchSystem(false);
-    expect(result.current.layout?.background).toEqual({ color: "#f5f5f7" });
+    expect(result.current.layout?.background).toEqual({ color: "#f3f4f6" });
   });
 
   it.each(["dark", "light"] as const)("keeps manual %s authoritative, then resumes system following with one listener", (mode) => {
@@ -108,7 +108,7 @@ describe("live chart theme bridge", () => {
     act(() => useThemeStore.getState().setMode(mode));
     const manual = result.current;
     expect(listeners.size).toBe(0);
-    expect(manual.layout?.background).toEqual({ color: mode === "dark" ? "#0a0a0f" : "#f5f5f7" });
+    expect(manual.layout?.background).toEqual({ color: mode === "dark" ? "#0a0c0f" : "#f3f4f6" });
     switchSystem(true);
     switchSystem(false);
     expect(result.current).toBe(manual);
@@ -116,7 +116,7 @@ describe("live chart theme bridge", () => {
     act(() => useThemeStore.getState().setMode("system"));
     expect(listeners.size).toBe(1);
     switchSystem(true);
-    expect(result.current.layout?.background).toEqual({ color: "#0a0a0f" });
+    expect(result.current.layout?.background).toEqual({ color: "#0a0c0f" });
   });
 
   it("stops canvas palette reads after unmount and detaches system following on manual selection", () => {
@@ -154,9 +154,9 @@ describe("live chart theme bridge", () => {
     dark = isDark;
     useThemeStore.getState().setMode("system");
     const { result } = renderHook(useLightweightChartTheme);
-    expect(result.current.layout?.background).toEqual({ color: isDark ? "#0a0a0f" : "#f5f5f7" });
+    expect(result.current.layout?.background).toEqual({ color: isDark ? "#0a0c0f" : "#f3f4f6" });
     expect(JSON.parse(localStorage.getItem("flinttrade-theme")!).state).toEqual({
-      activeThemeId: "graphite", mode: "system", customThemes: [], glass: true, reduceMotion: false,
+      activeThemeId: "graphite", mode: "system", customThemes: [], glass: false, reduceMotion: false,
     });
   });
 });

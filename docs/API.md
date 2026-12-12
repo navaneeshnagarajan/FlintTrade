@@ -1,6 +1,6 @@
 # FlintTrade API Reference
 
-FlintTrade owns the terminal’s authenticated HTTP transport. A broker session cannot be started from the terminal today. Practice mode uses the local sandbox. Broker writes return 503 and broker reads return 409.
+FlintTrade owns the terminal’s authenticated HTTP transport. Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.
 
 ## 1. Base URLs
 
@@ -78,7 +78,7 @@ body refuses the same way and is used ahead of that table. `message` is
 limit rounded down to a whole number of lots when `lot_size` is set, and
 the limit itself when it is not. `{symbol}` is the underlying, or
 `this contract` when the symbol is empty. The order is not split.
-SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`.
+SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the same way when the body has no `freeze_qty`. They are compared with the quantity in units.
 
 When the request sends `X-FlintTrade-Mode` and that value differs from the
 JWT `mode` claim, place, the broker place route, and the extended gated
@@ -596,13 +596,12 @@ The public allowlist, method and rule, is exactly:
 | GET | `/v1/docs/search` |
 | GET | `/v1/docs/document` |
 | GET | `/v1/docs/changelog` |
-| POST | `/v1/test-connection` |
 | POST | `/v1/webhook/<source>` |
 | POST | `/v1/webhook/<source>/<path:webhook_id>` |
 | POST | `/csp-report` |
-| GET | `/v1/auth/oauth/callback` |
 | GET | `/api/v1/native/oauth/callback` |
 | POST | `/api/v1/native/postbacks/<adapter_id>` |
+| GET | `/api/v1/instrument-lots` |
 
 `POST /v1/auth/setup/resume` is on that list. A reload mid-setup proves
 the password (and the authenticator code once one is enrolled) and
@@ -799,18 +798,18 @@ Request fields:
 | `strategy` | string | no | Label stored with the order. |
 | `variety` | string | no | `gtt` is refused with HTTP 422 `gtt_unsupported`. |
 
-A `MARKET` order with no live price fills at the last stored close. `LIMIT`, `SL` and
+A `MARKET` order with no live price is refused with HTTP 400. `LIMIT`, `SL` and
 `SL-M` orders rest in Practice until a live tick matches them.
 
-Responses. The response values below are illustrative.
+Responses.
 
 | Outcome | HTTP | Body |
 |---|---|---|
-| Filled at the last stored close | 200 | `status` `COMPLETE`, `order_id`, `message` `Simulated at last close ₹24510.00 (12 min old)`, `price`, `price_source` `last_close`, `price_age_s`. |
-| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: BUY 50 NIFTY @ 24510.00`. |
+| Filled at a live price | 200 | `status` `COMPLETE`, `order_id`, `message` `Practice order filled: {side} {quantity} {symbol} @ {price}`. |
 | Resting | 200 | `status` `PENDING`, `order_id`, `message` `Practice LIMIT order is pending a matching live tick`. |
 | Refused in Practice | 400 | `status` `error`, `message`, `order_outcome` `rejected`, `reason` `broker_rejected`, `retry_safe` `false`. |
-| No price | 400 | The Practice refusal fields, with `message` `No price for NIFTY right now. Practice needs a live price or a recent close.` |
+| No price | 400 | `status` `error`, `message` `No live price for {symbol}. Market orders need a live price from a connected broker.` |
+| `price_basis` `ltp`, no broker connected | 400 | `status` `error`, `message` `No live price for {symbol}. Connect a broker.` |
 | Option outside market hours | 400 | `message` `Option prices go stale outside market hours. Try again when the market opens.` |
 | LIMIT or stop order, tick capture off | 503 | `message` `Practice LIMIT and stop orders require tick capture to be running`. |
 | No JWT with a `mode` claim | 401 | `message` `Authentication required — provide a valid JWT with a mode claim`. |
@@ -819,18 +818,7 @@ Responses. The response values below are illustrative.
 An order that passes Practice can carry `rule_results` (warnings and notes).
 A refusal by the decision model is described under [Order submission](#order-submission).
 
-```json
-{
-  "order_id": "3f2b8c1e-5a1d-4e6f-9c0b-7d2a4e8f1b36",
-  "status": "COMPLETE",
-  "message": "Simulated at last close ₹24510.00 (12 min old)",
-  "price": 24510.0,
-  "price_source": "last_close",
-  "price_age_s": 720
-}
-```
-
-The response is the Practice fill result, with no `status: "success"` envelope.
+The no-price refusals are HTTP 400 bodies of `status` `error` and `message`, with no `status: "success"` envelope.
 
 #### Python (`requests`)
 
@@ -1116,7 +1104,7 @@ Not every endpoint emits `code`:
 
 | Code or status | Meaning |
 |---|---|
-| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, only warn. They do not refuse when the body has no `freeze_qty`. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
+| `quantity_admission` | A quantity that is not a positive multiple of the lot is refused before the decision model, with HTTP 400. For a lot multiple, `message` is `Quantity must be a multiple of the lot size (N).` The Order Pad shows that sentence once, inline. NIFTY 1,800, BANKNIFTY 600, FINNIFTY 1,200, MIDCPNIFTY 2,800, NIFTYNXT50 600, and NIFTYFPI 8,500 each refuse an order above the cap with the same HTTP 400 and code `quantity_admission`. A broker `freeze_qty` refuses the same way and is used ahead of that table. `message` is `Max {cap} per order for {symbol}. Place smaller orders.` `{cap}` is the limit rounded down to a whole number of lots when `lot_size` is set, and the limit itself when it is not. `{symbol}` is the underlying, or `this contract` when the symbol is empty. The order is not split. SENSEX options 1,000, SENSEX futures 500, BANKEX options 900, BANKEX futures 600, and SENSEX50 options and futures 1,800, from BSE notices 20230621-48, 20230526-54 and 20231201-16, refuse the same way when the body has no `freeze_qty`, in units. An unverified Practice lot is a separate HTTP 400 with the message `Not placed. The lot size for <name> isn't verified.` and no `code` field. |
 | `lot_size_unknown` | `POST /api/v1/orders/options-strategy`, after the Live unlock check, when the instrument master has no lot for the underlying. HTTP 422. `message` is `Not placed. The lot size for <name> isn't verified.` |
 | `lot_size_mismatch` | `POST /api/v1/orders/options-strategy`, when the body's `lot_size` differs from the instrument master. HTTP 422. `message` is `Lot size <N> doesn't match <UNDERLYING>. Use <lot>.`, for example `Lot size 50 doesn't match NIFTY. Use 65.` |
 | Mode header mismatch | `X-FlintTrade-Mode` is present and differs from the JWT `mode` claim — HTTP 403. Body is `{"status":"error","message":"X-FlintTrade-Mode does not match the authenticated mode"}` and has no `code` field. |

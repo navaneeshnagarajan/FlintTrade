@@ -10,6 +10,11 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(process.cwd(), '..', '..', '..');
+const MODE_LINES = [
+  ...readFileSync(resolve(repoRoot, 'packages/apps/terminal/src/lib/modeHonesty.ts'), 'utf8').matchAll(
+    /^\s+(?:explore|practice|live): "([^"]+)",$/gm,
+  ),
+].map((match) => match[1]);
 
 function readRepo(relativePath: string): string {
   return readFileSync(resolve(repoRoot, relativePath), 'utf8');
@@ -44,9 +49,9 @@ describe('public mode vocabulary', () => {
   });
 
   it('states the broker freeze instead of offering a connect step', () => {
-    expect(modes).toContain('A broker session cannot be started from the terminal today');
-    expect(modes).toContain('Broker-account writes return HTTP 503');
-    expect(modes).toContain('native HTTP reads return HTTP 409');
+    expect(MODE_LINES).toHaveLength(3);
+    for (const line of MODE_LINES) expect(modes).toContain(`The Mode line reads \`${line}\``);
+    expect(modes).not.toContain('A broker session cannot be started from the terminal today');
     expect(modes).toContain('not in the Mode menu');
     expect(modes).not.toContain('Connect a broker first');
     expect(guide).toContain('not an available connection action');

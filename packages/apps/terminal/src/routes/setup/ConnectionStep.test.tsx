@@ -42,7 +42,11 @@ describe("ConnectionStep", () => {
 
     const skip = screen.getByRole("button", { name: /continue without a broker/i });
     expect(skip).toBeEnabled();
-    expect(screen.getByText(/simulated fills, no real money/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Example runs on sample data without a broker. Practice fills market orders on stocks and futures at the live price from a connected broker.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/SandboxEngine/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Settings fallback/i)).toBeInTheDocument();
     expect(screen.queryByText(/Recommended/i)).not.toBeInTheDocument();

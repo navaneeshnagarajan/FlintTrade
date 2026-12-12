@@ -81,7 +81,7 @@ def _release_disclaimer(tag: str) -> str:
     else:
         channel = "a stable release"
     safety = (
-        " It is not production ready; use Explore and Practice modes before connecting any live broker workflow."
+        " It is not production ready; use Example data and Practice mode before connecting any live broker workflow."
         if major == 0 or separator
         else ""
     )

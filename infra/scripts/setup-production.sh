@@ -21,7 +21,9 @@ export FLINTTRADE_PRODUCTION_CONTRACT
 flinttrade_assert_no_dir_override
 INSTALL_DIR="$(flinttrade_production_prefix)"
 flinttrade_assert_safe_install_dir "$INSTALL_DIR"
-REPO_URL="${FLINTTRADE_REPO:-https://github.com/navaneeshnagarajan/FlintTrade.git}"
+REPO_OWNER="ChurtLabs"
+REPO_NAME="FlintTrade"
+REPO_URL="${FLINTTRADE_REPO:-https://github.com/${REPO_OWNER}/${REPO_NAME}.git}"
 VENV_DIR="$INSTALL_DIR/.venv"
 PYTHON_BIN="/usr/bin/python3"
 # The shipped unit runs as www-data; nginx (installed below) provides that user.

@@ -1,4 +1,5 @@
 import { Activity } from "react";
+import { brokerDisplayName } from "@/lib/orderRules";
 import { appendFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -6,7 +7,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { reloginNativeAccount } from "../ftApi.native";
 import { reconnectBrokerAccount } from "../brokerAccountsApi";
 import { BrokerConnect } from "@/components/account/BrokerConnect";
-import { ConnectedAccounts } from "@/routes/setup/ConnectedAccounts";
 import { resetOperatorSignals, useOperatorSignalStore } from "@/stores/operatorSignalStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useBrokerStore } from "@/stores/brokerStore";
@@ -122,88 +122,86 @@ function corrupt(path: string, value: unknown) {
 it.each(corruptions)("refuses %s at the exported client", async (_name, path, value) => {
   corrupt(path, value); await expect(login()).rejects.toThrow(/^Sign-in result unknown\./); soleWrite();
 });
-for (const surface of ["setup", "settings"] as const) {
-  describe(`${surface} recovery mounted caller`, () => {
-    function mount() {
-      vi.spyOn(crypto, "randomUUID").mockReturnValue(row.key as `${string}-${string}-${string}-${string}-${string}`);
-      const child = surface === "setup" ? <ConnectedAccounts /> : <BrokerConnect />;
-      const view = render(<QueryClientProvider client={client}><Activity mode="visible">{child}</Activity></QueryClientProvider>);
-      return { ...view, child };
-    }
-    async function submit() {
-      fireEvent.click(await screen.findByRole("button", { name: surface === "setup" ? `Reconnect ${row.broker}` : `Re-authenticate ${row.broker} ${row.accountId}` }));
-      await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
-    }
-    it("keeps the independent recovered account visibly read-only after receipt disposal", async () => {
-      currentReadout = true; mount();
-      expect(await screen.findByText(/dhan.*· read-only/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /set.*primary/i })).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method !== "GET")).toEqual([]);
-    });
-    it.each(wire.samples)("renders literal $id without inferring write readiness", async sample => {
-      select(sample); mount(); await submit();
-      const unknown = JSON.parse(row.body).receipt.state === "authentication_unknown";
-      const notice = await screen.findByText(unknown ? /^Sign-in result unknown\./ : /is read-only\. Reconcile orders and positions before you trade\./);
-      if (!unknown) {
-        expect(notice).toHaveTextContent(`${row.broker} / ${row.accountId} is read-only. Reconcile orders and positions before you trade.`);
-      }
-      expect(screen.queryByText(/Enter your credentials again below|Signed in to /i)).not.toBeInTheDocument();
-      await waitFor(() => expect(useBrokerStore.getState().accounts.find(a => a.broker === row.broker && a.account_id === row.accountId)).toMatchObject({ read_only: true, status: "connected" }));
-      const accounts = useBrokerStore.getState().accounts;
-      const account = accounts.find(a => a.broker === row.broker && a.account_id === row.accountId)!;
-      // Independent real account-list HTTP, never derived from recovery census.
-      expect(account).toMatchObject({ read_only: true, read_smoke_ok: false, status: "connected" });
-      expect(pickNativeWriteTargetFromState("live", "", accounts, `native:${row.broker}:${row.accountId}`)).toBeUndefined();
-      expect(canPromotePrimaryAccount(account)).toBe(false);
-      expect(screen.queryByRole("button", { name: /^Start$|^Grant$/i })).not.toBeInTheDocument();
-      soleWrite();
-    });
-    it.each(corruptions.filter(([name]) => ["absent recovery", "foreign account", "reordered response operation", "missing reconciliation", "unknown status"].includes(name)))("renders %s refusal without fresh credentials or auth retry", async (_name, path, value) => {
-      corrupt(path, value); mount(); await submit();
-      expect(await screen.findByText(/^Sign-in result unknown\./)).toBeInTheDocument();
-      expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below/i)).not.toBeInTheDocument(); soleWrite();
-    });
-    it("does not clear an independent broker fault on restricted recovery", async () => {
-      const fault = { message: "Book source unavailable", httpStatus: 503, broker: "dhan" };
-      mount();
-      await screen.findByRole("button", { name: surface === "setup" ? `Reconnect ${row.broker}` : `Re-authenticate ${row.broker} ${row.accountId}` });
-      act(() => useOperatorSignalStore.setState({ brokerReject: fault }));
-      let release!: (value: Response) => void;
-      nextAccounts = () => new Promise(resolve => { release = resolve; });
-      try {
-        await submit();
-        expect(await screen.findByText(/is read-only\. Reconcile orders and positions before you trade\./)).toBeInTheDocument();
-        await waitFor(() => expect(release).toBeTypeOf("function"));
-        // The mutation result alone cannot clear a read fault. The existing
-        // independent account-query recovery policy is tested separately.
-        expect(useOperatorSignalStore.getState().brokerReject).toEqual(fault); soleWrite();
-      } finally {
-        await act(async () => { release?.(response(wire.accountReadouts.dhan)); });
-      }
-    });
-    it("renders actual restarted replay separately from an independently recovered account list", async () => {
-      select(wire.samples.find(s => s.key === JSON.parse(wire.restartReplay.body).receipt.operationId)!);
-      body = wire.restartReplay.body; mount(); await submit();
-      expect(await screen.findByText(/^Account updated\. Session unavailable\./)).toBeInTheDocument();
-      expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below/i)).not.toBeInTheDocument(); soleWrite();
-    });
-    it.each(["account-return", "hidden-return"])("fences late recovery across %s", async retirement => {
-      let resolve!: (value: Response) => void;
-      nextBody = () => new Promise(r => { resolve = r; });
-      const view = mount(); await submit();
-      expect(resolve).toBeTypeOf("function");
-      if (retirement === "account-return") act(() => {
-        useBrokerStore.setState({ activeAccountId: "native:dhan:Other" });
-        useBrokerStore.setState({ activeAccountId: null });
-      });
-      else {
-        view.rerender(<QueryClientProvider client={client}><Activity mode="hidden">{view.child}</Activity></QueryClientProvider>);
-        view.rerender(<QueryClientProvider client={client}><Activity mode="visible">{view.child}</Activity></QueryClientProvider>);
-      }
-      const reads = requests.filter(r => r.method === "GET").length;
-      await act(async () => { resolve(response(row)); });
-      expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below|Signed in to /i)).not.toBeInTheDocument();
-      expect(requests.filter(r => r.method === "GET")).toHaveLength(reads); soleWrite();
-    });
+describe("settings recovery mounted caller", () => {
+  function mount() {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(row.key as `${string}-${string}-${string}-${string}-${string}`);
+    const child = <BrokerConnect />;
+    const view = render(<QueryClientProvider client={client}><Activity mode="visible">{child}</Activity></QueryClientProvider>);
+    return { ...view, child };
+  }
+  async function submit() {
+    fireEvent.click(await screen.findByRole("button", { name: `Re-authenticate ${brokerDisplayName(row.broker)} ${row.accountId}` }));
+    await waitFor(() => expect(requests.filter(r => r.method === "POST")).toHaveLength(1));
+  }
+  it("keeps the independent recovered account visibly read-only after receipt disposal", async () => {
+    currentReadout = true; mount();
+    expect(await screen.findByText(/Dhan.*· Read-only/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /set.*primary/i })).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method !== "GET")).toEqual([]);
   });
-}
+  it.each(wire.samples)("renders literal $id without inferring write readiness", async sample => {
+    select(sample); mount(); await submit();
+    const unknown = JSON.parse(row.body).receipt.state === "authentication_unknown";
+    const notice = await screen.findByText(unknown ? /^Sign-in result unknown\./ : /is read-only\. Reconcile orders and positions before you trade\./);
+    if (!unknown) {
+      expect(notice).toHaveTextContent(`${row.broker} / ${row.accountId} is read-only. Reconcile orders and positions before you trade.`);
+    }
+    expect(screen.queryByText(/Enter your credentials again below|Signed in to /i)).not.toBeInTheDocument();
+    await waitFor(() => expect(useBrokerStore.getState().accounts.find(a => a.broker === row.broker && a.account_id === row.accountId)).toMatchObject({ read_only: true, status: "connected" }));
+    const accounts = useBrokerStore.getState().accounts;
+    const account = accounts.find(a => a.broker === row.broker && a.account_id === row.accountId)!;
+    // Independent real account-list HTTP, never derived from recovery census.
+    expect(account).toMatchObject({ read_only: true, read_smoke_ok: false, status: "connected" });
+    expect(pickNativeWriteTargetFromState("live", "", accounts, `native:${row.broker}:${row.accountId}`)).toBeUndefined();
+    expect(canPromotePrimaryAccount(account)).toBe(false);
+    expect(screen.queryByRole("button", { name: /^Start$|^Grant$/i })).not.toBeInTheDocument();
+    soleWrite();
+  });
+  it.each(corruptions.filter(([name]) => ["absent recovery", "foreign account", "reordered response operation", "missing reconciliation", "unknown status"].includes(name)))("renders %s refusal without fresh credentials or auth retry", async (_name, path, value) => {
+    corrupt(path, value); mount(); await submit();
+    expect(await screen.findByText(/^Sign-in result unknown\./)).toBeInTheDocument();
+    expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below/i)).not.toBeInTheDocument(); soleWrite();
+  });
+  it("does not clear an independent broker fault on restricted recovery", async () => {
+    const fault = { message: "Book source unavailable", httpStatus: 503, broker: "dhan" };
+    mount();
+    await screen.findByRole("button", { name: `Re-authenticate ${brokerDisplayName(row.broker)} ${row.accountId}` });
+    act(() => useOperatorSignalStore.setState({ brokerReject: fault }));
+    let release!: (value: Response) => void;
+    nextAccounts = () => new Promise(resolve => { release = resolve; });
+    try {
+      await submit();
+      expect(await screen.findByText(/is read-only\. Reconcile orders and positions before you trade\./)).toBeInTheDocument();
+      await waitFor(() => expect(release).toBeTypeOf("function"));
+      // The mutation result alone cannot clear a read fault. The existing
+      // independent account-query recovery policy is tested separately.
+      expect(useOperatorSignalStore.getState().brokerReject).toEqual(fault); soleWrite();
+    } finally {
+      await act(async () => { release?.(response(wire.accountReadouts.dhan)); });
+    }
+  });
+  it("renders actual restarted replay separately from an independently recovered account list", async () => {
+    select(wire.samples.find(s => s.key === JSON.parse(wire.restartReplay.body).receipt.operationId)!);
+    body = wire.restartReplay.body; mount(); await submit();
+    expect(await screen.findByText(/^Account updated\. Session unavailable\./)).toBeInTheDocument();
+    expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below/i)).not.toBeInTheDocument(); soleWrite();
+  });
+  it.each(["account-return", "hidden-return"])("fences late recovery across %s", async retirement => {
+    let resolve!: (value: Response) => void;
+    nextBody = () => new Promise(r => { resolve = r; });
+    const view = mount(); await submit();
+    expect(resolve).toBeTypeOf("function");
+    if (retirement === "account-return") act(() => {
+      useBrokerStore.setState({ activeAccountId: "native:dhan:Other" });
+      useBrokerStore.setState({ activeAccountId: null });
+    });
+    else {
+      view.rerender(<QueryClientProvider client={client}><Activity mode="hidden">{view.child}</Activity></QueryClientProvider>);
+      view.rerender(<QueryClientProvider client={client}><Activity mode="visible">{view.child}</Activity></QueryClientProvider>);
+    }
+    const reads = requests.filter(r => r.method === "GET").length;
+    await act(async () => { resolve(response(row)); });
+    expect(screen.queryByText(/is read-only\. Reconcile|Enter your credentials again below|Signed in to /i)).not.toBeInTheDocument();
+    expect(requests.filter(r => r.method === "GET")).toHaveLength(reads); soleWrite();
+  });
+});

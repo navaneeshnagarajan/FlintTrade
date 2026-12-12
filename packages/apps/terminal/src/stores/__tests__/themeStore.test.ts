@@ -21,7 +21,7 @@ function resetStore() {
     mode:          "system",
     customThemes:  [],
     reduceMotion:  false,
-    glass:         true,
+    glass:         false,
   });
 }
 
@@ -61,8 +61,8 @@ describe("default state", () => {
     expect(useThemeStore.getState().customThemes).toEqual([]);
   });
 
-  it("glass defaults to true (enabled)", () => {
-    expect(useThemeStore.getState().glass).toBe(true);
+  it("glass defaults to false", () => {
+    expect(useThemeStore.getState().glass).toBe(false);
   });
 });
 
@@ -332,11 +332,9 @@ describe("applyTheme CSS properties", () => {
     expect(document.documentElement.style.getPropertyValue("--color-card")).toBeTruthy();
   });
 
-  it("sets --color-accent for graphite dark (emerald green)", () => {
+  it("sets --color-accent for graphite dark", () => {
     const accent = document.documentElement.style.getPropertyValue("--color-accent");
-    expect(accent).toBeTruthy();
-    // Graphite dark accent is #22c55e (emerald-500)
-    expect(accent).toBe("#22c55e");
+    expect(accent).toBe("#5aa9ff");
   });
 
   it("bridges shadcn accent tokens to the active cinematic accent", () => {
@@ -361,31 +359,31 @@ describe("applyTheme CSS properties", () => {
     expect(style.getPropertyValue("--primary-foreground")).toBe("0 0% 100%");
   });
 
-  it("sets --color-profit to fixed #22c55e in dark mode regardless of theme", () => {
+  it("sets --color-profit to the shared dark ink regardless of theme", () => {
     useThemeStore.setState({ mode: "dark" });
     useThemeStore.getState().setTheme("midnight");
-    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#22c55e");
+    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#3ecf8e");
   });
 
-  it("sets --color-loss to fixed #ef4444 in dark mode regardless of theme", () => {
+  it("sets --color-loss to the shared dark ink regardless of theme", () => {
     useThemeStore.setState({ mode: "dark" });
     useThemeStore.getState().setTheme("ember");
-    expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#ef4444");
+    expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#ff6b6b");
   });
 
-  it("sets --color-warning to fixed #f59e0b in dark mode regardless of theme", () => {
+  it("sets --color-warning to the shared dark ink regardless of theme", () => {
     useThemeStore.setState({ mode: "dark" });
     useThemeStore.getState().setTheme("midnight");
-    expect(document.documentElement.style.getPropertyValue("--color-warning")).toBe("#f59e0b");
+    expect(document.documentElement.style.getPropertyValue("--color-warning")).toBe("#f5b041");
   });
 
   it("sets trading text tokens to readable values in light mode", () => {
     useThemeStore.setState({ activeThemeId: "graphite", mode: "light" });
     useThemeStore.getState().applyTheme();
 
-    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#166534");
-    expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#991b1b");
-    expect(document.documentElement.style.getPropertyValue("--color-warning")).toBe("#92400e");
+    expect(document.documentElement.style.getPropertyValue("--color-profit")).toBe("#0e6e3d");
+    expect(document.documentElement.style.getPropertyValue("--color-loss")).toBe("#c62828");
+    expect(document.documentElement.style.getPropertyValue("--color-warning")).toBe("#8a5a00");
   });
 
   it("sets --particle-primary", () => {

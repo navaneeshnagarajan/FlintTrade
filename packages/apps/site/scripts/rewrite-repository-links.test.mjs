@@ -12,11 +12,13 @@ import {
   statRepositoryPath,
 } from './rewrite-repository-links.mjs';
 
+import { CANONICAL_REPOSITORY, REPO_URL } from '@flinttrade/design-system/repository';
+
 const SITE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = resolve(SITE_ROOT, '..', '..', '..');
 
 const GITHUB = {
-  owner: 'navaneeshnagarajan',
+  owner: CANONICAL_REPOSITORY.owner,
   name: 'FlintTrade',
   ref: 'main',
 };
@@ -40,13 +42,13 @@ describe('rewriteRepositoryLink', () => {
     expect(
       rewriteRepositoryLink('../packaging/desktop_backend.py', 'docs/DESKTOP.md', rewriteOptions()),
     ).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     );
   });
 
   it('rewrites a repo directory to a GitHub tree URL', () => {
     expect(rewriteRepositoryLink('../scripts/install/', 'docs/DESKTOP.md', rewriteOptions())).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
   });
 
@@ -58,7 +60,7 @@ describe('rewriteRepositoryLink', () => {
         rewriteOptions(),
       ),
     ).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
     );
   });
 
@@ -75,7 +77,7 @@ describe('rewriteRepositoryLink', () => {
     expect(
       rewriteRepositoryLink('../packaging/desktop_backend.py#L10', 'docs/DESKTOP.md', rewriteOptions()),
     ).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py#L10',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py#L10`,
     );
   });
 
@@ -83,7 +85,7 @@ describe('rewriteRepositoryLink', () => {
     const sha = '0123456789abcdef0123456789abcdef01234567';
     expect(
       rewriteRepositoryLink('../scripts/install/', 'docs/DESKTOP.md', rewriteOptions({ ref: sha })),
-    ).toBe(`https://github.com/navaneeshnagarajan/FlintTrade/tree/${sha}/scripts/install`);
+    ).toBe(`${REPO_URL}/tree/${sha}/scripts/install`);
   });
 
   it('leaves absolute, hash, and unknown relative targets unchanged', () => {
@@ -109,22 +111,22 @@ describe('rewriteRepositoryLink', () => {
       rewriteRepositoryLink('../CHANGELOG.md', 'docs/README.md', {
         ...rewriteOptions({ repoRoot: isolatedRoot }),
         repositoryFileUrls: new Map([
-          ['CHANGELOG.md', 'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/CHANGELOG.md'],
+          ['CHANGELOG.md', `${REPO_URL}/blob/main/CHANGELOG.md`],
         ]),
       }),
-    ).toBe('https://github.com/navaneeshnagarajan/FlintTrade/blob/main/CHANGELOG.md');
+    ).toBe(`${REPO_URL}/blob/main/CHANGELOG.md`);
   });
 
   it('infers well-known repo roots when generation has no local checkout', () => {
     const isolatedRoot = mkdtempSync(join(tmpdir(), 'flinttrade-site-remote-'));
     const options = rewriteOptions({ repoRoot: isolatedRoot });
     expect(rewriteRepositoryLink('../scripts/install/', 'docs/DESKTOP.md', options)).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
     expect(
       rewriteRepositoryLink('../packaging/desktop_backend.py', 'docs/DESKTOP.md', options),
     ).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     );
     expect(
       rewriteRepositoryLink(
@@ -133,7 +135,7 @@ describe('rewriteRepositoryLink', () => {
         options,
       ),
     ).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
     );
     expect(rewriteRepositoryLink('../does-not-exist/anywhere.py', 'docs/DESKTOP.md', options)).toBe(
       null,
@@ -149,7 +151,7 @@ describe('rewriteRepositoryLink', () => {
       },
     });
     expect(recorded.get('scripts/install')).toBe(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
   });
 });
@@ -164,22 +166,22 @@ describe('DESKTOP.md and setup-guide rewrite', () => {
     );
 
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/packaging/desktop_backend.py',
+      `${REPO_URL}/blob/main/packaging/desktop_backend.py`,
     );
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/blob/main/.github/workflows/desktop-release.yml',
+      `${REPO_URL}/blob/main/.github/workflows/desktop-release.yml`,
     );
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/electron',
+      `${REPO_URL}/tree/main/packages/apps/desktop/electron`,
     );
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/splash',
+      `${REPO_URL}/tree/main/packages/apps/desktop/splash`,
     );
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/packages/apps/desktop/resources/bootstrap',
+      `${REPO_URL}/tree/main/packages/apps/desktop/resources/bootstrap`,
     );
     expect(rewritten).not.toContain('](../scripts/install/)');
     expect(rewritten).not.toContain('](../packaging/desktop_backend.py)');
@@ -191,7 +193,7 @@ describe('DESKTOP.md and setup-guide rewrite', () => {
     const linux = readFileSync(join(REPO_ROOT, 'docs/setup/linux.md'), 'utf8');
     const rewritten = rewriteMarkdownRepositoryLinks(linux, 'docs/setup/linux.md', rewriteOptions());
     expect(rewritten).toContain(
-      'https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install',
+      `${REPO_URL}/tree/main/scripts/install`,
     );
     expect(rewritten).not.toContain('](../../scripts/install/)');
   });
@@ -205,7 +207,7 @@ describe('repositoryBrowseUrl and statRepositoryPath', () => {
         repoPath: 'scripts/install/',
         isDirectory: true,
       }),
-    ).toBe('https://github.com/navaneeshnagarajan/FlintTrade/tree/main/scripts/install');
+    ).toBe(`${REPO_URL}/tree/main/scripts/install`);
   });
 
   it('distinguishes files from directories in a fixture tree', () => {

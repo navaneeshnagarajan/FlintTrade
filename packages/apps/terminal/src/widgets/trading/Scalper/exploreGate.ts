@@ -6,6 +6,7 @@
  */
 
 import type { SessionMode } from "@/lib/modeClaim";
+import { terminalCopy } from "@/lib/terminalCopy";
 
 export const EXPLORE_SCALPER_ORDER_HELPER =
   "Orders are blocked for Example. Switch to Practice or Live with a broker connected to trade.";
@@ -13,7 +14,7 @@ export const EXPLORE_SCALPER_ORDER_HELPER =
 export const UNAVAILABLE_SCALPER_ORDER_HELPER =
   "Orders are blocked because the session mode couldn't be confirmed. Sign in again or reload.";
 
-export const EXPLORE_ONE_CLICK_TITLE = "One-click is unavailable for Example";
+export const EXPLORE_ONE_CLICK_TITLE = terminalCopy("chart_one_click_unavailable_example");
 
 export const UNAVAILABLE_ONE_CLICK_TITLE =
   "One-click is unavailable because the session mode couldn't be confirmed. Sign in again or reload.";
