@@ -185,6 +185,20 @@ vi.mock("@/services/api", () => {
   };
 });
 
+const mockPracticeExits = vi.hoisted(() => ({ exits: [] as unknown[], refetch: () => Promise.resolve() }));
+vi.mock("@/hooks/usePracticeExits", () => ({
+  usePracticeExits: () => ({ exits: mockPracticeExits.exits, refetch: mockPracticeExits.refetch }),
+  useFiredExitNotices: () => undefined,
+  PracticeExitPriceRelay: () => null,
+}));
+const mockPracticeExitDialog = vi.fn();
+vi.mock("../PracticeExitDialog", () => ({
+  PracticeExitDialog: (props: unknown) => {
+    mockPracticeExitDialog(props);
+    return <div data-testid="practice-exit-dialog" />;
+  },
+}));
+
 const mockEmitNotification = vi.fn();
 vi.mock("@/components/NotificationCentre/useNotificationFeed", () => ({
   emitNotification: (...args: unknown[]) => mockEmitNotification(...args),
@@ -677,6 +691,67 @@ describe("PositionsWidget", () => {
       price: 24010,
       priceBasis: "ltp",
     }), expect.objectContaining({ mode: "practice" }), { exit: true });
+  });
+
+  describe("Practice server-side exits", () => {
+    const practiceRow = { symbol: "INFY", pnl: 0, quantity: 10, ltp: 100, exchange: "NSE", product: "MIS" };
+
+    beforeEach(() => {
+      mockPracticeExits.exits = [];
+      mockPracticeExitDialog.mockClear();
+    });
+
+    it("offers exits per Practice row and on combined P&L", () => {
+      mockModeState.mode = "practice";
+      mockUsePositions.mockReturnValue(queryResult({ data: [practiceRow] }));
+      render(<PositionsWidget {...defaultProps} />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Set exits for INFY" }));
+      expect(mockPracticeExitDialog).toHaveBeenLastCalledWith(expect.objectContaining({
+        target: { scope: "leg", leg: { symbol: "INFY", exchange: "NSE", product: "MIS" }, quantity: 10 },
+        existing: undefined,
+      }));
+
+      fireEvent.click(screen.getByRole("button", { name: "Set exit on combined P&L" }));
+      expect(mockPracticeExitDialog).toHaveBeenLastCalledWith(expect.objectContaining({
+        target: { scope: "position", legs: [{ symbol: "INFY", exchange: "NSE", product: "MIS" }] },
+      }));
+    });
+
+    it("shows an active exit on the row", () => {
+      mockModeState.mode = "practice";
+      mockPracticeExits.exits = [{
+        exit_id: "E1",
+        scope: "leg",
+        legs: [{ symbol: "INFY", exchange: "NSE", product: "MIS" }],
+        stop: 95,
+        target: 120,
+        trail: null,
+        status: "ACTIVE",
+        reason: null,
+        trigger_value: null,
+        exit_order_ids: [],
+        created_at: "",
+        updated_at: "",
+        side: "LONG",
+        effective_stop: 95,
+        best_price: null,
+      }];
+      mockUsePositions.mockReturnValue(queryResult({ data: [practiceRow] }));
+      render(<PositionsWidget {...defaultProps} />);
+
+      const button = screen.getByRole("button", { name: "Edit exits for INFY" });
+      expect(button).toHaveTextContent("Exits on");
+      expect(button).toHaveAttribute("title", "SL 95.00 · Target 120.00");
+    });
+
+    it("offers no server-side exits in Live", () => {
+      mockModeState.mode = "live";
+      mockUsePositions.mockReturnValue(queryResult({ data: [practiceRow] }));
+      render(<PositionsWidget {...defaultProps} />);
+      expect(screen.queryByTestId("practice-exit-button")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("practice-position-exit-button")).not.toBeInTheDocument();
+    });
   });
 
   describe("Practice market exit without a live price", () => {

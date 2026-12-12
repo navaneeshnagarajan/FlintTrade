@@ -1083,6 +1083,34 @@ Guide as permanently broken.
 
 ---
 
+### Practice exits: stop loss, target and trailing stop
+
+In **Practice**, an open position can carry exits that the server watches:
+
+- On a **Positions** row, choose **Exits** (or **Exits on** when one is set).
+  **Stop loss** and **Target** are prices. **Trailing stop (points)** follows
+  the best price since it was set by that distance. Leave a field empty to
+  skip it. **Set exits** saves; **Remove exits** removes them.
+- In the **Positions** header, **P&L exit…** closes every open position
+  together on combined open P&L. **Max loss (₹)**, **Target (₹)** and
+  **Trailing stop (₹)** are rupee amounts.
+- The **Order Pad** shows the exits on the open position for its contract,
+  with **Edit** or **Set exits**.
+
+When a level is hit, the server closes the whole open quantity at the live
+price, cancels pending orders on that position, and records the fill with
+strategy `EXIT`. An exit fires once. It still holds after a restart. A
+position closed by hand retires its exit. The desk says
+`Practice · INFY closed on its trailing stop.`
+
+Exits fire on live prices that reach the server: tick capture, the open
+terminal, or the server price feed. To keep them working while FlintTrade is
+closed, open **Settings → Practice → Server price feed for exits**, choose an
+account, how long (up to 24 hours), how often and the most reads, and choose
+**Turn on**. The server reads only the instruments an active exit watches,
+during market hours, and never places a broker order. Live has no server-side
+exits: a Live bracket still takes exactly one stop-loss or one target.
+
 ## 4. Live-mode safeguard verification
 
 Live mode can send real orders through a configured broker path. This guide

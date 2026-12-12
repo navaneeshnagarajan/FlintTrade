@@ -5,9 +5,11 @@
  *   - Virtual capital display and adjustment
  *   - Reset all practice data
  *   - Export/import practice data as JSON
+ *   - The server price feed that keeps Practice exits working when closed
  */
 
 import SandboxControls from "@/components/sandbox/SandboxControls";
+import { PracticeExitFeedPanel } from "./PracticeExitFeedPanel";
 import { useModeStore } from "@/stores/modeStore";
 
 export function PracticeSection() {
@@ -37,6 +39,7 @@ export function PracticeSection() {
       )}
 
       {isPractice && <SandboxControls />}
+      {isPractice && <PracticeExitFeedPanel />}
     </div>
   );
 }

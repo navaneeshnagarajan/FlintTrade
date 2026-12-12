@@ -1375,6 +1375,15 @@ def _build_tick_recorder(
         ltp_sink=ltp_sink,
     )
     recorder.add_symbols(watchlist, mode=mode)
+    exit_instruments = getattr(sandbox_engine, "exit_instruments", None)
+    if callable(exit_instruments):
+        # Practice exits keep watching their prices across a restart.
+        try:
+            watched = exit_instruments()
+            if watched:
+                recorder.add_symbols(watched, mode="ltp")
+        except Exception:
+            logger.exception("Practice exit instruments could not be subscribed")
     update_config(
         instruments=[f"{instrument['exchange'].upper()}:{instrument['symbol'].upper()}" for instrument in watchlist]
     )
@@ -4820,6 +4829,9 @@ def create_flask_app(
 
     app.register_blueprint(model_run_config_bp)
     install_protection_services(app, _workspace_dir())
+    from .practice_exit_feed import install_practice_exit_feed  # noqa: PLC0415
+
+    install_practice_exit_feed(app, _workspace_dir())
     install_execution_sessions(app, _workspace_dir())
     from .laya_qualification import install_laya_qualification  # noqa: PLC0415
 
@@ -6436,7 +6448,7 @@ class FlintTradeApp:
 
     async def _close_shared_service_dependencies(
         self, flask_app: Flask | None, deadline: _LifecycleDeadline, *, prefix: str,
-        keys: tuple[str, ...] = ("EXECUTION_SESSIONS", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME", "LEARNING_CONSENT_LEDGER", "KNOWLEDGE_RUNTIME", "SERVICE_TASK_DISPATCHER", *FACTORY_STORES),
+        keys: tuple[str, ...] = ("EXECUTION_SESSIONS", "PRACTICE_EXIT_FEED", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME", "LEARNING_CONSENT_LEDGER", "KNOWLEDGE_RUNTIME", "SERVICE_TASK_DISPATCHER", *FACTORY_STORES),
     ) -> bool:
         """Release learning/context owners before their shared usage authority.
 
@@ -6631,7 +6643,7 @@ class FlintTradeApp:
             ):
                 return False
             if not await self._close_shared_service_dependencies(
-                flask_app, deadline, prefix="startup-", keys=("EXECUTION_SESSIONS", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"),
+                flask_app, deadline, prefix="startup-", keys=("EXECUTION_SESSIONS", "PRACTICE_EXIT_FEED", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"),
             ):
                 return False
             if not await stop_sync(
@@ -7643,7 +7655,7 @@ class FlintTradeApp:
             shared_borrowers_stopped = False
             if uploaded_stopped and registered_stopped and ditto_stopped:
                 shared_borrowers_stopped = await self._close_shared_service_dependencies(
-                    flask_app, deadline, prefix="", keys=("EXECUTION_SESSIONS", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"),
+                    flask_app, deadline, prefix="", keys=("EXECUTION_SESSIONS", "PRACTICE_EXIT_FEED", "PROTECTION_SERVICES", "MODEL_RUN_SERVICES", "DATA_RUNTIME"),
                 )
                 if not shared_borrowers_stopped:
                     errors.append(("data/model dependencies", "RuntimeError"))

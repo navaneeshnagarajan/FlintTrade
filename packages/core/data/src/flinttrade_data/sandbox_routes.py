@@ -20,6 +20,10 @@ Endpoint summary::
     POST /v1/sandbox/reset            — clear all data (returns backup)
     GET  /v1/sandbox/export           — export as JSON string
     POST /v1/sandbox/import           — import from JSON
+    GET  /v1/sandbox/exits            — active exits (?all=1 adds past ones)
+    POST /v1/sandbox/exits            — set or edit a leg or position exit
+    POST /v1/sandbox/exits/marks      — live prices from the open terminal
+    DELETE /v1/sandbox/exits/<id>     — remove an active exit
 """
 
 from __future__ import annotations
@@ -32,6 +36,8 @@ from typing import Any
 from flask import Blueprint, Response, current_app, jsonify, request
 
 from flinttrade_core.order_input import json_object_body, normalise_order_type_fields
+
+from .practice_exits import ExitRuleError, refusal_sentence
 
 logger = logging.getLogger("flinttrade.data.sandbox_routes")
 
@@ -496,3 +502,128 @@ def import_data() -> Response:
         return jsonify({"status": "error", "message": _RESTORE_SCHEMA_REFUSED}), 400
 
     return jsonify({"status": "success", "data": {"stats": stats}})
+
+
+# ---------------------------------------------------------------------------
+# Server-side exits
+# ---------------------------------------------------------------------------
+
+def _subscribe_exit_instruments(engine: Any) -> None:
+    """Subscribe exit instruments to server ticks when tick capture runs.
+
+    Without tick capture the open terminal reports prices to
+    ``POST /v1/sandbox/exits/marks`` instead.
+    """
+    recorder = current_app.config.get("TICK_RECORDER")
+    if recorder is None:
+        return
+    try:
+        instruments = engine.exit_instruments()
+        if instruments:
+            recorder.add_symbols(instruments, mode="ltp")
+            request_reconnect = getattr(recorder, "request_reconnect", None)
+            if callable(request_reconnect):
+                request_reconnect()
+    except Exception as exc:  # noqa: BLE001 - terminal marks still reach the exit
+        logger.warning("Practice exit subscription failed (%s)", type(exc).__name__)
+
+
+@data_sandbox_bp.route("/exits", methods=["GET"])
+def list_exits() -> Response:
+    """Return active exits, or every exit with ``?all=1``."""
+    engine, err = _engine_required()
+    if err:
+        return err
+    include_inactive = str(request.args.get("all", "")).strip().lower() in {"1", "true", "yes"}
+    return jsonify({"status": "success", "data": {"exits": engine.get_exits(include_inactive=include_inactive)}})
+
+
+@data_sandbox_bp.route("/exits", methods=["POST"])
+def set_exit() -> Response:
+    """Set or edit a server-side stop loss, target or trailing stop.
+
+    Request body for one position::
+
+        {"scope": "leg", "symbol": "INFY", "exchange": "NSE", "product": "MIS",
+         "stop": 95, "target": 120, "trail": 5, "ltp": 100.5}
+
+    For several positions closed together on combined open P&L (rupees)::
+
+        {"scope": "position", "legs": [{"symbol": ..., "exchange": ..., "product": ...}],
+         "stop": 2000, "target": 5000, "trail": 1000, "marks": {"NSE:INFY": 100.5}}
+    """
+    engine, err = _engine_required()
+    if err:
+        return err
+    body = json_object_body()
+    scope = str(body.get("scope") or "leg").strip().lower()
+    try:
+        if scope == "leg":
+            result = engine.set_leg_exit(
+                str(body.get("symbol") or ""),
+                str(body.get("exchange") or ""),
+                str(body.get("product") or "MIS"),
+                stop=body.get("stop"),
+                target=body.get("target"),
+                trail=body.get("trail"),
+                mark=_optional_number(body.get("ltp")),
+            )
+        elif scope == "position":
+            marks = body.get("marks")
+            result = engine.set_position_exit(
+                body.get("legs") if isinstance(body.get("legs"), list) else [],
+                stop=body.get("stop"),
+                target=body.get("target"),
+                trail=body.get("trail"),
+                marks={str(k): v for k, v in marks.items()} if isinstance(marks, dict) else None,
+            )
+        else:
+            raise ExitRuleError("bad_scope")
+    except ExitRuleError as exc:
+        logger.info("Practice exit refused: %s", exc)
+        return jsonify({"status": "error", "code": "exit_refused", "message": refusal_sentence(exc)}), 400
+    _subscribe_exit_instruments(engine)
+    return jsonify({"status": "success", "data": {"exit": result}})
+
+
+@data_sandbox_bp.route("/exits/marks", methods=["POST"])
+def exit_marks() -> Response:
+    """Check active exits against live prices from the open terminal.
+
+    Request body: ``{"marks": {"NSE:INFY": 100.5}}``. Prices for instruments
+    no active exit watches are ignored.
+    """
+    engine, err = _engine_required()
+    if err:
+        return err
+    body = json_object_body()
+    marks = body.get("marks")
+    if not isinstance(marks, dict):
+        return jsonify({"status": "error", "message": "marks must be an object of prices"}), 400
+    placed = engine.apply_exit_marks({str(key): value for key, value in marks.items()})
+    return jsonify({"status": "success", "data": {"exit_order_ids": placed}})
+
+
+@data_sandbox_bp.route("/exits/<exit_id>", methods=["DELETE"])
+def remove_exit(exit_id: str) -> Response:
+    """Remove one active exit."""
+    engine, err = _engine_required()
+    if err:
+        return err
+    json_object_body()
+    try:
+        result = engine.cancel_exit(exit_id)
+    except ExitRuleError as exc:
+        logger.info("Practice exit refused: %s", exc)
+        return jsonify({"status": "error", "code": "exit_refused", "message": refusal_sentence(exc)}), 400
+    return jsonify({"status": "success", "data": {"exit": result}})
+
+
+def _optional_number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
