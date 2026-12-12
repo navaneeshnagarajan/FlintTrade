@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 export = [
-    "reportlab==5.1.0",
+    "reportlab==5.1.3",
 ]
 
 [build-system]
