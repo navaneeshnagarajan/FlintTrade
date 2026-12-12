@@ -358,3 +358,10 @@ class TestRoutes:
     def test_marks_must_be_an_object(self, client) -> None:
         http, _app = client
         assert http.post("/v1/sandbox/exits/marks", json={"marks": [1]}).status_code == 400
+
+    def test_refusal_text_is_fixed_not_exception_text(self, client, engine: SandboxEngine) -> None:
+        http, _app = client
+        _buy(engine)
+        response = http.post("/v1/sandbox/exits", json={"symbol": "INFY", "exchange": "NSE", "stop": 120, "ltp": 100})
+        assert response.status_code == 400
+        assert response.json["message"] == px.REFUSALS["long_stop_above"]

@@ -36,7 +36,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 
 from flinttrade_core.order_input import json_object_body, normalise_order_type_fields
 
-from .practice_exits import ExitRuleError
+from .practice_exits import ExitRuleError, refusal_sentence
 
 logger = logging.getLogger("flinttrade.data.sandbox_routes")
 
@@ -549,9 +549,10 @@ def set_exit() -> Response:
                 marks={str(k): v for k, v in marks.items()} if isinstance(marks, dict) else None,
             )
         else:
-            raise ExitRuleError("Scope must be leg or position.")
+            raise ExitRuleError("bad_scope")
     except ExitRuleError as exc:
-        return jsonify({"status": "error", "code": "exit_refused", "message": str(exc)}), 400
+        logger.info("Practice exit refused: %s", exc)
+        return jsonify({"status": "error", "code": "exit_refused", "message": refusal_sentence(exc)}), 400
     _subscribe_exit_instruments(engine)
     return jsonify({"status": "success", "data": {"exit": result}})
 
@@ -584,7 +585,8 @@ def remove_exit(exit_id: str) -> Response:
     try:
         result = engine.cancel_exit(exit_id)
     except ExitRuleError as exc:
-        return jsonify({"status": "error", "code": "exit_refused", "message": str(exc)}), 400
+        logger.info("Practice exit refused: %s", exc)
+        return jsonify({"status": "error", "code": "exit_refused", "message": refusal_sentence(exc)}), 400
     return jsonify({"status": "success", "data": {"exit": result}})
 
 

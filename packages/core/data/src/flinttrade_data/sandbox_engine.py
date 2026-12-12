@@ -1461,13 +1461,13 @@ class SandboxEngine:
             position = self._get_position(leg[1], leg[0], leg[2])
             net = int(position["net_qty"]) if position else 0
             if net == 0:
-                raise px.ExitRuleError("No open position to protect.")
+                raise px.ExitRuleError("no_position")
             side = 1 if net > 0 else -1
             live = _positive_or_none(mark)
             if live is None:
                 live = self._last_mark(str(position["position_id"]))
             if live is None:
-                raise px.ExitRuleError("Exits need a live price. Try again when the price updates.")
+                raise px.ExitRuleError("no_live_price")
             levels = px.leg_levels(side=side, mark=live, stop=stop, target=target, trail=trail)
             now = time.time()
             existing = self._active_exit_for(px.SCOPE_LEG, [leg])
@@ -1515,14 +1515,14 @@ class SandboxEngine:
         keys: list[tuple[str, str, str]] = []
         for raw in legs or []:
             if not isinstance(raw, dict):
-                raise px.ExitRuleError("Each leg needs a symbol, an exchange and a product.")
+                raise px.ExitRuleError("bad_leg")
             key = _leg_key(raw.get("exchange", ""), raw.get("symbol", ""), raw.get("product", "MIS"))
             if not key[0] or not key[1]:
-                raise px.ExitRuleError("Each leg needs a symbol, an exchange and a product.")
+                raise px.ExitRuleError("bad_leg")
             if key not in keys:
                 keys.append(key)
         if not keys:
-            raise px.ExitRuleError("Choose at least one open position.")
+            raise px.ExitRuleError("no_legs")
         keys.sort()
         with self._lock:
             pnl = 0.0
@@ -1530,12 +1530,12 @@ class SandboxEngine:
                 position = self._get_position(symbol, exchange, product)
                 net = int(position["net_qty"]) if position else 0
                 if net == 0:
-                    raise px.ExitRuleError(f"{symbol} has no open position.")
+                    raise px.ExitRuleError("leg_not_open", f"{symbol} has no open position.")
                 live = _positive_or_none((marks or {}).get(f"{exchange}:{symbol}"))
                 if live is None:
                     live = self._last_mark(str(position["position_id"]))
                 if live is None:
-                    raise px.ExitRuleError(f"{symbol} needs a live price. Try again when the price updates.")
+                    raise px.ExitRuleError("leg_no_price", f"{symbol} needs a live price. Try again when the price updates.")
                 pnl += (live - float(position["avg_price"])) * net
             levels = px.position_levels(pnl=pnl, stop=stop, target=target, trail=trail)
             now = time.time()
@@ -1579,7 +1579,7 @@ class SandboxEngine:
             ).rowcount
             self._conn.commit()
             if changed != 1:
-                raise px.ExitRuleError("Only an active exit can be removed.")
+                raise px.ExitRuleError("not_active")
             return self._exit_dict(str(exit_id))
 
     def get_exits(self, *, include_inactive: bool = False) -> list[dict[str, Any]]:
@@ -1807,7 +1807,7 @@ class SandboxEngine:
             (exit_id,),
         ).fetchone()
         if row is None:
-            raise px.ExitRuleError("Exit not found.")
+            raise px.ExitRuleError("not_found")
         scope = str(row[1])
         side = int(row[3])
         result: dict[str, Any] = {
